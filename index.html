@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IMAGO</title>
+<meta name="description" content="IMAGO — бестиарий и карта боя: враги с анимациями и атаками, карта «Площадь Ковчега».">
+<meta name="theme-color" content="#120d0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IMAGO">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ===================== ГЛАВНАЯ ===================== -->
+<section id="scr-home" class="screen scroll" aria-label="Главная">
+  <header class="home-head">
+    <div class="brand" aria-label="IMAGO">IMAGO</div>
+    <p class="tag">Бестиарий и карта боя</p>
+  </header>
+
+  <a class="map-card" href="#map">
+    <img src="img/map-hero.jpg" alt="" width="800" height="405">
+    <div class="map-card-text">
+      <span class="kicker">Карта</span>
+      <h2>Площадь Ковчега</h2>
+      <p>224 × 224 м · облёт, прогулка, вид сверху</p>
+    </div>
+    <span class="go" aria-hidden="true">›</span>
+  </a>
+
+  <h3 class="sec">Бестиарий</h3>
+  <div class="grid" id="beast-grid"></div>
+
+  <footer class="home-foot">
+    <a href="#news" class="news-link">Что нового <span id="ver"></span></a>
+    <p>Бета · IMAGO</p>
+  </footer>
+</section>
+
+<!-- ===================== ВРАГ ===================== -->
+<section id="scr-beast" class="screen" aria-label="Бестиарий">
+  <canvas id="beast-c" aria-label="Трёхмерная модель врага: крути пальцем, двумя — ближе"></canvas>
+  <div class="topbar">
+    <a class="icon-btn" href="#" aria-label="На главную"><span aria-hidden="true">‹</span></a>
+    <div class="titles"><h1 id="b-name"></h1><p id="b-role"></p></div>
+    <button class="icon-btn" id="b-info-btn" aria-label="Описание"><span aria-hidden="true">i</span></button>
+  </div>
+  <nav class="tabs" id="b-tabs" aria-label="Враги"></nav>
+  <div class="loader" id="b-load" hidden><div class="bar"><i id="b-load-bar"></i></div><span id="b-load-text">Загружаю…</span></div>
+  <div class="sheet" id="b-sheet">
+    <p class="status" id="b-status" aria-live="polite"></p>
+    <div id="b-groups"></div>
+    <div class="sheet-foot">
+      <button class="chip small" id="b-slow" aria-pressed="false">Медленно</button>
+      <button class="chip small" id="b-spin" aria-pressed="false">Вращать</button>
+      <span class="hint">крути пальцем · двумя — ближе</span>
+    </div>
+  </div>
+  <div class="modal" id="b-info" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bi-name">
+      <button class="icon-btn close" id="b-info-close" aria-label="Закрыть"><span aria-hidden="true">×</span></button>
+      <span class="kicker" id="bi-role"></span>
+      <h2 id="bi-name"></h2>
+      <div class="stats" id="bi-stats"></div>
+      <p id="bi-about"></p>
+      <h3>Атаки</h3>
+      <div id="bi-attacks"></div>
+      <p class="tip" id="bi-tip"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== КАРТА ===================== -->
+<section id="scr-map" class="screen" aria-label="Карта">
+  <div class="map-stage" data-m="stage"><canvas data-m="c" aria-label="Трёхмерная карта боя"></canvas></div>
+  <div class="labels" data-m="labels" aria-hidden="true"></div>
+  <div class="topbar map-top">
+    <a class="icon-btn" href="#" aria-label="На главную"><span aria-hidden="true">‹</span></a>
+    <div class="titles"><h1>Площадь Ковчега</h1><p class="orbit">Один палец — вращать, два — приблизить</p></div>
+  </div>
+  <div class="chips-row" data-m="chips" role="group" aria-label="Точки на карте"></div>
+  <p class="map-tip play" data-m="tip">Левый круг — бег, тяни по экрану — смотреть, короткое касание — прыжок (до трёх подряд). Вдоль стены — бег по стене. Голубые столбы — грави-лифты, оранжевые круги — трамплины.</p>
+  <div class="map-info play" data-m="info"><div data-m="dots" aria-hidden="true"></div><div data-m="stat"></div></div>
+  <div class="cross play" data-m="cross"></div>
+  <div class="map-bar">
+    <button class="chip accent orbit" data-m="go">Пройтись</button>
+    <button class="chip orbit" data-m="spin" aria-pressed="false">Облёт</button>
+    <button class="chip" data-m="mapb" aria-pressed="false">Сверху</button>
+    <button class="chip" data-m="retro" aria-pressed="false">Ретро</button>
+    <button class="chip play" data-m="back">Обзор</button>
+  </div>
+  <div class="minimap" data-m="map"><img data-m="mapimg" alt="Карта сверху, север наверху"><div class="me" data-m="me"></div></div>
+  <div class="stick play" data-m="stick" aria-label="Движение"><div class="knob" data-m="knob"></div></div>
+  <button class="act play dash" data-m="dash">Рывок</button>
+  <button class="act play jump" data-m="jump">Прыжок</button>
+  <div class="loader" id="m-load" hidden><div class="bar"><i id="m-load-bar"></i></div><span id="m-load-text">Загружаю карту…</span></div>
+</section>
+
+<!-- ===================== ЧТО НОВОГО ===================== -->
+<section id="scr-news" class="screen scroll" aria-label="Что нового">
+  <div class="topbar static">
+    <a class="icon-btn" href="#" aria-label="На главную"><span aria-hidden="true">‹</span></a>
+    <div class="titles"><h1>Что нового</h1><p>Приложение обновляется само</p></div>
+  </div>
+  <div id="news-list"></div>
+</section>
+
+<div class="toast" id="toast" hidden><span id="toast-text"></span><button class="chip small accent" id="toast-btn" hidden></button></div>
+<div class="fatal" id="fatal" hidden></div>
+
+<script>
+// если 3D-библиотека не загрузилась (нет интернета при первом запуске) — пишем это, а не висим
+window.addEventListener('error', function (e) {
+  var t = e && e.target;
+  if (t && t.tagName === 'SCRIPT') {
+    var f = document.getElementById('fatal');
+    f.hidden = false;
+    f.textContent = 'Не загрузилась часть приложения. Для первого запуска нужен интернет — потом всё работает и без него.';
+  }
+}, true);
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
