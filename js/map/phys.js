@@ -1,16 +1,35 @@
 // IMAGO — движение героя и столкновения с коробками уровня.
 // Одна и та же логика в просмотрщике (этот файл) и в Unity (HeroMotor.cs — перенос строка в строку).
 // Координаты игровые: x восток, y вверх, z север. Игрок — «капсула» из трёх сфер, p — точка под ногами.
+// Движение как в Ultrakill, переведённое в метры IMAGO.
+// Масштаб: V1 ростом около 3.5 единицы Unity, наш герой 1.8 м → U = 1.8 / 3.5 ≈ 0.514 м на их единицу.
+// Расстояния и скорости умножаются на U, время не меняется — значит, ощущение то же.
+// «вики» — число из ULTRAKILL Wiki; «оценка» — в открытых источниках числа нет, подобрано по описанию.
+const U = 1.8 / 3.5;
 export const K = {
-  R: 0.45, H: 1.8, EYE: 1.62,
-  RUN: 11, GACC: 90, AACC: 38, FRICTION: 70, GRAV: 32,
-  JUMP: 12.8,            // высота одного прыжка 2.56 м
-  AIRJUMPS: 2,           // тройной прыжок: с земли + два в воздухе
-  WALLJUMPS: 3, WALLTIME: 1.7, WALLGRAV: 0.12, WALLSPEED: 12.5, WALLKICK: 7,
-  DASH_V: 30, DASH_T: 0.16, DASH_CD: 0.9,
-  MANTLE: 1.5,           // подтягивание на уступ до 1.5 м выше ног
-  MAXH: 30, KILLY: -40,
+  R: 0.45, H: 1.8, EYE: 1.62, EYE_SLIDE: 0.8, U,
+  WALK: 16.5 * U,                    // 8.5 м/с — ходьба (вики 16.5 u/s)
+  SLIDE: 24 * U,                     // 12.3 м/с — подкат (вики 24)
+  SLIDE_SIDE: 5 * U,                 // +2.6 м/с вбок во время подката (вики +5)
+  SLIDE_MAX: 72 * U,                 // 37 м/с — потолок разгона подкатами (вики 72)
+  SLIDE_FR: 1.5,                     // как быстро лишняя скорость подката гаснет до 12.3 (оценка)
+  DASH: 49.5 * U,                    // 25.5 м/с — рывок (вики 49.5)
+  DASH_T: 0.22, IFRAMES: 0.2,        // рывок 0.22 с ≈ 5.6 м, неуязвимость 0.2 с (оценка по вики «около 0.2 с»)
+  STAMINA: 3, REGEN: 0.7,            // 3 деления, +0.7 в секунду (вики, обычная сложность)
+  SLAM: 100 * U, FALL_MAX: 100 * U,  // 51 м/с — удар вниз и предельная скорость падения (вики 100)
+  SLAM_CTRL: 0.48 * U,               // управление в ударе вниз почти нулевое (вики 0.48)
+  BOUNCE_DEF: 30 * U,                // 15.4 м — к этой высоте сходятся отскоки (вики ~30 u)
+  BOUNCE_MAX: 48 * U,                // 24.7 м — потолок отскока (оценка)
+  BOUNCE_WIN: 0.1,                   // окно для отскока после приземления (оценка)
+  SUPER: [24.75 * U, 12.375 * U, 6.1875 * U],   // прибавка прыжка в 1-й, 2-й, 3-й кадр после конца подката (вики)
+  GRAV: 32, JUMP_H: 3.4,             // прыжок почти на два роста (вики: «почти вдвое выше себя»); сила тяжести — оценка, та же, что у трамплинов карты
+  GACC: 90, FRICTION: 70, AACC: 60,  // разгон на земле, торможение, управление в воздухе (оценка: «в воздухе почти как на земле»)
+  WALLJUMPS: 3, WJ_V: 13, WJ_H: 9,   // 3 прыжка от стен за полёт (вики), сила — оценка
+  COYOTE: 0.1, MAXH: 45, KILLY: -40,
 };
+K.JUMP = Math.sqrt(2 * K.GRAV * K.JUMP_H);   // 14.75 м/с вверх
+// Цепляние за стену: падаешь всё быстрее, чем дольше держишься (вики), до 51 м/с. Кривая — оценка.
+export function clingFall(t) { return Math.min(K.FALL_MAX, 1.2 + 2.5 * t + 3.5 * t * t); }
 const EMPTY = [];
 
 export function makeWorld(buf, lifts, pads) {
@@ -115,8 +134,14 @@ export function rayDown(W, x, y, z, len, hit) {
 }
 
 export function newState(x, y, z, yaw) {
-  return { p: [x, y, z], v: [0, 0, 0], yaw: yaw || 0, grounded: false, airJumps: K.AIRJUMPS, wallJumps: 0, wallT: 0, onWall: false, wnx: 0, wnz: 0,
-           dashT: 0, dashCd: 0, ddx: 0, ddz: 0, coyote: 0, mantleT: 0, padT: 0, inLift: false, dead: false, event: '' };
+  return {
+    p: [x, y, z], v: [0, 0, 0], yaw: yaw || 0, grounded: false, coyote: 0,
+    stamina: K.STAMINA, dashT: 0, ddx: 0, ddz: 1, dashGround: false, iframe: 0, storedIF: 0,
+    sliding: false, sdx: 0, sdz: 1, slideV: 0, slideBlock: false, slideRel: 9, slideRelV: 0, airSlide: false,
+    slam: false, slamY: 0, slamLandT: 0, slamH: 0, slamStore: false, slamHold: -1,
+    wallJumps: 0, clingT: 0, clinging: false, onWall: false, wnx: 0, wnz: 0, ctrlWas: false,
+    padT: 0, inLift: false, dead: false, fallV: 0, stepUp: 0, event: '', events: [],
+  };
 }
 
 const _c = [0, 0, 0], _c2 = [0, 0, 0], _hit = { ny: 0 };
@@ -127,54 +152,136 @@ function squeezedAt(W, x, y, z) {
   for (let k = 0; k < 3; k++) { _c2[0] = x; _c2[1] = y + (k === 0 ? K.R : k === 1 ? K.H * 0.5 : K.H - K.R); _c2[2] = z; collideSphere(W, _c2, K.R, o); }
   return o.ground && o.ceil;
 }
+// Есть ли рядом стена для прыжка от неё: сфера чуть шире героя на уровне пояса. Нормаль — в S.nwx/nwz.
+function wallNear(W, S) {
+  const o = _out2; o.side = false; o.ground = o.ceil = false; o.gny = 0; o.dx = o.dy = o.dz = 0;
+  for (let k = 0; k < 2; k++) {
+    _c2[0] = S.p[0]; _c2[1] = S.p[1] + (k === 0 ? 0.7 : 1.3); _c2[2] = S.p[2];
+    collideSphere(W, _c2, K.R + 0.55, o);
+  }
+  if (!o.side) return false;
+  const l = Math.hypot(o.dx, o.dz);
+  if (l > 1e-4) { S.nwx = o.dx / l; S.nwz = o.dz / l; } else { S.nwx = o.snx; S.nwz = o.snz; }
+  return true;
+}
 const _out = { ground: false, ceil: false, side: false, wall: false, gnx: 0, gny: 0, gnz: 0, snx: 0, snz: 0, wnx: 0, wnz: 0, dx: 0, dy: 0, dz: 0 };
 
-function sub(S, mx, mz, jump, dash, h, W) {
+function ev(S, e) { S.event = e; S.events.push(e); }
+
+// Один подшаг. I: { mx, mz, jump, dash, slidePress, slideHeld, enemyNear } — нажатия приходят только в первый подшаг кадра.
+function sub(S, I, h, W) {
   const p = S.p, v = S.v;
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = fz, rz = -fx;
-  let wx = fx * mz + rx * mx, wz = fz * mz + rz * mx;
+  let wx = fx * I.mz + rx * I.mx, wz = fz * I.mz + rz * I.mx;
   const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
-  S.dashCd -= h; S.event = '';
-  if (dash && S.dashCd <= 0) {
-    S.dashT = K.DASH_T; S.dashCd = K.DASH_CD; S.event = 'dash';
-    if (wl > 0.1) { const l = Math.hypot(wx, wz); S.ddx = wx / l; S.ddz = wz / l; }
-    else { S.ddx = fx; S.ddz = fz; }
+  const ul = Math.hypot(wx, wz), ux = ul > 1e-6 ? wx / ul : fx, uz = ul > 1e-6 ? wz / ul : fz;   // куда жмём (или вперёд)
+  S.event = '';
+
+  // таймеры и стамина (пока в подкате — не восстанавливается)
+  if (S.iframe > 0) S.iframe -= h;
+  if (!S.sliding) S.stamina = Math.min(K.STAMINA, S.stamina + K.REGEN * h);
+  S.slideRel += h;
+  if (S.slamLandT > 0) S.slamLandT -= h;
+  if (!I.slideHeld) S.slideBlock = false;
+  if (S.slamHold >= 0) {                                  // удар вниз с удержанием Ctrl 0.1 с после приземления — волна
+    if (!I.slideHeld) S.slamHold = -1;
+    else if ((S.slamHold += h) >= 0.1) { S.slamHold = -1; ev(S, 'slamwave'); }
   }
+
+  // рывок: 1 деление, только по горизонтали, гасит падение и отменяет подкат и удар вниз
+  if (I.dash && S.stamina >= 1) {
+    S.stamina -= 1; S.dashT = K.DASH_T; S.iframe = K.IFRAMES; S.ddx = ux; S.ddz = uz;
+    S.dashGround = S.grounded || S.coyote > 0;
+    S.sliding = false; S.slam = false; S.slamLandT = 0; S.storedIF = 0; S.clingT = 0;
+    ev(S, 'dash');
+  }
+  // Ctrl в воздухе — удар вниз
+  if (I.slidePress && !S.grounded && S.coyote <= 0 && !S.slam) {
+    S.slam = true; S.slamY = p[1]; S.dashT = 0; S.clinging = false; ev(S, 'slam');
+  }
+  // подкат: Ctrl на земле. Начатый во время рывка — «хранит» неуязвимость рывка
+  if (I.slideHeld && !S.slideBlock && !S.sliding && (S.grounded || S.coyote > 0) && !S.slam) {
+    const sp = S.dashT > 0 ? K.DASH : Math.hypot(v[0], v[2]);
+    if (S.dashT > 0) { S.sdx = S.ddx; S.sdz = S.ddz; S.storedIF = Math.max(0, S.iframe); S.dashT = 0; }
+    else { S.sdx = ux; S.sdz = uz; }
+    S.slideV = Math.min(K.SLIDE_MAX, Math.max(K.SLIDE, I.slidePress && S.slamLandT > 0 ? 0 : sp));   // подкат из удара вниз скорость не хранит
+    S.sliding = true; S.slamLandT = 0; S.slamHold = -1;
+    ev(S, 'slide');
+  }
+  if (S.sliding && !I.slideHeld) {                       // отпустил Ctrl — подкат кончился; 3 кадра на «суперпрыжок»
+    S.sliding = false; S.slideRel = 0; S.slideRelV = S.slideV; S.storedIF = 0;
+  }
+
+  // прыжки
+  if (I.jump) {
+    const onGround = S.grounded || S.coyote > 0;
+    if (S.sliding) {                                     // прыжок из подката: скорость подката сохраняется
+      let sp = S.slideV; if (S.storedIF > 0) sp = Math.max(sp, K.DASH);
+      v[0] = S.sdx * sp; v[2] = S.sdz * sp; v[1] = K.JUMP * 0.92;
+      S.sliding = false; S.storedIF = 0; S.airSlide = true; S.grounded = false; S.coyote = 0; ev(S, 'slidejump');
+    } else if (S.dashT > 0 && S.dashGround && onGround) {   // прыжок из рывка: летишь со скоростью рывка
+      if (S.stamina >= 1) { S.stamina -= 1; v[0] = S.ddx * K.DASH; v[2] = S.ddz * K.DASH; S.airSlide = true; ev(S, 'dashjump'); }
+      else { v[0] = S.ddx * K.WALK; v[2] = S.ddz * K.WALK; ev(S, 'jump'); }
+      v[1] = K.JUMP; S.dashT = 0; S.grounded = false; S.coyote = 0;
+    } else if (S.slamLandT > 0) {                        // отскок после удара вниз
+      const hb = S.slamStore ? K.BOUNCE_MAX
+        : Math.min(K.BOUNCE_MAX, Math.max(K.JUMP_H, S.slamH + 0.25 * (K.BOUNCE_DEF - S.slamH)));
+      v[1] = Math.sqrt(2 * K.GRAV * hb); S.slamLandT = 0; S.slamStore = false; S.slamHold = -1;
+      S.grounded = false; S.coyote = 0; ev(S, 'bounce');
+    } else if (onGround) {
+      v[1] = K.JUMP; S.grounded = false; S.coyote = 0;
+      if (S.slideRel < 3 / 60 && S.slideRelV > 0) {      // «суперпрыжок»: прыгнул в первые 3 кадра после конца подката
+        const k = Math.min(2, Math.floor(S.slideRel * 60)), hs = Math.hypot(v[0], v[2]);
+        const sp = Math.min(K.SLIDE_MAX, Math.max(hs, S.slideRelV) + K.SUPER[k]);
+        const dx = hs > 0.5 ? v[0] / hs : S.sdx, dz = hs > 0.5 ? v[2] / hs : S.sdz;
+        v[0] = dx * sp; v[2] = dz * sp; S.airSlide = true; S.slideRelV = 0; ev(S, 'superjump');
+      } else ev(S, 'jump');
+    } else if (S.wallJumps < K.WALLJUMPS && wallNear(W, S)) {   // прыжок от стены
+      const nx = S.nwx, nz = S.nwz, hs = Math.hypot(v[0], v[2]), vn = v[0] * nx + v[2] * nz;
+      if (S.slam) { S.slam = false; S.slamStore = true; }        // удар вниз, отменённый прыжком от стены, «копит» отскок
+      if (S.airSlide && hs > K.WALK * 1.1 && vn < 0) {           // на скорости — отражаемся, скорость сохраняется
+        v[0] -= 2 * vn * nx; v[2] -= 2 * vn * nz; v[1] = K.JUMP * 0.6;
+      } else { v[0] = nx * K.WJ_H; v[2] = nz * K.WJ_H; v[1] = K.WJ_V; }
+      S.wallJumps++; S.clingT = 0; S.clinging = false; S.dashT = 0; ev(S, 'walljump');
+    } else if (I.enemyNear) {                           // шаг от врага: как прыжок с земли, инерция по горизонтали сохраняется
+      v[1] = K.JUMP; S.wallJumps = 0; S.clingT = 0; S.slam = false; S.dashT = 0; ev(S, 'enemystep');
+    }
+  }
+
+  // скорость по состоянию
   if (S.dashT > 0) {
-    v[0] = S.ddx * K.DASH_V; v[2] = S.ddz * K.DASH_V; v[1] = 0; S.dashT -= h;
-    if (S.dashT <= 0) { v[0] = S.ddx * K.RUN * 1.25; v[2] = S.ddz * K.RUN * 1.25; }
+    v[0] = S.ddx * K.DASH; v[2] = S.ddz * K.DASH; v[1] = 0; S.dashT -= h;
+    if (S.dashT <= 0) { v[0] = S.ddx * K.WALK; v[2] = S.ddz * K.WALK; }   // после рывка — обратно на скорость ходьбы
+  } else if (S.slam) {
+    v[0] = wx * K.SLAM_CTRL; v[2] = wz * K.SLAM_CTRL; v[1] = -K.SLAM;
   } else {
-    // разгон по горизонтали
-    const tx = wx * K.RUN, tz = wz * K.RUN;
-    if (S.grounded) {
-      const acc = (wl > 0.05 ? K.GACC : K.FRICTION) * h;
+    if (S.sliding) {
+      if (S.slideV > K.SLIDE) S.slideV -= (S.slideV - K.SLIDE) * Math.min(1, K.SLIDE_FR * h);
+      const side = I.mx * K.SLIDE_SIDE;                  // влево-вправо можно чуть сместиться, но не повернуть
+      v[0] = S.sdx * S.slideV + S.sdz * side; v[2] = S.sdz * S.slideV - S.sdx * side;
+      if (S.storedIF > 0) { S.storedIF -= h * 0.2; S.iframe = Math.max(S.iframe, S.storedIF); }
+    } else if (S.grounded) {
+      const tx = wx * K.WALK, tz = wz * K.WALK, acc = (wl > 0.05 ? K.GACC : K.FRICTION) * h;
       const dx = tx - v[0], dz = tz - v[2], dl = Math.hypot(dx, dz);
       if (dl <= acc) { v[0] = tx; v[2] = tz; } else { v[0] += dx / dl * acc; v[2] += dz / dl * acc; }
-    } else if (wl > 0.05) {
-      const sp = Math.hypot(v[0], v[2]), along = sp > 0 ? (v[0] * wx + v[2] * wz) / Math.max(wl, 1e-6) : 0;
-      if (along < K.RUN) {                     // в воздухе можно доворачивать, но не гасить набранную скорость
-        const dx = tx - v[0], dz = tz - v[2], dl = Math.hypot(dx, dz), acc = K.AACC * h;
-        if (dl <= acc) { v[0] = tx; v[2] = tz; } else { v[0] += dx / dl * acc; v[2] += dz / dl * acc; }
-      }
+    } else if (wl > 0.05) {                              // в воздухе: рулишь почти как на земле, набранную скорость не теряешь
+      const old = Math.max(K.WALK, Math.hypot(v[0], v[2]));
+      v[0] += wx * K.AACC * h; v[2] += wz * K.AACC * h;
+      const nw = Math.hypot(v[0], v[2]); if (nw > old) { v[0] *= old / nw; v[2] *= old / nw; }
     }
-    // бег по стене
-    let g = K.GRAV;
-    const sph = Math.hypot(v[0], v[2]);
-    const running = !S.grounded && S.onWall && S.wallT < K.WALLTIME && sph > 3 && mz > 0.1;
-    if (running) {
-      g *= K.WALLGRAV; S.wallT += h;
-      if (v[1] < -2) v[1] = -2;
-      const vn = v[0] * S.wnx + v[2] * S.wnz;
-      let ax = v[0] - S.wnx * vn, az = v[2] - S.wnz * vn; const al = Math.hypot(ax, az);
-      if (al > 0.5) { const sp = Math.max(al, K.WALLSPEED); ax = ax / al * sp; az = az / al * sp; v[0] = ax - S.wnx * 1.2; v[2] = az - S.wnz * 1.2; }
-    }
-    v[1] -= g * h;
+    v[1] = Math.max(-K.FALL_MAX, v[1] - K.GRAV * h);
+    // цепляние за стену: в воздухе, падаешь, жмёшь в стену
+    const into = -(wx * S.wnx + wz * S.wnz);
+    if (!S.grounded && S.onWall && v[1] < 0 && into > 0.3) {
+      if (!S.clinging) { S.clinging = true; ev(S, 'cling'); }
+      S.clingT += h; v[1] = -clingFall(S.clingT);
+    } else S.clinging = false;
     // грави-лифты
     S.inLift = false;
     for (let i = 0; i < W.lifts.length; i++) {
       const L = W.lifts[i];
       if (p[1] >= L[1] - 0.5 && p[1] < L[4] && Math.hypot(p[0] - L[0], p[2] - L[2]) < L[3]) {
-        v[1] += (L[5] - v[1]) * Math.min(1, h * 9); S.airJumps = K.AIRJUMPS; S.inLift = true;
+        v[1] += (L[5] - v[1]) * Math.min(1, h * 9); S.wallJumps = 0; S.clingT = 0; S.inLift = true;
       }
     }
     // грави-трамплины: бросают по дуге (скорость задана в данных карты)
@@ -182,16 +289,10 @@ function sub(S, mx, mz, jump, dash, h, W) {
     else for (let i = 0; i < W.pads.length; i++) {
       const P = W.pads[i];
       if (Math.abs(p[1] - P[1]) < 0.7 && Math.hypot(p[0] - P[0], p[2] - P[2]) < P[3]) {
-        v[0] = P[4]; v[1] = P[5]; v[2] = P[6]; S.grounded = false; S.coyote = 0; S.airJumps = K.AIRJUMPS; S.wallJumps = 0; S.padT = 0.5; S.event = 'pad';
+        v[0] = P[4]; v[1] = P[5]; v[2] = P[6]; S.grounded = false; S.coyote = 0; S.wallJumps = 0; S.padT = 0.5;
+        S.sliding = false; S.slam = false; S.airSlide = true; ev(S, 'pad');
       }
     }
-    // прыжки
-    if (jump) {
-      if (S.grounded || S.coyote > 0) { v[1] = K.JUMP; S.grounded = false; S.coyote = 0; S.event = 'jump'; }
-      else if (S.onWall && S.wallJumps < K.WALLJUMPS) { v[1] = K.JUMP; v[0] += S.wnx * K.WALLKICK; v[2] += S.wnz * K.WALLKICK; S.wallJumps++; S.wallT = 0; S.onWall = false; S.event = 'walljump'; }
-      else if (S.airJumps > 0) { v[1] = K.JUMP; S.airJumps--; S.event = 'airjump'; }
-    }
-    if (S.mantleT > 0) { S.mantleT -= h; const sp = Math.hypot(v[0], v[2]); if (sp < 4) { v[0] = fx * 4; v[2] = fz * 4; } }
   }
   const sh = Math.hypot(v[0], v[2]); if (sh > K.MAXH) { v[0] *= K.MAXH / sh; v[2] *= K.MAXH / sh; }
   const ox = p[0], oy = p[1], oz = p[2];
@@ -208,52 +309,65 @@ function sub(S, mx, mz, jump, dash, h, W) {
     }
   }
   // зажало между полом и потолком (щель под наклонной плитой и т.п.): в щель не лезем — шаг отменяется
-  if (o.ground && o.ceil && !squeezedAt(W, ox, oy, oz)) { p[0] = ox; p[1] = oy; p[2] = oz; v[0] = 0; v[2] = 0; if (v[1] > 0) v[1] = 0; return; }
+  if (o.ground && o.ceil && !squeezedAt(W, ox, oy, oz)) {
+    p[0] = ox; p[1] = oy; p[2] = oz; v[0] = 0; v[2] = 0; if (v[1] > 0) v[1] = 0;
+    if (S.sliding) { S.sliding = false; S.slideBlock = true; }
+    return;
+  }
   const was = S.grounded;
   if (o.ground && v[1] <= 0.01) {
-    v[1] = 0; S.grounded = true; S.airJumps = K.AIRJUMPS; S.wallJumps = 0; S.wallT = 0; S.coyote = 0.1;
+    if (!was) {
+      S.fallV = v[1];
+      if (S.slam) {                                      // приземлился из удара вниз: окно для отскока
+        S.slam = false; S.slamH = Math.max(0, S.slamY - p[1]); S.slamLandT = K.BOUNCE_WIN;
+        S.slamHold = I.slideHeld ? 0 : -1; S.slideBlock = I.slideHeld; ev(S, 'slamland');
+      } else if (S.events.indexOf('land') < 0) ev(S, 'land');
+    }
+    v[1] = 0; S.grounded = true; S.wallJumps = 0; S.clingT = 0; S.clinging = false; S.coyote = K.COYOTE; S.airSlide = false;
+    if (S.slamLandT <= 0) S.slamStore = false;
   } else {
     S.grounded = false;
-    if (was && v[1] <= 0.01 && S.dashT <= 0) {            // прилипание к земле на спусках
+    if (was && v[1] <= 0.01 && (S.dashT <= 0 || S.dashGround)) {   // прилипание к земле на спусках (и в рывке по земле)
       const gy = rayDown(W, p[0], p[1] + 0.4, p[2], 0.95, _hit);
-      if (gy > -1e8 && _hit.ny > 0.7) { p[1] = gy; v[1] = 0; S.grounded = true; S.coyote = 0.1; }
+      if (gy > -1e8 && _hit.ny > 0.7) { p[1] = gy; v[1] = 0; S.grounded = true; S.coyote = K.COYOTE; }
     }
-    if (!S.grounded) S.coyote -= h;
+    if (!S.grounded) {
+      S.coyote -= h;
+      if (S.sliding && S.coyote <= 0) { S.sliding = false; S.airSlide = true; }   // съехал с края — летишь с этой скоростью
+    }
   }
   if (o.ceil && v[1] > 0) v[1] = 0;
-  if (o.side) { const vn = v[0] * o.snx + v[2] * o.snz; if (vn < 0) { v[0] -= o.snx * vn; v[2] -= o.snz * vn; } }
-  S.onWall = o.wall && !S.grounded; if (o.wall) { S.wnx = o.wnx; S.wnz = o.wnz; }
+  if (o.side) {
+    const vn = v[0] * o.snx + v[2] * o.snz;
+    if (vn < 0) { v[0] -= o.snx * vn; v[2] -= o.snz * vn; }
+    if (S.sliding && S.sdx * o.snx + S.sdz * o.snz < -0.6) { S.sliding = false; S.slideBlock = true; }   // подкат в стену — конец
+  }
+  S.onWall = o.side && !S.grounded; if (o.side) { S.wnx = o.snx; S.wnz = o.snz; }
   // шаг на бордюр/ступеньку до 0.55 м: упёрлись в стенку, а впереди по ходу есть низкая опора
-  const ux = wl > 1e-6 ? wx / Math.hypot(wx, wz) : 0, uz = wl > 1e-6 ? wz / Math.hypot(wx, wz) : 0;
-  if (S.grounded && o.side && wl > 0.1) {
-    const ax = p[0] + ux * (K.R + 0.18), az = p[2] + uz * (K.R + 0.18);
+  const mvx = S.sliding ? S.sdx : ux, mvz = S.sliding ? S.sdz : uz;
+  if (S.grounded && o.side && (wl > 0.1 || S.sliding)) {
+    const ax = p[0] + mvx * (K.R + 0.18), az = p[2] + mvz * (K.R + 0.18);
     const gy = rayDown(W, ax, p[1] + 0.62, az, 0.6, _hit);
     if (gy > p[1] + 0.04 && _hit.ny > 0.7 && !overlaps(W, ax, gy + K.R + 0.06, az, K.R - 0.05) && !overlaps(W, ax, gy + K.H - K.R, az, K.R - 0.05)) {
-      p[1] = gy + 0.02; p[0] += ux * (K.R + 0.06); p[2] += uz * (K.R + 0.06); S.event = 'step';
-    }
-  }
-  // подтягивание на уступ: в воздухе у стены, а впереди по ходу край не выше 1.5 м над ногами
-  if (!S.grounded && o.side && mz > 0.1 && wl > 0.1 && v[1] < 7 && S.mantleT <= 0 && S.dashT <= 0) {
-    const ax = p[0] + ux * (K.R + 0.4), az = p[2] + uz * (K.R + 0.4);
-    const top = p[1] + K.MANTLE + 0.25;
-    const gy = rayDown(W, ax, top, az, K.MANTLE - 0.1, _hit);
-    if (gy > p[1] + 0.3 && _hit.ny > 0.7 && !overlaps(W, ax, gy + K.R + 0.08, az, K.R - 0.05) && !overlaps(W, ax, gy + K.H - K.R, az, K.R - 0.05)
-        && !overlaps(W, p[0], gy + K.H - K.R + 0.1, p[2], K.R - 0.1)) {
-      const need = Math.sqrt(2 * K.GRAV * (gy - p[1] + 0.3));
-      if (v[1] < need) v[1] = need;
-      S.mantleT = 0.3; S.event = 'mantle';
+      S.stepUp += gy + 0.02 - p[1];                       // на сколько подняло — камера догонит плавно
+      p[1] = gy + 0.02; p[0] += mvx * (K.R + 0.06); p[2] += mvz * (K.R + 0.06); ev(S, 'step');
     }
   }
   if (p[1] < K.KILLY) S.dead = true;
 }
 
-// inp: {mx, mz, yaw, jump, dash} — jump и dash это нажатия (срабатывают один раз).
+// inp: { mx, mz, yaw, jump, dash, slide, enemyNear } — jump и dash это нажатия (срабатывают один раз), slide — Ctrl зажат.
+// После вызова в S.events — что случилось за кадр (для камеры и звука).
 export function step(S, inp, dt, W) {
-  S.yaw = inp.yaw;
-  // шагов тем больше, чем выше скорость; рывок учитываем заранее, чтобы за один шаг не влететь внутрь тонкой плиты
-  const sp = Math.max(Math.hypot(S.v[0], S.v[1], S.v[2]), (inp.dash || S.dashT > 0) ? K.DASH_V : 0);
-  const n = Math.max(1, Math.min(12, Math.ceil(Math.max(dt / 0.0167, (sp + 8) * dt / 0.2))));
-  let ev = '';
-  for (let i = 0; i < n; i++) { sub(S, inp.mx, inp.mz, i === 0 && inp.jump, i === 0 && inp.dash, dt / n, W); if (S.event) ev = S.event; }
-  S.event = ev;
+  S.yaw = inp.yaw; S.events.length = 0; S.stepUp = 0;
+  const held = !!inp.slide, press = held && !S.ctrlWas; S.ctrlWas = held;
+  // шагов тем больше, чем выше скорость; рывок и удар вниз учитываем заранее, чтобы не влететь внутрь тонкой плиты
+  const sp = Math.max(Math.hypot(S.v[0], S.v[1], S.v[2]), (inp.dash || S.dashT > 0) ? K.DASH : 0, (S.slam || (press && !S.grounded)) ? K.SLAM : 0);
+  const n = Math.max(1, Math.min(16, Math.ceil(Math.max(dt / 0.0167, (sp + 8) * dt / 0.2))));
+  const I = { mx: inp.mx, mz: inp.mz, jump: !!inp.jump, dash: !!inp.dash, slidePress: press, slideHeld: held, enemyNear: !!inp.enemyNear };
+  for (let i = 0; i < n; i++) {
+    sub(S, I, dt / n, W);
+    I.jump = I.dash = I.slidePress = false;
+  }
+  S.event = S.events.length ? S.events[S.events.length - 1] : '';
 }

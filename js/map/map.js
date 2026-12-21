@@ -284,12 +284,12 @@ export async function createMap(root, onProgress){
 
   // ---- игра от первого лица: тот же контроллер, что пойдёт в Unity ----
   const world = makeWorld(boxBuf, META.lifts || [], META.pads || []);
-  let S = null, pitch = 0, yaw = 0, eyeY = 0, roll = 0, fov = 88, dip = 0, wasAir = false, fallV = 0, lastTele = tele[0], jumpQ = false, dashQ = false;
+  let S = null, pitch = 0, yaw = 0, roll = 0, fov = 88, dip = 0, eyeOff = K.EYE, stepLag = 0, kick = 0, shake = 0, lastTele = tele[0], jumpQ = false, dashQ = false;
   const keys = new Set(), stick = {x: 0, y: 0, id: -1}, look = {id: -1, x: 0, y: 0, t0: 0, moved: 0};
   const D2R = Math.PI / 180;
   function teleport(tp){
     lastTele = tp; S = newState(tp[1], tp[2] + 0.1, tp[3], (tp[4] || 0) * D2R);
-    yaw = S.yaw; pitch = 0; eyeY = S.p[1] + 1.62;
+    yaw = S.yaw; pitch = 0; eyeOff = K.EYE; stepLag = 0; dip = 0; kick = 0; shake = 0;
   }
   function chips(){
     const box = $('chips'); box.textContent = '';
@@ -319,29 +319,42 @@ export async function createMap(root, onProgress){
     if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
     const ml = Math.hypot(mx, mz); if (ml > 1){ mx /= ml; mz /= ml; }
-    step(S, {mx, mz, yaw, jump: jumpQ, dash: dashQ}, dt, world);
+    const slide = keys.has('KeyC') || padHeld('slide');
+    step(S, {mx, mz, yaw, jump: jumpQ, dash: dashQ, slide}, dt, world);
     jumpQ = dashQ = false;
     if (S.dead) teleport(lastTele);
-    if (!S.grounded){ wasAir = true; fallV = S.v[1]; }
-    else if (wasAir){ wasAir = false; dip = Math.min(0.28, Math.max(0, -fallV - 6) * 0.014); }     // приземление: камера чуть проседает
+    // ощущение как в Ultrakill: рывок толкает обзор, удар вниз трясёт, в подкате взгляд ниже
+    const ev = S.events;
+    if (ev.includes('dash') || ev.includes('dashjump')) kick = 1;
+    else if (ev.includes('superjump')) kick = 0.8; else if (ev.includes('bounce')) kick = 0.7;
+    if (ev.includes('slamland')){ dip = 0.45; shake = Math.min(1, shake + 0.25 + S.slamH * 0.02); }
+    else if (ev.includes('land')) dip = Math.min(0.28, Math.max(0, -S.fallV - 6) * 0.014);     // приземление: камера чуть проседает
     dip += (0 - dip) * Math.min(1, dt * 9);
-    const ty = S.p[1] + 1.62, dy = ty - eyeY;
-    eyeY = Math.abs(dy) > 1.2 ? ty : eyeY + dy * Math.min(1, dt * 22);
-    let wantRoll = 0;
-    if (S.onWall && !S.grounded){ const side = Math.cos(yaw) * S.wnx - Math.sin(yaw) * S.wnz; wantRoll = -side * 0.14; }
+    kick = Math.max(0, kick - dt * 5); shake = Math.max(0, shake - dt * 3);
+    stepLag = Math.max(-0.6, stepLag - S.stepUp); stepLag += (0 - stepLag) * Math.min(1, dt * 14);   // ступенька: камера догоняет плавно
+    eyeOff += ((S.sliding ? K.EYE_SLIDE : K.EYE) - eyeOff) * Math.min(1, dt * 16);
+    let wantRoll = -mx * 0.028;                                        // чуть в сторону шага
+    if (S.clinging){ const side = Math.cos(yaw) * S.wnx - Math.sin(yaw) * S.wnz; wantRoll = -side * 0.12; }
+    if (S.sliding) wantRoll += 0.044;
     roll += (wantRoll - roll) * Math.min(1, dt * 9);
-    const wantFov = S.dashT > 0 ? 102 : 88 + Math.min(8, Math.max(0, Math.hypot(S.v[0], S.v[2]) - K.RUN) * 1.2);
+    const wantFov = 88 + Math.min(14, Math.max(0, (Math.hypot(S.v[0], S.v[2]) - K.WALK) * 0.5)) + kick * 8;
     fov += (wantFov - fov) * Math.min(1, dt * 10);
     if (Math.abs(camera.fov - fov) > 0.05){ camera.fov = fov; camera.updateProjectionMatrix(); }
-    camera.position.set(S.p[0], eyeY - dip, -S.p[2]);
-    camera.rotation.set(pitch, -yaw, roll);
-    const left = (S.grounded ? 1 : 0) + S.airJumps;
-    $('dots').textContent = '●'.repeat(left) + '○'.repeat(Math.max(0, 3 - left));
-    $('stat').textContent = Math.round(Math.hypot(S.v[0], S.v[2])) + ' м/с · высота ' + Math.round(S.p[1]) + ' м' + (S.onWall && !S.grounded ? ' · стена' : '') + (S.inLift ? ' · лифт' : '');
-    $('dash').classList.toggle('cd', S.dashCd > 0);
+    camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip, -S.p[2]);
+    const sk = shake * shake * 0.035, jr = () => (Math.random() - 0.5) * sk;
+    camera.rotation.set(pitch + jr(), -yaw + jr(), roll + jr() * 0.5);
+    for (let i = 0; i < 3; i++) stamBars[i].style.setProperty('--f', Math.max(0, Math.min(1, S.stamina - i)).toFixed(3));
+    $('stat').textContent = Math.round(Math.hypot(S.v[0], S.v[2])) + ' м/с · высота ' + Math.round(S.p[1]) + ' м' +
+      (S.sliding ? ' · подкат' : '') + (S.slam ? ' · удар вниз' : '') + (S.clinging ? ' · стена' : '') + (S.inLift ? ' · лифт' : '');
+    $('dash').classList.toggle('cd', S.stamina < 1);
   }
+  // для проверки из консоли: где герой и что с ним
+  window.IMAGO_HERO = () => S && {p: S.p.map(v => +v.toFixed(2)), v: S.v.map(v => +v.toFixed(2)), stamina: +S.stamina.toFixed(2), grounded: S.grounded, sliding: S.sliding, slam: S.slam, events: S.events.slice()};
+  // полоски стамины: 3 деления, заливка — сколько набралось
+  const stamBars = [0, 1, 2].map(() => { const i = document.createElement('i'); $('dots').appendChild(i); return i; });
+  $('dots').classList.add('stam');
 
-  // управление: палец слева — идти, палец по экрану — смотреть; на компьютере WASD, пробел, Shift, мышь
+  // управление: палец слева — идти, палец по экрану — смотреть; на компьютере WASD, пробел, Shift, C, мышь
   const stickEl = $('stick'), knob = $('knob');
   function stickMove(e){
     const r = stickEl.getBoundingClientRect(), R = r.width / 2 - 20;
@@ -353,8 +366,39 @@ export async function createMap(root, onProgress){
   stickEl.addEventListener('pointermove', e => { if (e.pointerId === stick.id) stickMove(e); });
   const stickEnd = e => { if (e.pointerId === stick.id){ stick.id = -1; stick.x = stick.y = 0; knob.style.transform = ''; } };
   stickEl.addEventListener('pointerup', stickEnd); stickEl.addEventListener('pointercancel', stickEnd);
-  $('jump').addEventListener('pointerdown', e => { jumpQ = true; e.preventDefault(); });
-  $('dash').addEventListener('pointerdown', e => { dashQ = true; e.preventDefault(); });
+  // кнопки действий: палец можно вести с кнопки на кнопку — с «Подката» на «Прыжок» = прыжок из подката
+  // (подкат держится, пока палец на «Подкате» или пока он не отпущен после перехода с него)
+  const acts = {jump: $('jump'), dash: $('dash'), slide: $('slide')}, pad = new Map();
+  function actAt(x, y){
+    for (const k in acts){
+      const r = acts[k].getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rr = r.width / 2 + 10;
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= rr * rr) return k;
+    }
+    return null;
+  }
+  function padPaint(){ for (const k in acts) acts[k].classList.toggle('on', padHeld(k)); }
+  function padHeld(k){
+    for (const v of pad.values()) if (v.at === k || (k === 'slide' && v.slide)) return true;
+    return false;
+  }
+  function padEnter(st, k){
+    st.at = k;
+    if (k === 'jump') jumpQ = true; else if (k === 'dash') dashQ = true; else if (k === 'slide') st.slide = true;
+  }
+  for (const k in acts){
+    const b = acts[k];
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_){}
+      const st = {at: null, slide: false}; pad.set(e.pointerId, st); padEnter(st, k); padPaint();
+    });
+    b.addEventListener('pointermove', e => {
+      const st = pad.get(e.pointerId); if (!st) return;
+      const at = actAt(e.clientX, e.clientY);
+      if (at !== st.at){ if (at) padEnter(st, at); else st.at = null; padPaint(); }
+    });
+    const end = e => { if (pad.delete(e.pointerId)) padPaint(); };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  }
   canvas.addEventListener('pointerdown', e => {
     if (!playing){ if (controls.autoRotate) setTour(false); return; }
     if (e.pointerType === 'mouse' && canvas.requestPointerLock && document.pointerLockElement !== canvas){ try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_){} }
@@ -381,10 +425,11 @@ export async function createMap(root, onProgress){
     if (e.code === 'Space'){ if (!e.repeat) jumpQ = true; e.preventDefault(); }
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight'){ if (!e.repeat) dashQ = true; }
     else if (e.code === 'KeyR') teleport(lastTele);
+    else if (e.code === 'KeyC'){ keys.add(e.code); e.preventDefault(); }
     else { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', () => { keys.clear(); pad.clear(); padPaint(); });
 
   $('go').addEventListener('click', () => setPlay(true));
   $('back').addEventListener('click', () => setPlay(false));
@@ -470,7 +515,7 @@ export async function createMap(root, onProgress){
     start(){ if (running) return; running = true; last = performance.now(); resize(); rafId = requestAnimationFrame(frame); },
     stop(){
       running = false; if (rafId) cancelAnimationFrame(rafId); rafId = 0;
-      keys.clear(); stick.x = stick.y = 0; stick.id = -1; look.id = -1;
+      keys.clear(); stick.x = stick.y = 0; stick.id = -1; look.id = -1; pad.clear(); padPaint();
       if (playing) setPlay(false);
       setTour(false);
       if (mapOn) toggleMap(false);

@@ -166,6 +166,10 @@ button{font:inherit;color:inherit}
 .jump{right:calc(18px + var(--rgt));bottom:calc(30px + var(--bot));width:96px;height:96px;font-size:16px}
 .dash{right:calc(124px + var(--rgt));bottom:calc(22px + var(--bot));width:74px;height:74px}
 .dash.cd{opacity:.45}
+.slide{right:calc(110px + var(--rgt));bottom:calc(112px + var(--bot));width:74px;height:74px;font-size:13px}
+.act.on{background:rgba(255,90,42,.42);border-color:rgba(255,190,160,.8)}
+.stam i{display:inline-block;width:24px;height:6px;margin:0 4px 6px 0;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.5);
+  background:linear-gradient(90deg,#ff5a2a calc(var(--f,1) * 100%),rgba(255,255,255,.22) 0)}
 #scr-map .play{display:none}
 #scr-map.playing .play{display:block}
 #scr-map.playing button.play{display:inline-flex}
