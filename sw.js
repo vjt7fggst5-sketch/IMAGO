@@ -1,9 +1,9 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA — его имя меняем,
 // только когда меняются сами модели или карта (чтобы не качать 17 МБ заново из-за правки текста).
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const SHELL = 'imago-shell-' + VERSION;
-const DATA = 'imago-data-1';
+const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 
@@ -30,6 +30,7 @@ const SHELL_FILES = [
   'js/map/arena-load.js',
   'js/map/map.js',
   'js/map/phys.js',
+  'js/map/sky.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'img/agnec.jpg',

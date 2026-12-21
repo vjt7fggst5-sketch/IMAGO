@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parseMesh, SKY} from './arena-load.js';
+import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
 
@@ -60,13 +61,15 @@ export async function createMap(root, onProgress){
   // ---- мир: свет запечён в вершины, свечение из отдельной маски, туман как в игре ----
   const uSnap = {value: new THREE.Vector2(0, 0)};
   const worldMat = new THREE.ShaderMaterial({
-    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFog: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap},
+    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap,
+               uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]).normalize()}, uSunC: {value: new THREE.Vector3(SKY.sun[0], SKY.sun[1], SKY.sun[2])}},
     vertexShader: `
       attribute vec4 light;
       uniform vec2 uSnap;
-      varying vec2 vUv; varying vec3 vL; varying float vD;
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW;
       void main(){
         vUv = uv; vL = light.rgb * 2.0;
+        vW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vD = length(mv.xyz);
         vec4 p = projectionMatrix * mv;
@@ -74,14 +77,15 @@ export async function createMap(root, onProgress){
         gl_Position = p;
       }`,
     fragmentShader: `
-      uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFog; uniform float uDens;
-      varying vec2 vUv; varying vec3 vL; varying float vD;
+      uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC;
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW;
+      ${FOG_GLSL}
       void main(){
         vec3 t = texture2D(map, vUv).rgb;
         float e = texture2D(emis, vUv).r;
         vec3 c = t * (vL + e * uEmis);
         float d = vD * uDens;
-        gl_FragColor = vec4(mix(uFog, c, exp(-d * d)), 1.0);
+        gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
       }`
   });
   const chunks = parseMesh(meshBuf);
@@ -96,56 +100,12 @@ export async function createMap(root, onProgress){
     scene.add(new THREE.Mesh(g, worldMat)); quads += ch.nQuads;
   }
 
-  // ---- небо: та же формула, что в запекании ----
+  // ---- небо: закат в смоге, облака плывут (sky.js) ----
   const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
-  // обломки орбитального кольца Ковчега: тонкая рваная дуга через всё небо
-  const ringN = new THREE.Vector3(SKY.ringN[0], SKY.ringN[1], -SKY.ringN[2]).normalize();
-  const ringU = new THREE.Vector3().crossVectors(ringN, new THREE.Vector3(0, 1, 0)).normalize(), ringV = new THREE.Vector3().crossVectors(ringN, ringU);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: {uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2])}, uHor: {value: v3(SKY.horizon)}, uMid: {value: v3(SKY.mid)}, uZen: {value: v3(SKY.zenith)}, uFogC: {value: v3(SKY.fog)}, uSunC: {value: v3(SKY.sun)}, uRingN: {value: ringN}, uRingU: {value: ringU}, uRingV: {value: ringV}},
-    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      uniform vec3 uSun; uniform vec3 uHor; uniform vec3 uMid; uniform vec3 uZen; uniform vec3 uFogC; uniform vec3 uSunC;
-      uniform vec3 uRingN; uniform vec3 uRingU; uniform vec3 uRingV;
-      varying vec3 vDir;
-      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      float vn(vec3 p){
-        vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        float a = mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
-        float b = mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y);
-        return mix(a, b, f.z);
-      }
-      void main(){
-        vec3 d = normalize(vDir);
-        float e = degrees(asin(clamp(d.y, -1.0, 1.0)));
-        vec3 lowC = uHor + (uMid - uHor) * 0.45;
-        vec3 highC = uMid + (uZen - uMid) * 0.7;
-        vec3 c;
-        if (e < 0.0) c = mix(uHor, uFogC * 0.72, clamp(-e / 20.0, 0.0, 1.0));
-        else if (e < 8.0) c = mix(uHor, lowC, e / 8.0);
-        else if (e < 25.0) c = mix(lowC, uMid, (e - 8.0) / 17.0);
-        else if (e < 60.0) c = mix(uMid, highC, (e - 25.0) / 35.0);
-        else c = mix(highC, uZen, clamp((e - 60.0) / 30.0, 0.0, 1.0));
-        if (e > 3.0 && e < 55.0){                      // полосы смога, как в игре
-          vec3 q = d * vec3(2.2, 11.0, 2.2);
-          float band = vn(q) * 0.5 + vn(q * 2.03) * 0.3 + vn(q * 4.1) * 0.2;
-          float fade = clamp((e - 3.0) / 6.0, 0.0, 1.0) * clamp((55.0 - e) / 20.0, 0.0, 1.0);
-          c = mix(c, c * 0.66, clamp((band - 0.5) * 3.5, 0.0, 1.0) * fade);
-        }
-        float sd = clamp(dot(d, uSun), 0.0, 1.0);
-        c += uSunC * (pow(sd, 5.0) * 0.32 + pow(sd, 40.0) * 0.45 + smoothstep(0.9993, 0.9997, sd) * 0.6);
-        float ra = asin(clamp(dot(d, uRingN), -1.0, 1.0));            // угол до плоскости кольца
-        float ph = atan(dot(d, uRingU), dot(d, uRingV));              // угол вдоль кольца
-        float seg = step(0.28, h3(vec3(floor(ph * 4.0), 3.0, 7.0))) * step(0.2, h3(vec3(floor(ph * 31.0), 1.0, 9.0)));     // большие провалы и мелкие щербины
-        float wv = 0.55 + 0.9 * h3(vec3(floor(ph * 11.0), 2.0, 4.0));
-        float core = (1.0 - smoothstep(0.004 * wv, 0.012 * wv, abs(ra))) * seg;
-        float thin = (1.0 - smoothstep(0.001, 0.004, abs(ra - 0.03))) * step(0.5, h3(vec3(floor(ph * 9.0), 5.0, 1.0)));
-        float halo = (1.0 - smoothstep(0.0, 0.06, abs(ra))) * 0.12 * seg;
-        float upk = clamp((e - 1.0) / 8.0, 0.0, 1.0);
-        c += (vec3(0.62, 0.72, 0.9) * (core * 0.55 + thin * 0.3 + halo) + uSunC * core * pow(sd, 3.0) * 0.6) * upk;
-        gl_FragColor = vec4(c, 1.0);
-      }`
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: {uSun: worldMat.uniforms.uSun, uFogC: {value: v3(SKY.fog)}, uSunC: {value: v3(SKY.sun)}, uTime: {value: 0}},
+    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
   }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
@@ -278,13 +238,14 @@ export async function createMap(root, onProgress){
     }
     try {
       const mat = new THREE.ShaderMaterial({
-        uniforms: {map: {value: map}, uLight: {value: new THREE.Vector3(0.98, 0.88, 0.8)}, uFog: worldMat.uniforms.uFog, uDens: worldMat.uniforms.uDens, uSnap},
+        uniforms: {map: {value: map}, uLight: {value: new THREE.Vector3(0.98, 0.88, 0.8)}, uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uSnap},
         vertexShader: `
           uniform vec2 uSnap;
-          varying vec2 vUv; varying float vD; varying float vN;
+          varying vec2 vUv; varying float vD; varying float vN; varying vec3 vW;
           void main(){
             vUv = uv;
             vN = 0.7 + 0.3 * normalize(mat3(modelMatrix) * normal).y;
+            vW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vD = length(mv.xyz);
             vec4 p = projectionMatrix * mv;
@@ -292,12 +253,13 @@ export async function createMap(root, onProgress){
             gl_Position = p;
           }`,
         fragmentShader: `
-          uniform sampler2D map; uniform vec3 uLight; uniform vec3 uFog; uniform float uDens;
-          varying vec2 vUv; varying float vD; varying float vN;
+          uniform sampler2D map; uniform vec3 uLight; uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens;
+          varying vec2 vUv; varying float vD; varying float vN; varying vec3 vW;
+          ${FOG_GLSL}
           void main(){
             vec3 c = texture2D(map, vUv).rgb * uLight * vN;
             float d = vD * uDens;
-            gl_FragColor = vec4(mix(uFog, c, exp(-d * d)), 1.0);
+            gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
           }`
       });
       for (const a of META.agnecs || []){
@@ -497,7 +459,7 @@ export async function createMap(root, onProgress){
       controls.update();
       labelsTick();
     }
-    sky.position.copy(camera.position);
+    sky.position.copy(camera.position); sky.material.uniforms.uTime.value = time;
     fx(time);
     if (agnecTick){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
