@@ -344,15 +344,18 @@ export async function createMap(root, onProgress){
     const sk = shake * shake * 0.035, jr = () => (Math.random() - 0.5) * sk;
     camera.rotation.set(pitch + jr(), -yaw + jr(), roll + jr() * 0.5);
     for (let i = 0; i < 3; i++) stamBars[i].style.setProperty('--f', Math.max(0, Math.min(1, S.stamina - i)).toFixed(3));
+    const left = (S.grounded ? 1 : 0) + S.airJumps;
+    jumpDots.textContent = '●'.repeat(left) + '○'.repeat(Math.max(0, 3 - left));
     $('stat').textContent = Math.round(Math.hypot(S.v[0], S.v[2])) + ' м/с · высота ' + Math.round(S.p[1]) + ' м' +
       (S.sliding ? ' · подкат' : '') + (S.slam ? ' · удар вниз' : '') + (S.clinging ? ' · стена' : '') + (S.inLift ? ' · лифт' : '');
     $('dash').classList.toggle('cd', S.stamina < 1);
   }
   // для проверки из консоли: где герой и что с ним
-  window.IMAGO_HERO = () => S && {p: S.p.map(v => +v.toFixed(2)), v: S.v.map(v => +v.toFixed(2)), stamina: +S.stamina.toFixed(2), grounded: S.grounded, sliding: S.sliding, slam: S.slam, events: S.events.slice()};
+  window.IMAGO_HERO = () => S && {p: S.p.map(v => +v.toFixed(2)), v: S.v.map(v => +v.toFixed(2)), stamina: +S.stamina.toFixed(2), airJumps: S.airJumps, grounded: S.grounded, sliding: S.sliding, slam: S.slam, events: S.events.slice()};
   // полоски стамины: 3 деления, заливка — сколько набралось
   const stamBars = [0, 1, 2].map(() => { const i = document.createElement('i'); $('dots').appendChild(i); return i; });
   $('dots').classList.add('stam');
+  const jumpDots = document.createElement('b'); jumpDots.className = 'jumps'; $('dots').appendChild(jumpDots);   // прыжки: тройной прыжок
 
   // управление: палец слева — идти, палец по экрану — смотреть; на компьютере WASD, пробел, Shift, C, мышь
   const stickEl = $('stick'), knob = $('knob');

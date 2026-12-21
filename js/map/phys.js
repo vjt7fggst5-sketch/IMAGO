@@ -2,6 +2,7 @@
 // Одна и та же логика в просмотрщике (этот файл) и в Unity (HeroMotor.cs — перенос строка в строку).
 // Координаты игровые: x восток, y вверх, z север. Игрок — «капсула» из трёх сфер, p — точка под ногами.
 // Движение как в Ultrakill, переведённое в метры IMAGO.
+// Плюс наш тройной прыжок (у Ultrakill его нет).
 // Масштаб: V1 ростом около 3.5 единицы Unity, наш герой 1.8 м → U = 1.8 / 3.5 ≈ 0.514 м на их единицу.
 // Расстояния и скорости умножаются на U, время не меняется — значит, ощущение то же.
 // «вики» — число из ULTRAKILL Wiki; «оценка» — в открытых источниках числа нет, подобрано по описанию.
@@ -25,6 +26,7 @@ export const K = {
   GRAV: 32, JUMP_H: 3.4,             // прыжок почти на два роста (вики: «почти вдвое выше себя»); сила тяжести — оценка, та же, что у трамплинов карты
   GACC: 90, FRICTION: 70, AACC: 60,  // разгон на земле, торможение, управление в воздухе (оценка: «в воздухе почти как на земле»)
   WALLJUMPS: 3, WJ_V: 13, WJ_H: 9,   // 3 прыжка от стен за полёт (вики), сила — оценка
+  AIRJUMPS: 2,                       // наш тройной прыжок: с земли и ещё два в воздухе (в Ultrakill его нет — оставлен по решению автора)
   COYOTE: 0.1, MAXH: 45, KILLY: -40,
 };
 K.JUMP = Math.sqrt(2 * K.GRAV * K.JUMP_H);   // 14.75 м/с вверх
@@ -139,7 +141,7 @@ export function newState(x, y, z, yaw) {
     stamina: K.STAMINA, dashT: 0, ddx: 0, ddz: 1, dashGround: false, iframe: 0, storedIF: 0,
     sliding: false, sdx: 0, sdz: 1, slideV: 0, slideBlock: false, slideRel: 9, slideRelV: 0, airSlide: false,
     slam: false, slamY: 0, slamLandT: 0, slamH: 0, slamStore: false, slamHold: -1,
-    wallJumps: 0, clingT: 0, clinging: false, onWall: false, wnx: 0, wnz: 0, ctrlWas: false,
+    wallJumps: 0, airJumps: K.AIRJUMPS, clingT: 0, clinging: false, onWall: false, wnx: 0, wnz: 0, ctrlWas: false,
     padT: 0, inLift: false, dead: false, fallV: 0, stepUp: 0, event: '', events: [],
   };
 }
@@ -244,7 +246,11 @@ function sub(S, I, h, W) {
       } else { v[0] = nx * K.WJ_H; v[2] = nz * K.WJ_H; v[1] = K.WJ_V; }
       S.wallJumps++; S.clingT = 0; S.clinging = false; S.dashT = 0; ev(S, 'walljump');
     } else if (I.enemyNear) {                           // шаг от врага: как прыжок с земли, инерция по горизонтали сохраняется
-      v[1] = K.JUMP; S.wallJumps = 0; S.clingT = 0; S.slam = false; S.dashT = 0; ev(S, 'enemystep');
+      v[1] = K.JUMP; S.wallJumps = 0; S.airJumps = K.AIRJUMPS; S.clingT = 0; S.slam = false; S.dashT = 0; ev(S, 'enemystep');
+    } else if (S.airJumps > 0) {                        // прыжок в воздухе (тройной прыжок); отменяет удар вниз и рывок
+      S.airJumps--; v[1] = K.JUMP; S.slam = false; S.clingT = 0; S.clinging = false;
+      if (S.dashT > 0) { S.dashT = 0; v[0] = S.ddx * K.WALK; v[2] = S.ddz * K.WALK; }
+      ev(S, 'airjump');
     }
   }
 
@@ -281,7 +287,7 @@ function sub(S, I, h, W) {
     for (let i = 0; i < W.lifts.length; i++) {
       const L = W.lifts[i];
       if (p[1] >= L[1] - 0.5 && p[1] < L[4] && Math.hypot(p[0] - L[0], p[2] - L[2]) < L[3]) {
-        v[1] += (L[5] - v[1]) * Math.min(1, h * 9); S.wallJumps = 0; S.clingT = 0; S.inLift = true;
+        v[1] += (L[5] - v[1]) * Math.min(1, h * 9); S.wallJumps = 0; S.airJumps = K.AIRJUMPS; S.clingT = 0; S.inLift = true;
       }
     }
     // грави-трамплины: бросают по дуге (скорость задана в данных карты)
@@ -289,7 +295,7 @@ function sub(S, I, h, W) {
     else for (let i = 0; i < W.pads.length; i++) {
       const P = W.pads[i];
       if (Math.abs(p[1] - P[1]) < 0.7 && Math.hypot(p[0] - P[0], p[2] - P[2]) < P[3]) {
-        v[0] = P[4]; v[1] = P[5]; v[2] = P[6]; S.grounded = false; S.coyote = 0; S.wallJumps = 0; S.padT = 0.5;
+        v[0] = P[4]; v[1] = P[5]; v[2] = P[6]; S.grounded = false; S.coyote = 0; S.wallJumps = 0; S.airJumps = K.AIRJUMPS; S.padT = 0.5;
         S.sliding = false; S.slam = false; S.airSlide = true; ev(S, 'pad');
       }
     }
@@ -323,7 +329,7 @@ function sub(S, I, h, W) {
         S.slamHold = I.slideHeld ? 0 : -1; S.slideBlock = I.slideHeld; ev(S, 'slamland');
       } else if (S.events.indexOf('land') < 0) ev(S, 'land');
     }
-    v[1] = 0; S.grounded = true; S.wallJumps = 0; S.clingT = 0; S.clinging = false; S.coyote = K.COYOTE; S.airSlide = false;
+    v[1] = 0; S.grounded = true; S.wallJumps = 0; S.airJumps = K.AIRJUMPS; S.clingT = 0; S.clinging = false; S.coyote = K.COYOTE; S.airSlide = false;
     if (S.slamLandT <= 0) S.slamStore = false;
   } else {
     S.grounded = false;
