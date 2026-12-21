@@ -5,6 +5,7 @@ import {VERSION, CHANGES, ORDER, BEASTS} from './data.js';
 
 const $ = id => document.getElementById(id);
 const MODULES = {
+  hero: () => import('./actors/hero.js'),
   pawn: () => import('./actors/pawn.js'),
   agnec: () => import('./actors/agnec.js'),
   mage: () => import('./actors/mage.js'),
