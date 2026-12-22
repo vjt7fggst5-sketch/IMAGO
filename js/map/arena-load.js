@@ -70,14 +70,14 @@ export async function inflate(buf) {
   return gunzip(buf);
 }
 
-export const NEAR = 4, FAR = 8, VIEWER = 2;
+export const NEAR = 4, FAR = 8, VIEWER = 2, CUT = 16;      // CUT — решётка со сквозными дырами
 
 // Сетка IMA2 (пишет arena/kit.py export). Возвращает { chunks: [{ flags, nQuads, origin, scale, cell, min, max, pos Uint16 x4, uv Uint16 x2 (0…1), light Uint8 x4 (0…1) }], maxQuads }.
 // Настоящее место вершины = origin + pos * scale (уже с перевёрнутой z).
 export function parseMesh(buf) {
   const dv = new DataView(buf), U = new Uint8Array(buf), magic = String.fromCharCode(U[0], U[1], U[2], U[3]);
   if (magic !== 'IMA2') throw new Error('arena mesh: неверный заголовок ' + magic);
-  const nC = dv.getUint32(4, true), N = dv.getUint32(12, true), H = [];
+  const nC = dv.getUint32(4, true), N = dv.getUint32(12, true), aw = dv.getUint16(8, true) * 16, ah = (dv.getUint16(10, true) || dv.getUint16(8, true)) * 16, H = [];      // aw, ah — размер атласа в шагах рисунка
   let o = 16;
   for (let c = 0; c < nC; c++, o += 52) H.push({ flags: dv.getUint32(o, true), n: dv.getUint32(o + 4, true), org: [8, 12, 16].map(k => dv.getFloat32(o + k, true)), sc: dv.getFloat32(o + 20, true), cell: dv.getInt16(o + 24, true) * 4096 + dv.getInt16(o + 26, true), lo: [28, 32, 36].map(k => dv.getFloat32(o + k, true)), hi: [40, 44, 48].map(k => dv.getFloat32(o + k, true)) });
   // слои: p0 p1 p3 p2 (по 3 числа, 2 байта), u0 u1 u3 u2 (по 2 числа, 2 байта), c0 c1 c3 c2 (по 3 числа, 1 байт)
@@ -96,7 +96,7 @@ export function parseMesh(buf) {
       }
     }
     for (let k = 0; k < 2; k++) {
-      let a = 0; const f = k ? v => 65535 - Math.min(65535, v * 2) : v => Math.min(65535, v * 2);
+      let a = 0; const f = k ? v => 65535 - Math.min(65535, Math.round(v * 65535 / ah)) : v => Math.min(65535, Math.round(v * 65535 / aw));
       for (let i = 0; i < n; i++) { const j = q0 + i, w = i * 8 + k; a = (a + u[0](j, k)) & 65535; const d1 = u[1](j, k), d3 = u[2](j, k); uv[w] = f(a); uv[w + 2] = f(a + d1); uv[w + 4] = f(a + d1 + d3 + u[3](j, k)); uv[w + 6] = f(a + d3); }
     }
     const A = [0, 0, 0], V = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], s8 = v => v << 24 >> 24;

@@ -3,7 +3,7 @@
 // Геометрия и свет карты — те же данные, что в Unity (Resources/Arena), Агнцы ходят той же походкой.
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR} from './arena-load.js';
+import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
@@ -11,11 +11,15 @@ import {createHeroView} from './hero-view.js';
 import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
 
-function loadTex(url){
+function loadTex(url, max){
   return new Promise((ok, bad) => {
     const img = new Image();
     img.onload = () => {
-      const t = new THREE.Texture(img);
+      let src = img;
+      if (max && Math.max(img.width, img.height) > max) {               // старый телефон не принимает такую большую картинку — уменьшаем
+        const k = max / Math.max(img.width, img.height), cv = document.createElement('canvas'); cv.width = img.width * k; cv.height = img.height * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); src = cv;
+      }
+      const t = new THREE.Texture(src);
       t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true;
       t.needsUpdate = true; ok(t);
     };
@@ -58,7 +62,7 @@ export async function createMap(root, onProgress){
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1500);
   camera.rotation.order = 'YXZ';
 
-  const [atlas, emis] = await Promise.all([loadTex('arena/atlas.png'), loadTex('arena/emis.png')]);
+  const [atlas, emis] = await Promise.all([loadTex('arena/atlas.webp', renderer.capabilities.maxTextureSize), loadTex('arena/emis.png', renderer.capabilities.maxTextureSize)]);
   prog.rest = 1; report();
 
   // ---- мир: свет запечён в вершины, свечение из отдельной маски, туман как в игре ----
@@ -86,12 +90,16 @@ export async function createMap(root, onProgress){
       ${FOG_GLSL}
       void main(){
         vec3 t = texture2D(map, vUv).rgb;
-        float e = texture2D(emis, vUv).r;
+        vec4 em = texture2D(emis, vUv); float e = em.r;
+        #ifdef CUT
+        if (em.g > 0.62) discard;                                       // дыра в решётке; издали она сама закрывается
+        #endif
         vec3 c = e > 0.965 ? t * vL * 1.12 : t * (vL + e * uEmis);         // лампы светят своим цветом, окна и вывески — рисунком
         float d = vD * uDens;
         gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
       }`
   });
+  const cutMat = new THREE.ShaderMaterial({uniforms: worldMat.uniforms, vertexShader: worldMat.vertexShader, fragmentShader: worldMat.fragmentShader, defines: {CUT: 1}});
   // Куски карты: крупные формы видны всегда; мелочь (карнизы, болты, решётки) — только рядом, издалека вместо неё упрощённая замена.
   const {chunks, maxQuads} = parseMesh(await inflate(meshBuf));
   const index = new THREE.BufferAttribute(quadIndex(maxQuads), 1), cells = new Map();
@@ -103,7 +111,7 @@ export async function createMap(root, onProgress){
     g.setIndex(index); g.setDrawRange(0, ch.nQuads * 6);
     const lo = new THREE.Vector3(...ch.min), hi = new THREE.Vector3(...ch.max), s = ch.scale;
     g.boundingSphere = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5).sub(new THREE.Vector3(...ch.origin)).divideScalar(s), lo.distanceTo(hi) / 2 / s);
-    const m = new THREE.Mesh(g, worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads;
+    const m = new THREE.Mesh(g, ch.flags & CUT ? cutMat : worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads;
     if (ch.flags & (NEAR | FAR)){
       let c = cells.get(ch.cell); if (!c) cells.set(ch.cell, c = {box: new THREE.Box3(), near: [], far: []});
       c.box.expandByPoint(lo).expandByPoint(hi); (ch.flags & NEAR ? c.near : c.far).push(m);

@@ -14,7 +14,7 @@ export const FLAME_VERT = `
     else {
       float n = aKind.w + aKind.y * 57.0, a = h1(n) * 6.283; k = fract(uTime * (0.35 + 0.3 * h1(n + 3.0)) + h1(n + 7.0));
       vec3 o = vec3(cos(a), 0.0, sin(a)) * (0.10 + 0.55 * k * h1(n + 11.0)) + u * (0.35 + 2.3 * k) + vec3(sin(uTime * 2.3 + n), 0.0, cos(uTime * 1.9 + n)) * 0.12 * k;
-      p = b + o * s + (r * c.x + u * c.y) * 0.017 * s;
+      p = b + o * s + (r * c.x + u * c.y) * 0.012 * s;
     }
     vC = c * 0.5 + 0.5; vK = vec3(aKind.x, aKind.y, k); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`;
