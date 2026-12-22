@@ -3,7 +3,7 @@
 // Геометрия и свет карты — те же данные, что в Unity (Resources/Arena), Агнцы ходят той же походкой.
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {parseMesh, SKY} from './arena-load.js';
+import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
@@ -61,6 +61,7 @@ export async function createMap(root, onProgress){
   prog.rest = 1; report();
 
   // ---- мир: свет запечён в вершины, свечение из отдельной маски, туман как в игре ----
+  canvas.addEventListener('webglcontextrestored', () => location.reload());     // телефон отобрал видеопамять (долго был свёрнут) — карту проще загрузить заново
   const uSnap = {value: new THREE.Vector2(0, 0)};
   const worldMat = new THREE.ShaderMaterial({
     uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap,
@@ -90,17 +91,25 @@ export async function createMap(root, onProgress){
         gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
       }`
   });
-  const chunks = parseMesh(meshBuf);
+  // Куски карты: крупные формы видны всегда; мелочь (карнизы, болты, решётки) — только рядом, издалека вместо неё упрощённая замена.
+  const {chunks, maxQuads} = parseMesh(await inflate(meshBuf));
+  const index = new THREE.BufferAttribute(quadIndex(maxQuads), 1), cells = new Map();
   let quads = 0;
+  const free = function(){ this.array = null; };                     // после отправки в видеопамять копия в памяти страницы не нужна
   for (const ch of chunks){
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(ch.pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(ch.uv, 2));
-    g.setAttribute('light', new THREE.BufferAttribute(ch.light, 4, true));
-    g.setIndex(new THREE.BufferAttribute(ch.index, 1));
-    g.computeBoundingSphere();
-    scene.add(new THREE.Mesh(g, worldMat)); quads += ch.nQuads;
+    const g = new THREE.BufferGeometry(), at = (n, a, k, u) => { const b = new THREE.BufferAttribute(a, k, u); b.onUpload(free); g.setAttribute(n, b); };
+    at('position', ch.pos, 4, false); at('uv', ch.uv, 2, true); at('light', ch.light, 4, true);
+    g.setIndex(index); g.setDrawRange(0, ch.nQuads * 6);
+    const lo = new THREE.Vector3(...ch.min), hi = new THREE.Vector3(...ch.max), s = ch.scale;
+    g.boundingSphere = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5).sub(new THREE.Vector3(...ch.origin)).divideScalar(s), lo.distanceTo(hi) / 2 / s);
+    const m = new THREE.Mesh(g, worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads;
+    if (ch.flags & (NEAR | FAR)){
+      let c = cells.get(ch.cell); if (!c) cells.set(ch.cell, c = {box: new THREE.Box3(), near: [], far: []});
+      c.box.expandByPoint(lo).expandByPoint(hi); (ch.flags & NEAR ? c.near : c.far).push(m);
+    }
   }
+  let nearD = matchMedia('(pointer: coarse)').matches ? 36 : 60;
+  const lod = () => { for (const c of cells.values()){ const on = c.box.distanceToPoint(camera.position) < nearD; for (const m of c.near) m.visible = on; for (const m of c.far) m.visible = !on; } };
 
   // ---- небо: закат в смоге, облака плывут (sky.js) ----
   const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
@@ -501,7 +510,7 @@ export async function createMap(root, onProgress){
     const dt = Math.min(0.05, Math.max(0.001, raw)); last = now; time += dt;
     if (started && !retro && raw < 0.5){
       slowT += raw; slowN++;
-      if (slowN >= 90){ if (slowT / slowN > 0.030 && prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } slowT = 0; slowN = 0; }
+      if (slowN >= 90){ if (slowT / slowN > 0.030){ if (nearD > 24) nearD = 24; else if (prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } } slowT = 0; slowN = 0; }
     }
     if (playing) play(dt);
     else {
@@ -521,6 +530,7 @@ export async function createMap(root, onProgress){
     fx(time);
     if (agnecTick){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
+    lod();
     renderer.render(scene, camera);
     started = true;
   }
