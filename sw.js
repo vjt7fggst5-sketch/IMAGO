@@ -1,13 +1,13 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 const REVS = {
- "arena/atlas.webp": "8e897781a8a5",
+ "arena/atlas.webp": "997096f3ea16",
  "arena/boxes.bin": "1a627bf14a09",
  "arena/emis.png": "59f6f83bb1af",
  "arena/map.jpg": "5d3ec982c437",
@@ -93,8 +93,9 @@ const pathOf = u => new URL(u).pathname.slice(new URL(self.registration.scope).p
 async function adoptOld(){
   const c = await caches.open(DATA);
   for (const req of await c.keys()){
-    if (new URL(req.url).searchParams.has('h')) continue;
-    const path = pathOf(req.url), res = await c.match(req);
+    const path = pathOf(req.url);
+    if (new URL(req.url).searchParams.has('h')){ if (!REVS[path]) await c.delete(req); continue; }      // файла больше нет в приложении
+    const res = await c.match(req);
     if (REVS[path] && res && await sha(await res.clone().arrayBuffer()) === REVS[path]) await c.put(dataKey(path), res);
     await c.delete(req);
   }
