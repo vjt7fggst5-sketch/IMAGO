@@ -11,6 +11,7 @@ const deltaDeg = (a, b) => { const d = ((b - a) % 360 + 540) % 360 - 180; return
 const VIEW_TAN = Math.tan(32.5 * D2R);          // угол обзора рук: 65° по высоте
 const SIDE_TAN = 0.66, LIFT = 0.36;             // телефон стоя: по бокам видно не меньше этого, а руки приподняты над кнопками
 const GUN_OFFSET = [0.045, -0.015, 0.13];       // миниганы от первого лица чуть шире и впереди
+const BODY_BACK = 0.26;                         // глаза впереди шеи: грудь не лезет в камеру и не ездит, когда опускаешь взгляд
 const BODY_SCALE = 0.9;                         // глаза 1,62 м в игре, 1,80 м у модели
 
 export const HERO_VERT = `
@@ -242,7 +243,7 @@ export async function createHeroView(scene, uniforms, onProgress){
     const turn = Math.PI - (yaw + legYaw) * D2R; t4.set([0, Math.sin(turn / 2), 0, Math.cos(turn / 2)]);
     const px = S.p[0], py = S.p[1], pz = -S.p[2];
     rowsOf(body.root, 0, t4, 0, px, py, pz, BODY_SCALE); body.solve();
-    let lean = clamp((-pitch - 45) / 30, 0, 1); lean = -0.02 + 0.28 * lean * lean * (3 - 2 * lean);
+    const lean = BODY_BACK;
     const nx = body.G[neck + 3], ny = body.G[neck + 7], nz = body.G[neck + 11], fx = Math.sin(yaw * D2R), fz = -Math.cos(yaw * D2R);
     let up = cam.y - 0.2 - ny; if (!S.slam && (S.grounded || S.sliding)) up = Math.min(0, up);           // в воздухе ноги поджаты под камерой
     const d = [cam.x - nx - fx * lean, up, cam.z - nz - fz * lean];
