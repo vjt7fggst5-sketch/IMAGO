@@ -8,6 +8,7 @@ import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
 import {createHeroView} from './hero-view.js';
+import {makeShield} from './shield.js';
 
 function loadTex(url){
   return new Promise((ok, bad) => {
@@ -133,6 +134,7 @@ export async function createMap(root, onProgress){
     const b = new THREE.Mesh(new THREE.CylinderGeometry(L[3], L[3], h, 20, 1, true), new THREE.MeshBasicMaterial({color: raw(0x48dcff), transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false}));
     b.position.set(L[0], L[1] + h / 2, -L[2]); scene.add(b); beams.push(b);
   }
+  const shield = makeShield(META.shield || []); if (shield) scene.add(shield);     // граница карты выше крыш
   const ASH = 240, ashBase = new Float32Array(ASH * 3), ashPos = new Float32Array(ASH * 3);
   for (let i = 0; i < ASH * 3; i++) ashBase[i] = Math.random();
   const ashGeo = new THREE.BufferGeometry(); ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
@@ -151,6 +153,7 @@ export async function createMap(root, onProgress){
       p.s.scale.set(sc, sc, 1); p.s.material.opacity = 0.42 * (1 - k) * Math.min(1, k * 8);
     }
     for (const b of beams) b.material.opacity = 0.09 + 0.04 * Math.sin(t * 5);
+    if (shield){ shield.visible = playing; shield.material.uniforms.uTime.value = t; }
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     for (let i = 0; i < ASH; i++){
       const a = i * 3;
