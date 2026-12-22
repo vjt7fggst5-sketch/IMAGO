@@ -15,14 +15,14 @@ export const FRAG = `
   // результат: rgb уже умножен на прозрачность, a — сколько закрывает фон (0 — чистое свечение)
   vec4 energy(vec2 uv, vec4 P, vec3 A, vec3 B, float al, float T){
     float k = P.x, life = P.y, sd = P.z, pw = P.w; vec3 c = vec3(0.0, 0.0, 0.0); float a = 0.0;
-    if (k < 0.5){                                       // молния: ядро блуждает поперёк ленты, рядом тонкие нити, края рваные
+    if (k < 0.5){                                       // молния: ядро блуждает поперёк ленты, рядом тонкие нити, края рваные; al — насколько темнит фон под собой, чтобы было видно и на светлом
       float u = uv.x, v = uv.y, w = (en(vec2(u * 5.0 + sd * 31.0, T * 13.0)) - 0.5) * 0.75;
       float w2 = (en(vec2(u * 8.0 - sd * 17.0, T * 19.0 + 5.0)) - 0.5) * 1.5;
       float n = ef(vec2(u * 3.2 + sd * 9.0, v * 1.6 + T * 5.0));
       float er = smoothstep(life - 0.12, life + 0.10, n * 0.86 + 0.10);
       float core = pow(eline(v - w, 0.20), 1.3), fil = pow(eline(v - w2, 0.10), 2.0) * 0.75;
       float halo = pow(max(0.0, 1.0 - abs(v)), 2.4) * (0.22 + 0.85 * n);
-      c = (A * (core * 1.35 + fil * 0.8) + B * (halo * 0.95 + core * 0.4 + fil * 0.7)) * er;
+      c = (A * (core * 1.35 + fil * 0.8) + B * (halo * 0.95 + core * 0.4 + fil * 0.7)) * er; a = clamp(pow(max(0.0, 1.0 - abs(v)), 1.5) * er * al, 0.0, 1.0);
     } else if (k < 1.5){                                // свечение: горячая середина и мягкий ореол
       float r = length(uv), h = max(0.0, 1.0 - r); c = B * pow(h, 2.6) * 0.75 + A * pow(h, 9.0);
     } else if (k < 2.5){                                // вспышка: лучи разной длины
@@ -167,7 +167,7 @@ export const PAL = {                                  // пары: горяча�
 const Q0 = 0;
 
 // ---------------------------------------------------------------- общие куски
-function sparks(b, p, n, t, dur, seed, cnt, v0, C, spread = 0.9, g = 11, w = 0.014, floor = -1e9){
+export function sparks(b, p, n, t, dur, seed, cnt, v0, C, spread = 0.9, g = 11, w = 0.014, floor = -1e9){
   if (t < 0 || t > dur) return;
   for (let i = 0; i < cnt; i++){
     const lf = dur * (0.45 + 0.55 * rnd(seed + i * 1.7)); if (t > lf) continue;
@@ -179,11 +179,11 @@ function sparks(b, p, n, t, dur, seed, cnt, v0, C, spread = 0.9, g = 11, w = 0.0
 function smoke(b, p, t, dur, seed, cnt, r, C, al, up = 0.8, hot = 0, out = 1){
   if (t < 0 || t > dur) return;
   for (let i = 0; i < cnt; i++){ const a = i / cnt * TAU + rnd(seed + i) * 1.3, k = t / dur, q = [p[0] + Math.cos(a) * r * (0.35 + 0.9 * k) * out, p[1] + r * 0.25 + up * k * (0.5 + rnd(seed + i * 3)), p[2] + Math.sin(a) * r * (0.35 + 0.9 * k) * out];
-    b.sprite(q, r * (0.9 + 1.5 * k) * (0.7 + 0.6 * rnd(seed + i * 5)), K.SMOKE, 0.12 + 0.85 * k, rnd(seed + i * 7), hot, C[0], C[1], al * (1 - k * 0.4), rnd(seed + i) * 6); }
+    b.sprite(q, r * (0.9 + 1.5 * k) * (0.7 + 0.6 * rnd(seed + i * 5)), K.SMOKE, 0.12 + 0.85 * k, rnd(seed + i * 7), hot, C[0], C[1], al * (1 - k * 0.4) * Math.min(1, k * 5), rnd(seed + i) * 6); }
 }
 
 // ---------------------------------------------------------------- МОЛНИЯ МАГА. t < 0 — копится на пальце (−0.55…0), 0 — удар, живёт до 1.3 с
-export function lightning(b, from, to, t, seed, C = PAL.storm, floorN = [0, 1, 0], scale = 1){
+export function lightning(b, from, to, t, seed, C = PAL.storm, floorN = [0, 1, 0], scale = 1, thick = 1){
   const [A, B] = C, L = len(sub(to, from));
   if (t < 0 && t > -0.6){
     const k = sm((t + 0.6) / 0.6), st = Math.floor((t + 2) * 28);
@@ -194,13 +194,16 @@ export function lightning(b, from, to, t, seed, C = PAL.storm, floorN = [0, 1, 0
   }
   if (t < 0 || t > 1.4) return;
   const ST = [0, 0.085, 0.16];                        // три удара подряд, каждый своей дорогой
+  ST.forEach((s, j) => {                              // сначала мягкие подложки всех трёх, потом ядра — иначе подложка гасит чужое ядро
+    const u = t - s, dur = j === 2 ? 0.34 : 0.13; if (u < 0 || u > dur) return; const lf = Math.pow(u / dur, 1.4), sd = seed + j * 13.7, P = boltPath(from, to, sd, 0.075), pw = j === 2 ? 1.15 : 0.9;
+    b.ribbon(P.filter((_, i) => i % 4 === 0), q => 0.80 * scale * thick * (1 - 0.5 * lf) * Math.min(1, 0.30 + q * 2.2, 0.35 + (1 - q) * 3), K.BOLT, 0.25 + lf * 0.7, rnd(sd + 2), 0.38 * pw, B, B, 0.7);
+  });
   ST.forEach((s, j) => {
     const u = t - s, dur = j === 2 ? 0.34 : 0.13; if (u < 0 || u > dur) return; const lf = Math.pow(u / dur, 1.4), sd = seed + j * 13.7, P = boltPath(from, to, sd, 0.075), pw = j === 2 ? 1.15 : 0.9;
-    b.ribbon(P, q => (0.30 + 0.06 * Math.sin(q * 9 + sd)) * scale * (1 - 0.35 * lf), K.BOLT, lf * 0.95, rnd(sd), pw, A, B);
-    b.ribbon(P.filter((_, i) => i % 4 === 0), q => 0.80 * scale * (1 - 0.5 * lf) * Math.min(1, 0.30 + q * 2.2, 0.35 + (1 - q) * 3), K.BOLT, 0.25 + lf * 0.7, rnd(sd + 2), 0.38 * pw, B, B);
+    b.ribbon(P, q => (0.30 + 0.06 * Math.sin(q * 9 + sd)) * scale * thick * (1 - 0.35 * lf), K.BOLT, lf * 0.95, rnd(sd), pw, A, B);
     for (let i = 0; i < 7; i++){                       // ветви: уходят вбок по ходу и быстро тоньшают
       const id = 3 + Math.floor(rnd(sd + i * 5) * (P.length - 8)), dir = norm(add(norm(sub(to, from)), sph(sd, i), 0.95)), l = L * (0.09 + 0.17 * rnd(sd + i * 7)), Q = boltPath(P[id], add(P[id], dir, l), sd + i * 2.1, 0.20, 4);
-      b.ribbon(Q, q => 0.15 * scale * (1 - q) + 0.012, K.BOLT, Math.min(1, lf * 1.15 + 0.03), rnd(sd + i), 0.95, A, B);
+      b.ribbon(Q, q => 0.15 * scale * thick * (1 - q) + 0.012, K.BOLT, Math.min(1, lf * 1.15 + 0.03), rnd(sd + i), 0.95, A, B);
     }
   });
   if (t < 0.16){ const k = t / 0.16; b.sprite(from, (0.7 + 0.8 * k) * scale, K.FLASH, k, rnd(seed), 1.2, A, B, 0, seed); b.sprite(from, 1.3 * scale, K.GLOW, 0, 0, 1 - k, A, B); }
@@ -213,17 +216,17 @@ export function lightning(b, from, to, t, seed, C = PAL.storm, floorN = [0, 1, 0
 }
 
 // ---------------------------------------------------------------- СТРЕЛА ЛУЧНИКА. nock — хвост, dir, l — длина; k — натяжение 0..1; flying — летит (хвост пламени), age — сколько летит
-export function arrow(b, nock, dir, l, t, k, seed = 1, flying = false, age = 0, C = PAL.blood, fade = 1){
-  if (k <= 0.01) return; const [A, B] = C, bs = basis(dir), w = (0.55 + 0.45 * k) * 1.55, tip = add(nock, dir, l);
+export function arrow(b, nock, dir, l, t, k, seed = 1, flying = false, age = 0, C = PAL.blood, fade = 1, big = 1){   // big — толще и ярче (в игре она летит издалека)
+  if (k <= 0.01) return; const [A, B] = C, bs = basis(dir), w = (0.55 + 0.45 * k) * 1.55 * big, tip = add(nock, dir, l);
   const line = []; for (let i = 0; i <= 10; i++) line.push(add(nock, dir, l * i / 10));
   b.ribbon(line, q => 0.050 * w * (0.7 + 0.3 * q), K.BOLT, 1 - fade * 0.97, seed * 0.37, 1.25 * k * fade, A, B);
   for (let h = 0; h < 3; h++){                         // три жгута обвивают древко
     const H = []; for (let i = 0; i <= 22; i++){ const q = i / 22, a = q * 13 + h * TAU / 3 - t * 16, r = (0.052 - 0.030 * q) * (1 + 0.35 * Math.sin(q * 9 - t * 11)) * w; H.push(at(nock, bs, Math.cos(a) * r, Math.sin(a) * r, l * q)); }
     b.ribbon(H, q => 0.016 * w * (0.4 + 0.6 * q), K.BOLT, 1 - fade * 0.95, 0.2 + h * 0.31, 0.95 * k * fade, A, B);
   }
-  const hs = 0.95 + 0.85 * k, sp = t * (flying ? 9 : 2.2), cs = Math.cos(sp), sn = Math.sin(sp);
+  const hs = (0.95 + 0.85 * k) * big, sp = t * (flying ? 9 : 2.2), cs = Math.cos(sp), sn = Math.sin(sp);
   b.mesh(HEAD, p => at(tip, bs, (p[0] * cs - p[1] * sn) * hs, (p[0] * sn + p[1] * cs) * hs, (p[2] - 0.05) * hs), K.CRYSTAL, 1 - fade, seed * 0.11, 1.15 * (0.4 + 0.6 * k), A, B, 0.55 * fade);
-  b.sprite(tip, (0.42 + 0.35 * k) * (0.92 + 0.08 * Math.sin(t * 47)), K.GLOW, 0, 0, 0.75 * k * fade, A, B);
+  b.sprite(tip, (0.42 + 0.35 * k) * big * (0.92 + 0.08 * Math.sin(t * 47)), K.GLOW, 0, 0, 0.75 * k * fade, A, B);
   for (let f = 0; f < 3; f++){                         // оперение — языки пламени назад
     const a = f * TAU / 3 + sp * 0.5, c = Math.cos(a), s = Math.sin(a), F = []; for (let i = 0; i <= 6; i++){ const q = i / 6, o = (0.03 + 0.13 * Math.sin(q * 2.4)) * w * (1 + 0.2 * Math.sin(t * 31 + f * 2 + q * 5)); F.push(at(nock, bs, c * o, s * o, l * 0.20 - q * (flying ? 0.75 : 0.34) * w)); }
     b.ribbon(F, q => 0.055 * w * (1 - q) + 0.004, K.BOLT, 1 - fade * 0.93, 0.6 + f * 0.17, 0.9 * k * fade, A, B);
@@ -235,7 +238,7 @@ export function arrow(b, nock, dir, l, t, k, seed = 1, flying = false, age = 0, 
   const tl = Math.min(5.5, age * 38 * 0.75);           // хвост: лента, которую разъедает, и отлетающие угли
   if (tl > 0.3){
     const T = []; for (let i = 0; i <= 16; i++){ const q = i / 16, a = q * 7 - t * 21; T.push(at(nock, bs, Math.cos(a) * 0.05 * q, Math.sin(a) * 0.05 * q, -tl * q)); }
-    b.ribbon(T, q => 0.17 * (1 - q * 0.72), K.BOLT, 0.35 + 0.65 * (1 - fade), rnd(seed), 0.62 * fade, B, B); b.ribbon(T, q => 0.065 * (1 - q), K.BOLT, 0.12 + 0.88 * (1 - fade), rnd(seed + 4), 1.0 * fade, A, B);
+    b.sprite(tip, 1.7 * big, K.GLOW, 0, 0, 0.55 * fade, B, B); b.ribbon(T, q => 0.17 * big * (1 - q * 0.72), K.BOLT, 0.35 + 0.65 * (1 - fade), rnd(seed), 0.62 * fade, B, B, 0.7 * fade); b.ribbon(T, q => 0.065 * big * (1 - q), K.BOLT, 0.12 + 0.88 * (1 - fade), rnd(seed + 4), 1.0 * fade, A, B);
     for (let i = 0; i < 14; i++){ const u = (rnd(seed + i * 1.3) + t * 2.6) % 1, d = sph(seed + 8, i); b.spark(add(add(nock, dir, -tl * u), d, 0.06 + 0.34 * u), norm(add(dir, d, 0.35)), 0.20 * (1 - u), 0.011, u + (1 - fade), A, B); }
   }
 }
@@ -325,8 +328,9 @@ export function slam(b, p, t, R, dur, seed = 1, C = PAL.ember, size = 1){
 }
 
 // ---------------------------------------------------------------- ДУЛО: вспышка и языки пламени вперёд (t 0…0.06)
-export function muzzle(b, p, dir, seed, size = 1, C = PAL.ember){
-  const [A, B] = C, bs = basis(dir); b.sprite(add(p, dir, 0.03 * size), (0.42 + 0.22 * rnd(seed)) * size, K.FLASH, 0.05, rnd(seed), 1.25, A, B, 0, seed * 7); b.sprite(p, 0.85 * size, K.GLOW, 0, 0, 0.55, A, B);
+export function muzzle(b, p, dir, seed, size = 1, C = PAL.ember, near = 0){     // near > 0 — вид от первого лица: ядро рисуется ближе к камере, поверх стволов
+  const [A, B] = C, bs = basis(dir), v = sub(p, b.cam), z = Math.abs(dot(v, cross(b.right, b.up))), k = near && z > near ? near / z : 1, c = add(b.cam, v, k);
+  b.sprite(add(c, dir, 0.03 * size * k), (0.42 + 0.22 * rnd(seed)) * size * k, K.FLASH, 0.05, rnd(seed), 1.25, A, B, 0, seed * 7); b.sprite(c, 0.85 * size * k, K.GLOW, 0, 0, 0.55, A, B);
   for (let i = 0; i < 5; i++){ const a = i * TAU / 5 + rnd(seed) * 6, l = (i ? 0.16 + 0.16 * rnd(seed + i) : 0.42) * size, o = i ? 0.75 : 0, d = norm([bs[2][0] + (bs[0][0] * Math.cos(a) + bs[1][0] * Math.sin(a)) * o, bs[2][1] + (bs[0][1] * Math.cos(a) + bs[1][1] * Math.sin(a)) * o, bs[2][2] + (bs[0][2] * Math.cos(a) + bs[1][2] * Math.sin(a)) * o]); b.ribbon([p, add(p, d, l * 0.35), add(p, d, l * 0.7), add(p, d, l)], q => 0.085 * size * (1 - q) * (0.4 + 1.6 * q) + 0.004, K.BOLT, 0.05, rnd(seed + i), 1, A, B); }
 }
 // сопло: пламя рывка. dir — куда бьёт струя
