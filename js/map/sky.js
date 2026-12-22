@@ -38,8 +38,8 @@ export const FOG_GLSL = `
     vec3 c = mix(near, far, smoothstep(0.0, 0.62, a));
     lit = clamp(lit * 1.3, -1.0, 1.0); c *= 1.0 + lit * 0.26; c += uSunC * max(lit, 0.0) * 0.07;
     vec3 s1 = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), s2 = cross(s1, uSun);             // лучи веером от солнца
-    float ray = texture2D(uSmog, vec2(atan(dot(d, s2), dot(d, s1)) * 0.95493, uTime * 0.0035)).g;
-    return c + uSunC * smoothstep(0.50, 0.74, ray) * pow(c0, 7.0) * 0.17;
+    float h = dot(d, s2), ray = texture2D(uSmog, vec2(abs(atan(h, dot(d, s1))) * 0.95493, uTime * 0.0035 + h * 0.35)).g;      // abs — чтобы не было шва там, где угол перескакивает
+    return c + uSunC * smoothstep(0.50, 0.74, ray) * pow(c0, 7.0) * 0.21;
   }
   vec3 throughAir(vec3 c, vec3 rd, float len){ vec3 t, a = airTint(rd, len, t); return c * t + a * (1.0 - t); }`;
 
@@ -134,7 +134,8 @@ export const SKY_FRAG = `
     float bloom = pow(max(cs, 0.0), 600.0) * 0.5 + pow(max(cs, 0.0), 60.0) * 0.18;
     col += (vec3(1.0, 0.92, 0.78) * disk * 1.6 + uSunC * bloom) * (1.0 - dens * 0.88) * smoothstep(-0.02, 0.02, mu);
     // у самого горизонта — ровно та же дымка, что на дальних башнях
-    vec3 at, air = airTint(d * 420.0, 420.0, at);
+    float al = mu < -0.02 ? min(420.0, (max(cameraPosition.y, 0.0) + 6.0) / -mu) : 420.0;      // вниз — до земли: море смога лежит плоско, а не висит занавесом
+    vec3 at, air = airTint(d * al, al, at);
     col = mix(col, air, exp(-m * 11.0) * (1.0 - at.g * 0.6));           // у горизонта — тот же плывущий смог, что между башнями
     col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;               // без полос на плавных переходах
     gl_FragColor = vec4(col, 1.0);

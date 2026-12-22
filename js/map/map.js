@@ -146,7 +146,7 @@ export async function createMap(root, onProgress){
   const shield = makeShield(META.shield || []); if (shield) scene.add(shield);     // граница карты выше крыш
   const ash = makeAsh({uTime, uSun: worldMat.uniforms.uSun}); scene.add(ash);      // пепел, искры, пыль вокруг камеры (ash.js)
   function fx(t){
-    uTime.value = t; ash.visible = camera.position.y < 140;
+    uTime.value = t; ash.visible = playing || camera.position.y < 60;
     if (fires) fires.material.uniforms.uTime.value = t;
     for (const p of puffs){
       const k = (t * 0.07 + p.ph) % 1, sc = p.r * (1.2 + 3.5 * k);
