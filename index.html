@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IMAGO</title>
-<meta name="description" content="IMAGO — бестиарий и карта боя: враги с анимациями и атаками, карта «Площадь Ковчега».">
+<meta name="description" content="IMAGO — шутер: бой с живыми статуями на «Площади Ковчега», бестиарий и карта.">
 <meta name="theme-color" content="#120d0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,6 +23,15 @@
     <div class="brand" aria-label="IMAGO">IMAGO</div>
     <p class="tag">Бестиарий и карта боя</p>
   </header>
+
+  <a class="fight-card" href="#fight">
+    <div class="map-card-text">
+      <span class="kicker">Бета боя</span>
+      <h2>В бой</h2>
+      <p>Пять волн статуй и Пастырь · 15 видов оружия</p>
+    </div>
+    <span class="go" aria-hidden="true">›</span>
+  </a>
 
   <a class="map-card" href="#map">
     <img src="img/map-hero.jpg" alt="" width="800" height="405">
@@ -89,7 +98,8 @@
   <div class="map-info play" data-m="info"><div data-m="dots" aria-hidden="true"></div><div data-m="stat"></div></div>
   <div class="cross play" data-m="cross"></div>
   <div class="map-bar">
-    <button class="chip accent orbit" data-m="go">Пройтись</button>
+    <button class="chip accent orbit" data-m="fight">В бой</button>
+    <button class="chip orbit" data-m="go">Пройтись</button>
     <button class="chip orbit" data-m="spin" aria-pressed="false">Облёт</button>
     <button class="chip" data-m="mapb" aria-pressed="false">Сверху</button>
     <button class="chip" data-m="retro" aria-pressed="false">Ретро</button>

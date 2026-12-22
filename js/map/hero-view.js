@@ -16,8 +16,8 @@ const BODY_SCALE = 0.9;                         // глаза 1,62 м в игр�
 
 export const HERO_VERT = `
   attribute float aBone; uniform vec4 uB[150]; uniform vec3 uVm; uniform mat4 uCam; uniform vec3 uSun; uniform vec3 uSunC; uniform vec2 uSnap; uniform float uSpec; uniform vec3 uTint; uniform float uLit;
-  varying vec2 vUv; varying vec3 vL; varying float vS;
-  void main(){
+  varying vec2 vUv; varying vec3 vL; varying float vS; varying float vZ;
+  void main(){ vZ = position.z;
     int b = int(aBone + 0.5) * 3; vec4 p = vec4(position, 1.0);
     vec4 r0 = uB[b], r1 = uB[b + 1], r2 = uB[b + 2];
     vec3 v = vec3(dot(r0, p), dot(r1, p), dot(r2, p)), n = normalize(vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal))), e;
@@ -34,10 +34,12 @@ export const HERO_VERT = `
     vS = (pow(max(dot(n, normalize(e + uSun)), 0.0), 14.0) * 0.55 + pow(max(dot(n, normalize(e + vec3(0.0, 1.0, 0.0))), 0.0), 10.0) * 0.22) * uSpec;
   }`;
 export const HERO_FRAG = `
-  uniform sampler2D map; uniform float uLit; varying vec2 vUv; varying vec3 vL; varying float vS;
+  uniform sampler2D map; uniform float uLit; uniform float uHeat; uniform vec3 uGun; varying vec2 vUv; varying vec3 vL; varying float vS; varying float vZ;
   void main(){
     vec3 t = mix(vec3(1.0), texture2D(map, vUv).rgb, uLit);
-    gl_FragColor = vec4(t * vL + vec3(0.80, 0.90, 1.05) * vS * (0.35 + 1.6 * t.g) * uLit, 1.0);
+    vec3 c = t * vL + vec3(0.80, 0.90, 1.05) * vS * (0.35 + 1.6 * t.g) * uLit;
+    if (uHeat > 0.0){ float h = clamp(uHeat * smoothstep(-0.10, 0.28, vZ) * 1.25, 0.0, 1.0); c = c * (1.0 - 0.45 * smoothstep(0.28, 1.0, h)) + vec3(smoothstep(0.28, 0.75, h) * 0.95, smoothstep(0.45, 1.0, h) * 0.42, smoothstep(0.8, 1.0, h) * 0.12) * (0.12 + 1.5 * t.r); }      // стволы раскаляются от дул
+    gl_FragColor = vec4(c + uGun * uLit * (0.25 + t.r), 1.0);
   }`;
 
 // ---- кватернионы [x, y, z, w] в плоских массивах: по 4 числа на кость
@@ -88,8 +90,10 @@ function makeRig(bones){
   return rig;
 }
 
-const ARM_POSES = ['idle', 'runL', 'runR', 'air', 'fall', 'dash', 'slide', 'plunge', 'impact', 'cling'], ARM_RATE = [9, 14, 14, 9, 6, 26, 15, 18, 24, 14];
-const [IDLE, RUNL, RUNR, AIR, FALL, DASH, SLIDE, PLUNGE, IMPACT, CLING] = ARM_POSES.map((_, i) => i);
+const ARM_POSES = ['idle', 'runL', 'runR', 'air', 'fall', 'dash', 'slide', 'plunge', 'impact', 'cling', 'brace', 'vent'], ARM_RATE = [9, 14, 14, 9, 6, 26, 15, 18, 24, 14, 13, 20];
+const HOLDS = ['aim', 'pull', 'grip', 'long', 'longb', 'saw', 'can'];      // позы отдельных рук: цепь и оружие
+const FOLD = -205 * D2R, FOLD_T = 0.55;            // миниганы сложены назад
+const [IDLE, RUNL, RUNR, AIR, FALL, DASH, SLIDE, PLUNGE, IMPACT, CLING, BRACE, VENT] = ARM_POSES.map((_, i) => i);
 const [B_STANCE, B_RUN, B_AIR, B_DASH, B_SLIDE, B_PLUNGE, B_IMPACT] = [0, 1, 2, 3, 4, 5, 6];
 const JOLT = {jump: 0.45, airjump: 0.45, walljump: 0.45, enemystep: 0.45, slidejump: 0.45, dashjump: 0.45, superjump: 0.45, bounce: 0.45, land: 0.7, slamland: 1.6};
 
@@ -107,17 +111,17 @@ export async function createHeroView(scene, uniforms, onProgress){
   const isArm = n => /_[LR]$/.test(n) && !/^(Thigh|Shin|Foot)/.test(n);                    // руки, пальцы, миниганы
   const isBody = n => /^(Hips|Chest|Thigh|Shin|Foot)/.test(n);
   const white = new THREE.Texture(), uCam = {value: new THREE.Matrix4()}, uVm = {value: new THREE.Vector3(1, 1, 0)};
-  const armGroup = new THREE.Group(), bodyGroup = new THREE.Group(); scene.add(armGroup, bodyGroup);
+  const armGroup = new THREE.Group(), bodyGroup = new THREE.Group(), gunGroup = new THREE.Group(); armGroup.add(gunGroup); scene.add(armGroup, bodyGroup); const uHeat = {value: 0}, uGun = {value: new THREE.Vector3()}, zero = {value: 0}, uSpin = [];
   const SPEC = {Armor: 0.35, Arms: 0.16, Barrels: 1, Glow: 0};
   for (const o of prims){
     const g = o.geometry, P = g.getAttribute('position').array, N = g.getAttribute('normal').array, uv = g.getAttribute('uv'), J = g.getAttribute('skinIndex'), js = J.itemSize, map = o.material.map;
     const glow = !map, nv = P.length / 3;
     if (map){ map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = true; map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 4; map.needsUpdate = true; }
-    for (const forArms of [true, false]){
-      const keep = [];
+    for (const kind of ['arms', 'guns', 'body']){
+      const forArms = kind !== 'body', keep = [];
       for (let t = 0; t < nv; t += 3){
         const b = J.array[t * js], name = bones[b].name;
-        if (!(forArms ? isArm(name) : isBody(name))) continue;
+        if (!(forArms ? isArm(name) && name.startsWith('Gun') === (kind === 'guns') : isBody(name))) continue;
         if (!forArms && name === 'Chest' && (P[t * 3 + 2] + P[t * 3 + 5] + P[t * 3 + 8]) / 3 < -0.09) continue;    // реактор за спиной самому себе не виден
         keep.push(t);
       }
@@ -133,16 +137,20 @@ export async function createHeroView(scene, uniforms, onProgress){
       const mat = new THREE.ShaderMaterial({
         defines: forArms ? {HERO_ARMS: 1} : {}, vertexShader: HERO_VERT, fragmentShader: HERO_FRAG,
         uniforms: {uB: {value: (forArms ? arms : body).out}, uVm, uCam, uSun: uniforms.uSun, uSunC: uniforms.uSunC, uSnap: uniforms.uSnap, map: {value: map || white},
-                   uSpec: {value: SPEC[o.material.name] ?? 0.3}, uTint: {value: glow ? new THREE.Vector3(1, 0.24, 0.13) : new THREE.Vector3(1, 1, 1)}, uLit: {value: glow ? 0 : 1}}});
-      const mesh = new THREE.Mesh(q, mat); mesh.frustumCulled = false; mesh.renderOrder = forArms ? -5 : 0; mesh.name = (forArms ? 'arms ' : 'body ') + o.material.name;
-      (forArms ? armGroup : bodyGroup).add(mesh);
+                   uSpec: {value: SPEC[o.material.name] ?? 0.3}, uTint: {value: glow ? new THREE.Vector3(1, 0.24, 0.13) : new THREE.Vector3(1, 1, 1)}, uLit: {value: glow ? 0 : 1}, uGun: forArms ? uGun : {value: new THREE.Vector3()}, uHeat: kind === 'guns' && o.material.name === 'Barrels' ? uHeat : zero}});
+      const mesh = new THREE.Mesh(q, mat); mesh.frustumCulled = false; mesh.renderOrder = forArms ? -5 : 0; mesh.name = kind + ' ' + o.material.name;
+      (kind === 'guns' ? gunGroup : forArms ? armGroup : bodyGroup).add(mesh);
     }
   }
 
   // ---- позы рук
   const rest = arms.rot.slice(), armIdx = fp.bones.map(n => index[n]), poses = ARM_POSES.map(k => {
     const q = rest.slice(); armIdx.forEach((b, i) => q.set(fp.poses[k].slice(i * 4, i * 4 + 4), b * 4)); return q; });
-  for (const [s, sg] of [['L', 1], ['R', -1]]){ const b = index['Gun_' + s] * 3; arms.pos[b] += GUN_OFFSET[0] * sg; arms.pos[b + 1] += GUN_OFFSET[1]; arms.pos[b + 2] += GUN_OFFSET[2]; }
+  // позы с оружием: своя для каждой руки; где у кулака рукоять — считаем один раз
+  const armSide = armIdx.map(b => bones[b].name.endsWith('_L') ? 0 : 1), hold = {};
+  for (const k of HOLDS){ const q = rest.slice(); if (!fp.poses[k]) continue; armIdx.forEach((b, i) => q.set(fp.poses[k].slice(i * 4, i * 4 + 4), b * 4)); hold[k] = {q}; if (fp.at && fp.at[k]){ arms.rot.set(q); arms.solve(); const g = arms.G.slice(index.Hand_R * 12, index.Hand_R * 12 + 12), t = [0, 1, 2].map(i => fp.at[k][i] + EYE[i] - g[i * 4 + 3]), L = new Float32Array(12); for (let i = 0; i < 3; i++){ for (let j = 0; j < 3; j++) L[i * 4 + j] = g[j * 4 + i]; L[i * 4 + 3] = g[i] * t[0] + g[4 + i] * t[1] + g[8 + i] * t[2]; } const X = fp.xf && fp.xf[k]; if (X){ const Q = L.slice(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) L[i * 4 + j] = Q[i * 4] * X[j] + Q[i * 4 + 1] * X[3 + j] + Q[i * 4 + 2] * X[6 + j]; } hold[k].local = L; } }
+  hold.longb.local = hold.long.local; arms.rot.set(rest); const LAUNCH = fp.launch || [0, -0.29, 0.05], gunRest = {};
+  for (const [s, sg] of [['L', 1], ['R', -1]]){ const b = index['Gun_' + s] * 3; arms.pos[b] += GUN_OFFSET[0] * sg; arms.pos[b + 1] += GUN_OFFSET[1]; arms.pos[b + 2] += GUN_OFFSET[2]; gunRest[s] = arms.pos.slice(b, b + 3); }
 
   // ---- позы тела: кадр = повороты костей и высота таза (подошва на полу)
   const eul = new THREE.Euler(), tq = new THREE.Quaternion(), hips0 = bones[index.Hips].pos;
@@ -165,6 +173,7 @@ export async function createHeroView(scene, uniforms, onProgress){
 
   // ---- состояние
   const armW = ARM_POSES.map((_, i) => i === IDLE ? 1 : 0), bodyW = clips.map((_, i) => i === B_STANCE ? 1 : 0);
+  let fold = 0, foldTo = 0, gripR = 0, gripL = 0, held = null; const holdRot = new Float32Array(NB * 4);
   let time = 0, runPhase = 0, impactT = 0, legYaw = 0, lastYaw = null, lastPitch = 0, lagX = 0, lagY = 0;
   const sway = [0, 0, 0], swayV = [0, 0, 0], sampled = new Float32Array(NB * 4), Q = new THREE.Quaternion(), ex = new THREE.Euler(), R = new Float32Array(12), q4 = new Float32Array(4), h4 = new Float32Array(4), t4 = new Float32Array(4);
   const HALF_TURN = [0, 1, 0, 0];
@@ -176,10 +185,10 @@ export async function createHeroView(scene, uniforms, onProgress){
     uVm.value.set(1 / h, 1 / v, Math.min(0, low / v - 1));
   }
 
-  function armPose(S, dt, run){
+  function armPose(S, dt, run, gun){
     let main = IDLE;
-    if (impactT > 0) main = IMPACT; else if (S.slam) main = PLUNGE; else if (S.dashT > 0) main = DASH; else if (S.sliding) main = SLIDE;
-    else if (S.clinging) main = CLING; else if (!S.grounded) main = S.v[1] < -9 ? FALL : AIR;
+    if (gun && gun.vent > 0) main = VENT; else if (impactT > 0) main = IMPACT; else if (S.slam) main = PLUNGE; else if (S.dashT > 0) main = DASH; else if (S.sliding) main = SLIDE;
+    else if (S.clinging) main = CLING; else if (gun && gun.bracing) main = BRACE; else if (!S.grounded) main = S.v[1] < -9 ? FALL : AIR;
     const swing = Math.sin(runPhase * Math.PI * 2), runW = main === IDLE ? run * 0.92 : 0;
     let sum = 0;
     for (let i = 0; i < armW.length; i++){
@@ -191,10 +200,23 @@ export async function createHeroView(scene, uniforms, onProgress){
       if (k >= 0.999) for (const b of armIdx) for (let j = 0; j < 4; j++) arms.rot[b * 4 + j] = poses[i][b * 4 + j];
       else for (const b of armIdx) slerpTo(arms.rot, b * 4, arms.rot, b * 4, poses[i], b * 4, k);
     }
+    if (!gun) return;
+    // оружие в правой руке (большое — в обеих), цепь — любая рука, поверх всего
+    if (gun.hold && hold[gun.hold]){ held = gun.hold; } const a = held && hold[held], b2 = held === 'long' ? hold.longb : null; gripR = approach(gripR, gun.hold ? 1 : 0, 14, dt); gripL = approach(gripL, gun.hold && gun.two ? 1 : 0, 14, dt);
+    armIdx.forEach((b, i) => {
+      const s = armSide[i], w = s ? gripR : gripL, o = b * 4; if (a && w > 0.001){ let q = a.q; if (b2 && gun.pump > 0.001){ slerpTo(holdRot, o, a.q, o, b2.q, o, gun.pump); q = holdRot; } slerpTo(arms.rot, o, arms.rot, o, q, o, w); }
+      const c = gun.chain && gun.chain[s]; if (c && c.aim > 0.001) slerpTo(arms.rot, o, arms.rot, o, hold.aim.q, o, Math.min(1, c.aim)); if (c && c.pull > 0.001) slerpTo(arms.rot, o, arms.rot, o, hold.pull.q, o, Math.min(1, c.pull));
+    });
+  }
+  // миниганы: разворот вперёд, раскрутка, дрожь при стрельбе
+  function gunPose(dt, gun){
+    foldTo = gun ? gun.gunsOut ? 0 : 1 : 0; fold += clamp(foldTo - fold, -dt / FOLD_T, dt / FOLD_T); const f = fold * fold * (3 - 2 * fold), on = gun && gun.bracing, spin = gun ? gun.spin * D2R : 0;
+    for (const [s, sg] of [['L', 1], ['R', -1]]){ const g = index['Gun_' + s], jx = on ? (Math.random() - 0.5) * 0.012 : 0, jy = on ? (Math.random() - 0.5) * 0.010 : 0, a = (FOLD * f + jx) / 2; arms.rot.set([Math.sin(a), Math.sin(jy / 2), 0, Math.cos(a)], g * 4); arms.pos[g * 3 + 2] = gunRest[s][2] - (on ? Math.random() * 0.012 : 0); const p = index['GunSpin_' + s] * 4; arms.rot.set([0, 0, Math.sin(sg * spin / 2), Math.cos(sg * spin / 2)], p); }
+    uHeat.value = gun ? gun.heat : 0; const c = gun ? gun.flashC : null; if (c) uGun.value.set(c[0], c[1], c[2]); else uGun.value.set(0, 0, 0); gunGroup.visible = !gun || !gun.ownGuns;
   }
 
   // руки на камере: дыхание, шаг, отставание от поворота, инерция прыжка и приземления
-  function armPlace(S, dt, run, yaw, pitch, right, fwd){
+  function armPlace(S, dt, run, yaw, pitch, right, fwd, gun){
     const dy = deltaDeg(lastYaw, yaw), dp = -(pitch - lastPitch), inv = 1 / Math.max(dt, 0.001), k = Math.min(1, dt * 11);
     lastYaw = yaw; lastPitch = pitch;
     lagX += (clamp(-dp * inv * 0.012, -4, 4) - lagX) * k; lagY += (clamp(-dy * inv * 0.012, -5, 5) - lagY) * k;
@@ -204,10 +226,11 @@ export async function createHeroView(scene, uniforms, onProgress){
     const l = Math.hypot(...sway); if (l > 0.12) for (let i = 0; i < 3; i++) sway[i] *= 0.12 / l;
     const a = runPhase * Math.PI * 2;
     const x = sway[0] + Math.sin(time * 0.9) * 0.0025 + Math.sin(a) * 0.007 * run, y = sway[1] + Math.sin(time * 1.65) * 0.004 + (0.005 - Math.abs(Math.cos(a)) * 0.010) * run, z = -sway[2];
-    ex.set(-lagX * D2R, -lagY * D2R, (lagY * 0.4 + Math.sin(a) * 0.7 * run) * D2R, 'YXZ'); Q.setFromEuler(ex);
+    const kz = gun ? gun.kickZ : 0, kr = gun ? gun.kickR : 0, dr = gun ? gun.drop : 0;
+    ex.set((-lagX + kr - dr * 38) * D2R, (-lagY + (gun ? gun.kickY : 0)) * D2R, (lagY * 0.4 + Math.sin(a) * 0.7 * run) * D2R, 'YXZ'); Q.setFromEuler(ex);
     q4.set([Q.x, Q.y, Q.z, Q.w]); mulQ(t4, 0, q4, 0, HALF_TURN, 0);
     rowsOf(R, 0, t4, 0, 0, 0, 0, 1);
-    for (let r = 0; r < 3; r++) R[r * 4 + 3] = [x, y, z][r] - (R[r * 4] * EYE[0] + R[r * 4 + 1] * EYE[1] + R[r * 4 + 2] * EYE[2]);
+    for (let r = 0; r < 3; r++) R[r * 4 + 3] = [x, y - dr * 0.16 + kr * 0.0006, z + kz][r] - (R[r * 4] * EYE[0] + R[r * 4 + 1] * EYE[1] + R[r * 4 + 2] * EYE[2]);
     arms.root.set(R); arms.solve();
   }
 
@@ -253,10 +276,17 @@ export async function createHeroView(scene, uniforms, onProgress){
   const right = new THREE.Vector3(), fwd = new THREE.Vector3();
   const view = {
     arms, body, uVm, uCam, armGroup, bodyGroup, index,
-    get ready(){ return true; },
+    get ready(){ return true; }, uGun, gunGroup,
+    /** Матрица оружия в осях камеры (3 строки): рукоять в кулаке. */
+    gunMatrix(out){ if (!held || !hold[held].local) return false; mulRows(out, 0, arms.G, index.Hand_R * 12, hold[held].local, 0); return true; }, boneMatrix(name, out){ out.set(arms.G.subarray(index[name] * 12, index[name] * 12 + 12)); return out; }, get grip(){ return gripR; }, get fold(){ return fold; },
+    /** Точка в осях камеры → точка мира (three.js), которая на экране видна там же: у рук свой угол обзора. */
+    toWorld(v, camera, out){ const P = camera.projectionMatrix.elements, w = -v[2]; return out.set(v[0] * uVm.value.x / P[0], (v[1] * uVm.value.y + uVm.value.z * w) / P[5], v[2]).applyMatrix4(camera.matrixWorld); },
+    /** Жерло цепи: 0 — левая рука, 1 — правая. */
+    launch(i, camera, out){ const o = index[i ? 'ForeArm_R' : 'ForeArm_L'] * 12, G = arms.G, c = [LAUNCH[0] * (i ? -1 : 1), LAUNCH[1], LAUNCH[2]]; return view.toWorld([0, 1, 2].map(r => G[o + r * 4] * c[0] + G[o + r * 4 + 1] * c[1] + G[o + r * 4 + 2] * c[2] + G[o + r * 4 + 3]), camera, out); },
+    muzzle(i, camera, out, z = 0.318){ const o = index[i ? 'GunSpin_R' : 'GunSpin_L'] * 12, G = arms.G; return view.toWorld([0, 1, 2].map(r => G[o + r * 4 + 2] * z + G[o + r * 4 + 3]), camera, out); },
     show(on){ armGroup.visible = bodyGroup.visible = on; if (on) lastYaw = null; },
     /** S — состояние контроллера, yaw и pitch — взгляд в радианах (вверх — плюс), camera — уже поставлена на место. */
-    update(dt, S, yaw, pitch, camera){
+    update(dt, S, yaw, pitch, camera, gun = null){
       yaw /= D2R; pitch /= D2R; time += dt;
       if (lastYaw === null){ lastYaw = yaw; lastPitch = pitch; }
       camera.updateMatrixWorld(); uCam.value.copy(camera.matrixWorld);
@@ -266,7 +296,7 @@ export async function createHeroView(scene, uniforms, onProgress){
       let jolt = 0; for (const n of S.events) jolt = Math.max(jolt, JOLT[n] || 0);
       swayV[1] -= jolt; if (S.events.includes('slamland')) impactT = 0.38;
       impactT -= dt;
-      lens(camera.aspect); armPose(S, dt, run); armPlace(S, dt, run, yaw, pitch, right, fwd); bodyPlace(S, dt, run, yaw, pitch, camera.position);
+      lens(camera.aspect); gunPose(dt, gun); armPose(S, dt, run, gun); armPlace(S, dt, run, yaw, pitch, right, fwd, gun); bodyPlace(S, dt, run, yaw, pitch, camera.position);
     },
   };
   view.show(false);

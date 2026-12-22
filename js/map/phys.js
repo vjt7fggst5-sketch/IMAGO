@@ -34,9 +34,10 @@ K.JUMP = Math.sqrt(2 * K.GRAV * K.JUMP_H);   // 14.75 м/с вверх
 export function clingFall(t) { return Math.min(K.FALL_MAX, 1.2 + 2.5 * t + 3.5 * t * t); }
 const EMPTY = [];
 
+const DYN = 16;                    // места под временные коробки: стены мага
 export function makeWorld(buf, lifts, pads) {
   const dv = new DataView(buf), n = dv.getUint32(4, true);
-  const B = new Float32Array(n * 15), F = new Uint32Array(n);
+  const B = new Float32Array((n + DYN) * 15), F = new Uint32Array(n + DYN);
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < 15; k++) B[i * 15 + k] = dv.getFloat32(8 + i * 64 + k * 4, true);
     F[i] = dv.getUint32(8 + i * 64 + 60, true);
@@ -52,10 +53,18 @@ export function makeWorld(buf, lifts, pads) {
     const z0 = Math.max(0, Math.floor((B[o + 2] - ez - G0) / CS)), z1 = Math.min(GN - 1, Math.floor((B[o + 2] + ez - G0) / CS));
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cells[z * GN + x].push(i);
   }
-  return { B, F, n, cells, CS, G0, GN, lifts: lifts || [], pads: pads || [] };
+  return { B, F, n, cells, CS, G0, GN, lifts: lifts || [], pads: pads || [], dyn: [] };
 }
 
-function cellList(W, x, z) {
+// Временная коробка: c — центр, ax ay az — оси, h — половинки. slot 0…15; null вместо c — убрать.
+export function setDynBox(W, slot, c, ax, ay, az, h) {
+  const i = W.n + slot, k = W.dyn.indexOf(i);
+  if (!c) { if (k >= 0) W.dyn.splice(k, 1); return; }
+  W.B.set([c[0], c[1], c[2], ax[0], ax[1], ax[2], ay[0], ay[1], ay[2], az[0], az[1], az[2], h[0], h[1], h[2]], i * 15); W.F[i] = 1;
+  if (k < 0) W.dyn.push(i);
+}
+
+export function cellList(W, x, z) {
   const cx = Math.floor((x - W.G0) / W.CS), cz = Math.floor((z - W.G0) / W.CS);
   if (cx < 0 || cz < 0 || cx >= W.GN || cz >= W.GN) return EMPTY;
   return W.cells[cz * W.GN + cx];
@@ -63,9 +72,9 @@ function cellList(W, x, z) {
 
 // Выталкивает сферу (c — центр, меняется) из коробок. В out копит контакты.
 function collideSphere(W, c, r, out) {
-  const B = W.B, list = cellList(W, c[0], c[2]);
-  for (let li = 0; li < list.length; li++) {
-    const idx = list[li], o = idx * 15;
+  const B = W.B, list = cellList(W, c[0], c[2]), nl = list.length, dyn = W.dyn;
+  for (let li = 0; li < nl + dyn.length; li++) {
+    const idx = li < nl ? list[li] : dyn[li - nl], o = idx * 15;
     const dx = c[0] - B[o], dy = c[1] - B[o + 1], dz = c[2] - B[o + 2];
     const lx = dx * B[o + 3] + dy * B[o + 4] + dz * B[o + 5];
     const ly = dx * B[o + 6] + dy * B[o + 7] + dz * B[o + 8];
@@ -98,9 +107,9 @@ function collideSphere(W, c, r, out) {
 }
 
 export function overlaps(W, x, y, z, r) {
-  const B = W.B, list = cellList(W, x, z);
-  for (let li = 0; li < list.length; li++) {
-    const o = list[li] * 15, dx = x - B[o], dy = y - B[o + 1], dz = z - B[o + 2];
+  const B = W.B, list = cellList(W, x, z), nl = list.length, dyn = W.dyn;
+  for (let li = 0; li < nl + dyn.length; li++) {
+    const o = (li < nl ? list[li] : dyn[li - nl]) * 15, dx = x - B[o], dy = y - B[o + 1], dz = z - B[o + 2];
     const lx = dx * B[o + 3] + dy * B[o + 4] + dz * B[o + 5], ly = dx * B[o + 6] + dy * B[o + 7] + dz * B[o + 8], lz = dx * B[o + 9] + dy * B[o + 10] + dz * B[o + 11];
     const hx = B[o + 12], hy = B[o + 13], hz = B[o + 14];
     const ex = lx - (lx < -hx ? -hx : lx > hx ? hx : lx), ey = ly - (ly < -hy ? -hy : ly > hy ? hy : ly), ez = lz - (lz < -hz ? -hz : lz > hz ? hz : lz);
@@ -215,7 +224,10 @@ function sub(S, I, h, W) {
   }
 
   // прыжки
-  if (I.jump) {
+  if (I.dash || I.slidePress) S.tether = null;           // рывок и удар вниз отцепляют
+  if (I.jump && S.tether) {                              // прыжок с цепи: отцепился и подпрыгнул, воздушные прыжки целы
+    S.tether = null; v[1] = Math.max(v[1], K.JUMP * 0.9); S.grounded = false; S.coyote = 0; ev(S, 'jump');
+  } else if (I.jump) {
     const onGround = S.grounded || S.coyote > 0;
     if (S.sliding) {                                     // прыжок из подката: скорость подката сохраняется
       let sp = S.slideV; if (S.storedIF > 0) sp = Math.max(sp, K.DASH);
@@ -258,6 +270,19 @@ function sub(S, I, h, W) {
   if (S.dashT > 0) {
     v[0] = S.ddx * K.DASH; v[2] = S.ddz * K.DASH; v[1] = 0; S.dashT -= h;
     if (S.dashT <= 0) { v[0] = S.ddx * K.WALK; v[2] = S.ddz * K.WALK; }   // после рывка — обратно на скорость ходьбы
+  } else if (S.tether) {                                 // цепь тянет к точке: разгон вдоль цепи, боковая скорость гаснет медленно — можно раскачаться
+    const T = S.tether, tx = T[0] - p[0], ty = T[1] - p[1] - 1.1, tz = T[2] - p[2], d = Math.hypot(tx, ty, tz);
+    S.airSlide = true; S.clinging = false;
+    if (d < 1.1) { const k = Math.max(0, 1 - 14 * h); v[0] *= k; v[1] *= k; v[2] *= k; }                     // долетел — висит
+    else {
+      const nx = tx / d, ny = ty / d, nz = tz / d; let vn = v[0] * nx + v[1] * ny + v[2] * nz;
+      let sx = v[0] - nx * vn, sy = v[1] - ny * vn, sz = v[2] - nz * vn;
+      const want = Math.min(28, 4 + (d - 1.1) * 10), dv = want - vn; vn += Math.max(-220 * h, Math.min(170 * h, dv));
+      const k = Math.max(0, 1 - 1.8 * h); sx = sx * k + wx * 34 * h; sy *= k; sz = sz * k + wz * 34 * h;
+      const sl = Math.hypot(sx, sy, sz); if (sl > 15) { sx *= 15 / sl; sy *= 15 / sl; sz *= 15 / sl; }
+      v[0] = nx * vn + sx; v[1] = ny * vn + sy; v[2] = nz * vn + sz;
+      if (v[1] > 0.5) { S.grounded = false; S.coyote = 0; }
+    }
   } else if (S.slam) {
     v[0] = wx * K.SLAM_CTRL; v[2] = wz * K.SLAM_CTRL; v[1] = -K.SLAM;
   } else {

@@ -237,8 +237,10 @@ function mapLoad(k, text){
   $('m-load-bar').style.width = Math.round(Math.max(0.04, k) * 100) + '%';
   $('m-load-text').textContent = text || ('Загружаю карту… ' + Math.round(k * 100) + '%');
 }
+let wantFight = false;
+function toFight(){ if (!mapApi) return; mapApi.fight().catch(e => { console.error(e); mapLoad(0, 'Бой не загрузился: ' + String(e && e.message || e).slice(0, 140)); setTimeout(() => { mapLoad(null); location.hash = 'map'; }, 5000); }); }
 function openMap(){
-  if (mapApi){ mapApi.start(); return; }
+  if (mapApi){ mapApi.start(); if (wantFight) toFight(); return; }
   if (!mapPromise){
     mapLoad(0);
     mapPromise = import('./map/map.js')
@@ -246,7 +248,7 @@ function openMap(){
       .then(api => {
         mapApi = api; mapLoad(null);
         $('scr-map').querySelector('[data-m="c"]').addEventListener('webglcontextlost', e => { e.preventDefault(); lostContext(); });
-        if (current === 'map') api.start();
+        if (current === 'map'){ api.start(); if (wantFight) toFight(); }
       })
       .catch(e => {
         console.error(e); mapPromise = null;
@@ -262,7 +264,7 @@ function show(name){
   if (current === name) return;
   // уходя с экрана, останавливаем его 3D — телефон не греется зря
   if (current === 'beast' && stage){ stage.stop(); openInfo(false); }
-  if (current === 'map' && mapApi) mapApi.stop();
+  if (current === 'map' && mapApi){ mapApi.leaveFight(); mapApi.stop(); }
   for (const k in SCREENS) $(SCREENS[k]).classList.toggle('active', k === name);
   current = name;
   if (name === 'beast' && stage) stage.start();
@@ -276,7 +278,8 @@ function route(){
     selectBeast(m[1]);
     if (!uiTimer) uiTimer = setInterval(() => { if (current === 'beast' && !document.hidden) refreshUI(false); }, 120);
     requestAnimationFrame(measureInsets);
-  } else if (h === 'map'){
+  } else if (h === 'map' || h === 'fight'){
+    wantFight = h === 'fight'; if (!wantFight && mapApi && mapApi.fighting) mapApi.leaveFight();
     show('map'); openMap();
   } else if (h === 'news'){
     show('news'); $('scr-news').scrollTop = 0;

@@ -146,18 +146,18 @@ export async function createMap(root, onProgress){
   const shield = makeShield(META.shield || []); if (shield) scene.add(shield);     // граница карты выше крыш
   const ash = makeAsh({uTime, uSun: worldMat.uniforms.uSun}); scene.add(ash);      // пепел, искры, пыль вокруг камеры (ash.js)
   function fx(t){
-    uTime.value = t; ash.visible = playing || camera.position.y < 60;
+    const down = playing || fight && fight.on; uTime.value = t; ash.visible = down || camera.position.y < 60;
     if (fires) fires.material.uniforms.uTime.value = t;
     for (const p of puffs){
       const k = (t * 0.07 + p.ph) % 1, sc = p.r * (1.2 + 3.5 * k);
       p.s.position.set(p.x + p.dx * 3 + k * 26, p.y + k * 70, p.z + p.dz * 3 - k * 10);
       p.s.scale.set(sc, sc, 1); p.s.material.opacity = 0.42 * (1 - k) * Math.min(1, k * 8);
     }
-    if (shield){ shield.visible = playing; shield.material.uniforms.uTime.value = t; }
+    if (shield){ shield.visible = down; shield.material.uniforms.uTime.value = t; }
   }
 
   // ---- Агнцы: стоят, дышат и ходят по своим участкам той же походкой, что в игре ----
-  let agnecTick = null;
+  let agnecTick = null; const herd = new THREE.Group(); scene.add(herd);
   (async () => {
     let gltf, src = null, map;
     try {
@@ -180,7 +180,7 @@ export async function createMap(root, onProgress){
         const patrol = a[5] === 'patrol' && a.length >= 10;
         root.scale.setScalar(a[4] / 3.03); root.rotation.y = Math.PI - a[3] * D;
         root.position.set(patrol ? a[6] : a[0], a[1], patrol ? -a[7] : -a[2]);
-        scene.add(root);
+        herd.add(root);
         agn.push({root, B, rest: B.Hips.position.clone(), k: a[4] / 3.03, t: Math.random() * 6, tw: Math.random(), w: patrol ? 1 : 0, prevZ: {}, patrol,
                   pa: patrol ? [a[6], -a[7]] : null, pb: patrol ? [a[8], -a[9]] : null, toB: true, pause: 0});
       }
@@ -230,7 +230,7 @@ export async function createMap(root, onProgress){
       return;
     } catch (e) {
       console.warn('анимация Агнцев не включилась — ставлю неподвижных', e);
-      for (const g of agn) scene.remove(g.root); agn.length = 0; agnecTick = null;
+      for (const g of agn) herd.remove(g.root); agn.length = 0; agnecTick = null;
     }
     try {
       const mat = new THREE.ShaderMaterial({
@@ -260,15 +260,15 @@ export async function createMap(root, onProgress){
       for (const a of META.agnecs || []){
         const m = new THREE.Mesh(src.geometry, mat);
         m.position.set(a[0], a[1], -a[2]); m.rotation.y = Math.PI - a[3] * Math.PI / 180; m.scale.setScalar(a[4] / 3.03);
-        scene.add(m);
+        herd.add(m);
       }
     } catch (e) { console.warn('Агнцы не показаны', e); }
   })();
 
   // ---- герой от первого лица: руки, миниганы и своё тело (грузится в фоне, карта его не ждёт) ----
-  let hero = null;
+  let hero = null, fight = null;                            // fight — бой (js/game/play.js), грузится, когда нажали «В бой»
   createHeroView(scene, {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uSnap})
-    .then(h => { hero = h; if (playing) h.show(true); }).catch(e => console.warn('руки и тело героя не загрузились', e));
+    .then(h => { hero = h; if (playing || fight && fight.on) h.show(true); }).catch(e => console.warn('руки и тело героя не загрузились', e));
 
   // ---- обзор ----
   const controls = new OrbitControls(camera, canvas);
@@ -312,17 +312,8 @@ export async function createMap(root, onProgress){
     }
     camera.updateProjectionMatrix(); chips();
   }
-  function play(dt){
-    let mx = stick.x, mz = -stick.y;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
-    const ml = Math.hypot(mx, mz); if (ml > 1){ mx /= ml; mz /= ml; }
-    const slide = keys.has('KeyC') || padHeld('slide');
-    step(S, {mx, mz, yaw, jump: jumpQ, dash: dashQ, slide}, dt, world);
-    jumpQ = dashQ = false;
-    if (S.dead) teleport(lastTele);
+  /** Камера и руки по состоянию героя S. more — добавка тряски, gun — что делает оружие (hero-view.js), fall — 0…1 герой упал. */
+  function feel(S, dt, mx, more = 0, gun = null, fall = 0){
     // ощущение как в Ultrakill: рывок толкает обзор, удар вниз трясёт, в подкате взгляд ниже
     const ev = S.events;
     if (ev.includes('dash') || ev.includes('dashjump')) kick = 1;
@@ -340,10 +331,25 @@ export async function createMap(root, onProgress){
     const wantFov = 88 + Math.min(14, Math.max(0, (Math.hypot(S.v[0], S.v[2]) - K.WALK) * 0.5)) + kick * 8;
     fov += (wantFov - fov) * Math.min(1, dt * 10);
     if (Math.abs(camera.fov - fov) > 0.05){ camera.fov = fov; camera.updateProjectionMatrix(); }
-    camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip, -S.p[2]);
-    const sk = shake * shake * 0.035, jr = () => (Math.random() - 0.5) * sk;
-    camera.rotation.set(pitch + jr(), -yaw + jr(), roll + jr() * 0.5);
-    if (hero){ try { hero.update(dt, S, yaw, pitch, camera); } catch (e) { console.warn(e); hero.show(false); hero = null; } }
+    camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip - fall * 1.15, -S.p[2]);
+    const q = Math.max(shake, more), sk = q * q * 0.035, jr = () => (Math.random() - 0.5) * sk;
+    camera.rotation.set(pitch + jr() + (gun ? gun.rise || 0 : 0), -yaw + jr(), roll + jr() * 0.5 + fall * 0.9);
+    if (hero){ try { hero.update(dt, S, yaw, pitch, camera, gun); } catch (e) { console.warn(e); hero.show(false); hero = null; } }
+  }
+  function moveInput(){
+    let mx = stick.x, mz = -stick.y;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+    const ml = Math.hypot(mx, mz); if (ml > 1){ mx /= ml; mz /= ml; }
+    const I = {mx, mz, yaw, jump: jumpQ, dash: dashQ, slide: keys.has('KeyC') || padHeld('slide')}; jumpQ = dashQ = false; return I;
+  }
+  function play(dt){
+    const I = moveInput(), mx = I.mx;
+    step(S, I, dt, world);
+    if (S.dead) teleport(lastTele);
+    feel(S, dt, mx, 0);
     for (let i = 0; i < 3; i++) stamBars[i].style.setProperty('--f', Math.max(0, Math.min(1, S.stamina - i)).toFixed(3));
     const left = (S.grounded ? 1 : 0) + S.airJumps;
     jumpDots.textContent = '●'.repeat(left) + '○'.repeat(Math.max(0, 3 - left));
@@ -404,13 +410,14 @@ export async function createMap(root, onProgress){
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
   }
   canvas.addEventListener('pointerdown', e => {
-    if (!playing){ if (controls.autoRotate) setTour(false); return; }
+    const inFight = fight && fight.on; if (inFight && fight.paused) return;
+    if (!playing && !inFight){ if (controls.autoRotate) setTour(false); return; }
     if (e.pointerType === 'mouse' && canvas.requestPointerLock && document.pointerLockElement !== canvas){ try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_){} }
     if (look.id === -1){ look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.t0 = performance.now(); look.moved = 0; try { canvas.setPointerCapture(e.pointerId); } catch (_){} }
   });
-  function turn(dx, dy, k){ yaw += dx * k; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k)); }
+  function turn(dx, dy, k){ if (fight && fight.on){ if (fight.paused) return; k *= fight.sens; } yaw += dx * k; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k)); }
   canvas.addEventListener('pointermove', e => {
-    if (!playing) return;
+    if (!playing && !(fight && fight.on)) return;
     if (document.pointerLockElement === canvas){ turn(e.movementX || 0, e.movementY || 0, 0.0023); return; }
     if (e.pointerId !== look.id) return;
     look.moved += Math.abs(e.clientX - look.x) + Math.abs(e.clientY - look.y);
@@ -421,14 +428,14 @@ export async function createMap(root, onProgress){
     if (e.pointerId !== look.id) return;
     look.id = -1;
     // короткое касание экрана без сдвига — тоже прыжок (удобно одним пальцем)
-    if (playing && e.type === 'pointerup' && e.pointerType !== 'mouse' && performance.now() - look.t0 < 230 && look.moved < 14) jumpQ = true;
+    if (playing && e.type === 'pointerup' && e.pointerType !== 'mouse' && !(fight && fight.on) && performance.now() - look.t0 < 230 && look.moved < 14) jumpQ = true;
   };
   canvas.addEventListener('pointerup', lookEnd); canvas.addEventListener('pointercancel', lookEnd);
   window.addEventListener('keydown', e => {
-    if (!playing) return;
+    if (!playing && !(fight && fight.on)) return;
     if (e.code === 'Space'){ if (!e.repeat) jumpQ = true; e.preventDefault(); }
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight'){ if (!e.repeat) dashQ = true; }
-    else if (e.code === 'KeyR') teleport(lastTele);
+    else if (e.code === 'KeyR' && playing) teleport(lastTele);
     else if (e.code === 'KeyC'){ keys.add(e.code); e.preventDefault(); }
     else { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
   });
@@ -468,7 +475,7 @@ export async function createMap(root, onProgress){
   $('mapb').addEventListener('click', () => toggleMap(!mapOn));
   mapEl.addEventListener('click', () => toggleMap(false));
   function mapDot(){
-    const x = playing ? S.p[0] : controls.target.x, z = playing ? S.p[2] : -controls.target.z;
+    const f = fight && fight.on ? fight.G.hero.S : playing ? S : null, x = f ? f.p[0] : controls.target.x, z = f ? f.p[2] : -controls.target.z;
     meEl.style.left = Math.max(0, Math.min(100, (x + mapHalf) / (2 * mapHalf) * 100)) + '%';
     meEl.style.top = Math.max(0, Math.min(100, (mapHalf - z) / (2 * mapHalf) * 100)) + '%';
   }
@@ -494,7 +501,8 @@ export async function createMap(root, onProgress){
       slowT += raw; slowN++;
       if (slowN >= 90){ if (slowT / slowN > 0.030){ if (nearD > 24) nearD = 24; else if (prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } } slowT = 0; slowN = 0; }
     }
-    if (playing) play(dt);
+    if (fight && fight.on) fight.frame(dt);
+    else if (playing) play(dt);
     else {
       if (tween){
         tween.t = Math.min(1, tween.t + dt / 1.1); const k = tween.t * tween.t * (3 - 2 * tween.t);
@@ -510,18 +518,34 @@ export async function createMap(root, onProgress){
     }
     sky.position.copy(camera.position); sky.material.uniforms.uTime.value = time;
     fx(time);
-    if (agnecTick){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
+    if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
     lod();
-    renderer.render(scene, camera);
+    if (!window.__skipRender) renderer.render(scene, camera);                 // __skipRender — только для проверок
     started = true;
   }
+  // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
+  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog};
+  let fightP = null;
+  function openFight(){
+    if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
+    if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
+      root, canvas, scene, camera, renderer, world, META, U: uGame, feel, moveInput, turn, controls, herd,
+      get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
+      reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = 88; camera.near = 0.12; },
+      leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
+      get size(){ return [stage.clientWidth, stage.clientHeight]; }})).then(f => { fight = f; return f; });
+    return fightP.then(f => f.open()).catch(e => { fightP = null; throw e; });
+  }
+  $('fight').addEventListener('click', () => { location.hash = 'fight'; });
   return {
+    fight: openFight, get fighting(){ return !!(fight && fight.on); }, leaveFight(){ if (fight && fight.on) fight.close(); },
     start(){ if (running) return; running = true; last = performance.now(); resize(); rafId = requestAnimationFrame(frame); },
     stop(){
       running = false; if (rafId) cancelAnimationFrame(rafId); rafId = 0;
       keys.clear(); stick.x = stick.y = 0; stick.id = -1; look.id = -1; pad.clear(); padPaint();
       if (playing) setPlay(false);
+      if (fight && fight.on) fight.pause();
       setTour(false);
       if (mapOn) toggleMap(false);
     },

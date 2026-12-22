@@ -1,0 +1,84 @@
+// Кровь, мясо, осколки, дым. Полёт каждой капли считается один раз — в момент выстрела: дуга, во что и когда попадёт, какое там останется пятно.
+// Дальше всё рисует видеокарта по времени (gore-view.js), поэтому крови может быть очень много. Координаты игровые.
+const G = 14;                                                  // капли падают медленнее героя — их успеваешь разглядеть
+const rnd = Math.random, sr = () => rnd() * 2 - 1;
+function ball(k = 1){ let x, y, z; do { x = sr(); y = sr(); z = sr(); } while (x * x + y * y + z * z > 1); return [x * k, y * k, z * k]; }
+
+class Ring {                                                    // кольцевой буфер: новые записи затирают самые старые
+  constructor(max, stride){ this.max = max; this.st = stride; this.data = new Float32Array(max * stride); this.i = 0; this.lo = 1e9; this.hi = -1; this.used = 0; }
+  put(...v){ const k = this.i, o = k * this.st; for (let j = 0; j < v.length; j++) this.data[o + j] = v[j]; this.i = (k + 1) % this.max; this.used = Math.min(this.max, this.used + 1); if (k < this.lo) this.lo = k; if (k > this.hi) this.hi = k; }
+  clear(){ this.data.fill(0); this.lo = 0; this.hi = this.max - 1; this.i = 0; this.used = 0; }
+}
+
+export function makeGore(rays, big = true){
+  const K = big ? 1 : 0.6;
+  // капли: p0.xyz, t0 · v0.xyz, tEnd · размер, зерно, вид (0 кровь, 1 мраморная крошка), g
+  const drops = new Ring(big ? 3000 : 1800, 12);
+  // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез)
+  const marks = new Ring(big ? 1600 : 900, 12);
+  // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
+  const puffs = new Ring(big ? 420 : 260, 16);
+  const gibs = [], MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
+  const g = {drops, marks, puffs, gibs, time: 0, count: 0,
+    puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
+    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.put(p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind); },
+    /** Одна капля: летит, шлёпается пятном. */
+    drop(p, v, size, spot = 1, kind = 0){
+      const h = arc(p, v, G, 2.4); drops.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], g.time + (h ? h.t : 2.4), size, rnd() * 90, kind, G);
+      if (h && spot > 0 && kind === 0){                         // косой удар — пятно вытянуто по ходу
+        const vn = Math.hypot(h.v[0], h.v[1], h.v[2]) || 1, c = Math.abs(h.v[0] * h.n[0] + h.v[1] * h.n[1] + h.v[2] * h.n[2]) / vn;
+        g.mark(h.p, h.n, size * spot * (4 + 4.5 * rnd()), 0, g.time + h.t, 1 + (1 - c) * 1.5, along(h.n, h.v));
+      }
+    },
+    /** Струя крови из раны: n капель по конусу вокруг dir. */
+    spray(p, dir, n, speed, spread = 0.5, size = 0.045, spot = 1){
+      n = Math.round(n * K); for (let i = 0; i < n; i++){ const s = speed * (0.35 + 0.75 * rnd()), q = ball(spread); g.drop([p[0] + q[0] * 0.1, p[1] + q[1] * 0.1, p[2] + q[2] * 0.1], [(dir[0] + q[0]) * s, (dir[1] + q[1]) * s + 1.2, (dir[2] + q[2]) * s], size * (0.5 + 1.1 * rnd() * rnd()), rnd() < 0.62 ? spot : 0); }
+    },
+    /** Кровь прямо на стену за раной (выстрел навылет) — если стена близко. */
+    behind(p, d, size, max = 5){ const h = rays.ray(p, d, max); if (h) g.mark(h.p, h.n, size * (0.7 + 0.6 * rnd()) * (1 - h.t / max * 0.4), 0, g.time + h.t / 30, 1.15); },
+    /** Мясо или мрамор: kind 0 — мясо, 1 — мрамор, 2 — кость. */
+    gib(p, v, size, kind){ if (gibs.length >= MAXG) gibs.shift(); const q = {kind, size, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 : 9) + rnd() * 4, ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
+    /** Каждый кадр: только куски — у них отскоки. */
+    tick(dt){
+      g.time += dt; const T = g.time;
+      for (let i = gibs.length - 1; i >= 0; i--){
+        const q = gibs[i]; if (T > q.end){ gibs.splice(i, 1); continue; } if (q.rest) continue;
+        let k = 0; while (q.hit && T >= q.t0 + q.hit.t && k++ < 3) bounce(q); if (q.rest) continue;
+        const u = T - q.t0; q.p[0] = q.p0[0] + q.v0[0] * u; q.p[1] = q.p0[1] + q.v0[1] * u - G * u * u / 2; q.p[2] = q.p0[2] + q.v0[2] * u; q.a = q.a0 + q.w * u;
+        if (T > q.trail && q.n < 2){ q.trail = T + 0.045; const s = 0.018 + 0.02 * rnd(); g.drop(q.p, [q.v0[0] * 0.25 + sr() * 0.5, (q.v0[1] - G * u) * 0.25, q.v0[2] * 0.25 + sr() * 0.5], s, rnd() < 0.45 ? 1 : 0); }
+      }
+    },
+    clear(){ drops.clear(); marks.clear(); puffs.clear(); gibs.length = 0; },
+  };
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  function along(n, v){                                         // угол вытянутости в осях пятна (те же оси строит шейдер)
+    const ux = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0], x = norm([ux[1] * n[2] - ux[2] * n[1], ux[2] * n[0] - ux[0] * n[2], ux[0] * n[1] - ux[1] * n[0]]), y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
+    return Math.atan2(v[0] * y[0] + v[1] * y[1] + v[2] * y[2], v[0] * x[0] + v[1] * x[1] + v[2] * x[2]);
+  }
+  // дуга: 5 отрезков луча; {t, p, n, v} первого попадания
+  function arc(p, v, gr, T){
+    const N = 5; let a = p.slice(), t0 = 0;
+    for (let i = 1; i <= N; i++){
+      const t = T * Math.pow(i / N, 1.25), b = [p[0] + v[0] * t, p[1] + v[1] * t - gr * t * t / 2, p[2] + v[2] * t], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1e-6, h = rays.ray(a, [d[0] / l, d[1] / l, d[2] / l], l);
+      if (h){ const u = t0 + (t - t0) * h.t / l; return {t: u, p: h.p.slice(), n: h.n.slice(), v: [v[0], v[1] - gr * u, v[2]]}; }
+      a = b; t0 = t;
+    }
+    return null;
+  }
+  // большое пятно не должно свисать с края: ужимаем, пока под ним не окажется опора
+  function fit(p, n, s){
+    const ux = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0], x = norm([ux[1] * n[2] - ux[2] * n[1], ux[2] * n[0] - ux[0] * n[2], ux[0] * n[1] - ux[1] * n[0]]), y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]], m = [-n[0], -n[1], -n[2]];
+    for (let i = 0; i < 3; i++){ let ok = true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const r = s * 0.85, q = [0, 1, 2].map(k => p[k] + n[k] * 0.12 + (x[k] * a + y[k] * b) * r), h = rays.ray(q, m, 0.34); if (!h || h.n[0] * n[0] + h.n[1] * n[1] + h.n[2] * n[2] < 0.8){ ok = false; break; } } if (ok) return s; s *= 0.62; }
+    return s;
+  }
+  function next(q){ q.hit = arc(q.p0, q.v0, G, 3); }
+  function bounce(q){
+    const h = q.hit, v = h.v, n = h.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2], e = q.kind === 0 ? 0.22 : 0.36, f = q.kind === 0 ? 0.55 : 0.72; q.a0 += q.w * h.t; q.a = q.a0;
+    if (q.kind === 0 && q.n < 3 && -vn > 1) g.mark(h.p, n, q.size * (1.9 + rnd() * 1.4), 0, g.time, 1 + 0.4 * rnd());
+    const nv = [(v[0] - n[0] * vn) * f - n[0] * vn * e, (v[1] - n[1] * vn) * f - n[1] * vn * e, (v[2] - n[2] * vn) * f - n[2] * vn * e]; q.n++;
+    q.p0 = [h.p[0] + n[0] * (0.03 + q.size * 0.25), h.p[1] + n[1] * (0.03 + q.size * 0.25), h.p[2] + n[2] * (0.03 + q.size * 0.25)]; q.p = q.p0.slice(); q.t0 += h.t; q.w *= 0.5;
+    if (n[1] > 0.6 && Math.hypot(...nv) < 1.6 || q.n > 6){ q.rest = true; q.hit = null; return; } q.v0 = nv; next(q); if (!q.hit) return; if (q.hit.t < 0.02){ q.rest = true; q.hit = null; }
+  }
+  return g;
+}
+export {ball};
