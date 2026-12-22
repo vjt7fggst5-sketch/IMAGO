@@ -52,7 +52,6 @@ export async function create(ctx, onProgress){
   const add = THREE.AdditiveBlending;
   const flameTex = glowTexture([[0, 'rgba(255,245,220,1)'], [0.25, 'rgba(255,170,80,0.85)'], [0.6, 'rgba(255,70,30,0.35)'], [1, 'rgba(200,30,10,0)']]);
   const sparkTex = glowTexture([[0, 'rgba(255,250,230,1)'], [0.35, 'rgba(255,190,90,0.8)'], [1, 'rgba(255,120,40,0)']]);
-  const redTex = glowTexture([[0, 'rgba(255,120,90,1)'], [0.35, 'rgba(255,40,20,0.6)'], [1, 'rgba(200,0,0,0)']]);
   const dustTex = glowTexture([[0, 'rgba(225,215,205,0.8)'], [0.5, 'rgba(190,175,160,0.35)'], [1, 'rgba(150,130,115,0)']]);
   const sprite = (tex, col = 0xffffff) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, color: col, blending: add, depthWrite: false, transparent: true})); s.visible = false; fx.add(s); return s; };
   // сопла: две на икрах и одно в блоке на спине
@@ -69,7 +68,7 @@ export async function create(ctx, onProgress){
   // миниганы: вспышки у дул
   const flashes = [sprite(sparkTex, 0xffd9a0), sprite(sparkTex, 0xffd9a0)];
   let spin = 0, spinV = 0, firing = false, fold = 0, folded = false, fireClock = 0;
-  // цепь: звенья (тёмная сталь) и гарпун; у жерла — красное свечение
+  // цепь: звенья (тёмная сталь) и гарпун
   const LINK = 0.052, NL = Math.ceil(A.CHAIN_LEN / LINK) + 2;
   const linkGeo = new THREE.BoxGeometry(0.03, LINK * 1.15, 0.012);
   const links = new THREE.InstancedMesh(linkGeo, new THREE.MeshBasicMaterial({color: 0x4a4e57}), NL);
@@ -77,7 +76,6 @@ export async function create(ctx, onProgress){
   const tipGeo = new THREE.ConeGeometry(0.045, 0.16, 6); tipGeo.rotateX(Math.PI / 2); tipGeo.translate(0, 0, 0.08);
   const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({color: 0x6b707a})); tip.visible = false; fx.add(tip);
   const barbs = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.04), new THREE.MeshBasicMaterial({color: 0x3c4048})); barbs.position.z = 0.03; tip.add(barbs);
-  const mGlow = sprite(redTex);
   const launch = new THREE.Vector3(...T.LAUNCH);
 
   let mode = 'stance', prev = 'stance', blend = 1, tMode = 0, tPrev = 0, tStance = 0, chainOn = false, tChain = 0, wChain = 0;
@@ -217,8 +215,7 @@ export async function create(ctx, onProgress){
         }
         links.instanceMatrix.needsUpdate = true;
         tip.visible = true; tip.position.copy(tmpV).addScaledVector(tmpD, len); tip.lookAt(tip.position.clone().add(tmpD));
-        mGlow.visible = true; mGlow.position.copy(tmpV); const k = 0.16 + 0.06 * Math.sin(tChain * 30); mGlow.scale.set(k, k, k);
-      } else { links.count = 0; tip.visible = false; mGlow.visible = chainOn && wChain > 0.5; if (mGlow.visible){ const fa = B.ForeArm_L; mGlow.position.copy(launch); fa.localToWorld(mGlow.position); fx.worldToLocal(mGlow.position); mGlow.scale.set(0.1, 0.1, 0.1); } }
+      } else { links.count = 0; tip.visible = false; }
     },
   };
 }
