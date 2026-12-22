@@ -7,6 +7,7 @@ import {parseMesh, SKY} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
+import {createHeroView} from './hero-view.js';
 
 function loadTex(url){
   return new Promise((ok, bad) => {
@@ -270,6 +271,11 @@ export async function createMap(root, onProgress){
     } catch (e) { console.warn('Агнцы не показаны', e); }
   })();
 
+  // ---- герой от первого лица: руки, миниганы и своё тело (грузится в фоне, карта его не ждёт) ----
+  let hero = null;
+  createHeroView(scene, {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uSnap})
+    .then(h => { hero = h; if (playing) h.show(true); }).catch(e => console.warn('руки и тело героя не загрузились', e));
+
   // ---- обзор ----
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2; controls.maxDistance = 420;
@@ -302,7 +308,7 @@ export async function createMap(root, onProgress){
   let tipTimer = 0;
   function setPlay(on){
     playing = on; root.classList.toggle('playing', on);
-    controls.enabled = !on; tween = null;
+    controls.enabled = !on; tween = null; if (hero) hero.show(on);
     if (on){ teleport(lastTele); camera.near = 0.15; $('tip').classList.remove('off'); clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').classList.add('off'), 9000); }
     else {
       if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
@@ -343,6 +349,7 @@ export async function createMap(root, onProgress){
     camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip, -S.p[2]);
     const sk = shake * shake * 0.035, jr = () => (Math.random() - 0.5) * sk;
     camera.rotation.set(pitch + jr(), -yaw + jr(), roll + jr() * 0.5);
+    if (hero){ try { hero.update(dt, S, yaw, pitch, camera); } catch (e) { console.warn(e); hero.show(false); hero = null; } }
     for (let i = 0; i < 3; i++) stamBars[i].style.setProperty('--f', Math.max(0, Math.min(1, S.stamina - i)).toFixed(3));
     const left = (S.grounded ? 1 : 0) + S.airJumps;
     jumpDots.textContent = '●'.repeat(left) + '○'.repeat(Math.max(0, 3 - left));
