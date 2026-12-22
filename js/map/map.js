@@ -8,6 +8,7 @@ import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
 import {createHeroView} from './hero-view.js';
+import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
 
 function loadTex(url){
@@ -86,7 +87,7 @@ export async function createMap(root, onProgress){
       void main(){
         vec3 t = texture2D(map, vUv).rgb;
         float e = texture2D(emis, vUv).r;
-        vec3 c = t * (vL + e * uEmis);
+        vec3 c = e > 0.965 ? t * vL * 1.12 : t * (vL + e * uEmis);         // лампы светят своим цветом, окна и вывески — рисунком
         float d = vD * uDens;
         gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
       }`
@@ -121,15 +122,8 @@ export async function createMap(root, onProgress){
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   // ---- огонь, дым, пепел, грави-лифты ----
-  const fireMap = glowTex([[0, 'rgba(255,240,200,1)'], [0.25, 'rgba(255,170,70,.85)'], [0.6, 'rgba(230,80,20,.35)'], [1, 'rgba(120,20,0,0)']]);
   const smokeMap = glowTex([[0, 'rgba(255,255,255,.9)'], [0.5, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]);
-  const flames = [];
-  for (const f of META.fires || []){
-    for (let i = 0; i < 5; i++){
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({map: fireMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false}));
-      scene.add(s); flames.push({s, x: f[0], y: f[1], z: -f[2], size: (f[3] || 0.8) * 1.5, ph: i / 5 + Math.random() * 0.2, sp: 0.9 + Math.random() * 0.5, dx: Math.random() - 0.5, dz: Math.random() - 0.5});
-    }
-  }
+  const fires = makeFires(META.fires || []); if (fires) scene.add(fires);        // костры в бочках (flame.js)
   const puffs = [];
   for (const m of META.smoke || []){
     for (let i = 0; i < 9; i++){
@@ -151,11 +145,7 @@ export async function createMap(root, onProgress){
   ash.frustumCulled = false; scene.add(ash);
   const wrap = (v, n) => ((v % n) + n) % n;
   function fx(t){
-    for (const f of flames){
-      const k = (t * f.sp + f.ph) % 1, sc = f.size * (1.15 - 0.85 * k);
-      f.s.position.set(f.x + f.dx * f.size * 0.5 * k, f.y + f.size * (0.25 + 1.7 * k), f.z + f.dz * f.size * 0.5 * k);
-      f.s.scale.set(sc, sc * 1.25, 1); f.s.material.opacity = (1 - k) * (k < 0.1 ? k * 10 : 1);
-    }
+    if (fires) fires.material.uniforms.uTime.value = t;
     for (const p of puffs){
       const k = (t * 0.07 + p.ph) % 1, sc = p.r * (1.2 + 3.5 * k);
       p.s.position.set(p.x + p.dx * 3 + k * 26, p.y + k * 70, p.z + p.dz * 3 - k * 10);
