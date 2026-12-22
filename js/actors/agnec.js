@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import {A, BONES, walkPose, idlePose, reachPose} from '../anim/agnec-anim.js';
 import {agnecSlam, agnecThrow, agnecCharge, agnecChargePath, AG_SLAM_T, AG_SLAM_HIT, AG_THROW_T, AG_THROW_GRAB, AG_THROW_HIT,
         AG_CHARGE_T, AG_CHARGE_GO, AG_CHARGE_STOP, smooth} from '../anim/moves.js';
-import {loadModel, applyPoses, jointOpen, restDirs, glowTexture} from '../shared.js';
+import {loadModel, applyPoses, jointOpen, restDirs} from '../shared.js';
+import * as E from '../fx/energy.js';
+import {makeLayer, V} from '../fx/layer.js';
 
 const ATTACKS = {
   slam: {fn: agnecSlam, T: AG_SLAM_T, label: 'Удар об пол'},
@@ -45,26 +47,8 @@ export async function create(ctx, onProgress){
 
   // ---- эффекты (все внутри сцены персонажа — уходят вместе с ним)
   const fx = new THREE.Group(); ctx.scene.add(fx);
-  const dustTex = glowTexture([[0, 'rgba(235,225,215,0.9)'], [0.5, 'rgba(200,185,170,0.45)'], [1, 'rgba(160,140,125,0)']]);
-  const flashTex = glowTexture([[0, 'rgba(255,250,235,1)'], [0.3, 'rgba(255,210,160,0.7)'], [1, 'rgba(255,160,90,0)']]);
-  const ringMat = new THREE.MeshBasicMaterial({color: 0xffe2c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-                                               depthWrite: false, side: THREE.DoubleSide});
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 96), ringMat);
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false; fx.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.9, 96), new THREE.MeshBasicMaterial({color: 0x8a7a6c, transparent: true, opacity: 0,
-                                                                                                   depthWrite: false, side: THREE.DoubleSide}));
-  ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.025; ring2.visible = false; fx.add(ring2);
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}));
-  flash.visible = false; fx.add(flash);
-  const puffs = [];
-  for (let i = 0; i < 14; i++){
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: dustTex, depthWrite: false, transparent: true, opacity: 0}));
-    s.visible = false; fx.add(s); puffs.push({s, t: -1, life: 1, v: new THREE.Vector3(), size: 1});
-  }
-  const puff = (p, size, life, v) => {
-    const f = puffs.find(q => q.t < 0) || puffs[0];
-    f.t = 0; f.life = life; f.size = size; f.v.copy(v); f.s.position.copy(p); f.s.visible = true;
-  };
+  const layer = makeLayer({scene: fx, camera: ctx.camera});
+  const puffs = []; const puff = (p, size, life, v) => { if (puffs.length > 24) puffs.shift(); puffs.push({t: 0, life, size, p: p.clone(), v: v.clone(), seed: Math.random()}); };
   const chunkMat = new THREE.MeshBasicMaterial({vertexColors: true});
   const held = new THREE.Mesh(chunkGeometry(1), chunkMat); held.visible = false; fx.add(held);
   const thrown = new THREE.Mesh(chunkGeometry(2), chunkMat); thrown.visible = false; fx.add(thrown);
@@ -156,12 +140,6 @@ export async function create(ctx, onProgress){
           atk.slam = true; slamT = 0;
           const a = B.Hand_L.getWorldPosition(new THREE.Vector3()), b = B.Hand_R.getWorldPosition(new THREE.Vector3());
           slamAt.copy(a).add(b).multiplyScalar(0.5); slamAt.y = 0;
-          flash.position.copy(slamAt).y = 0.5 * scale;
-          for (let i = 0; i < 6; i++){
-            const ang = i / 6 * Math.PI * 2;
-            puff(slamAt.clone().add(new THREE.Vector3(Math.cos(ang) * 0.6, 0.3, Math.sin(ang) * 0.6).multiplyScalar(scale)), 1.4 * scale, 1.0,
-                 new THREE.Vector3(Math.cos(ang) * 1.5, 0.7, Math.sin(ang) * 1.5));
-          }
         }
         if (atk.id === 'throw'){
           if (!atk.grab && u >= AG_THROW_GRAB){
@@ -185,16 +163,12 @@ export async function create(ctx, onProgress){
         }
         if (atk.u >= ATTACKS[atk.id].T){ atk = null; held.visible = false; }
       }
+      const b = layer.begin();
       // волна от удара: растёт со скоростью 14 м/с до 16 м (Исполин — 12 м/с до 22 м)
       if (slamT >= 0){
-        slamT += dt;
-        const r = 0.6 + (giant ? 12 : 14) * slamT, R = giant ? 22 : 16;
-        ring.visible = ring2.visible = r < R;
-        ring.position.set(slamAt.x, 0.03, slamAt.z); ring2.position.set(slamAt.x, 0.025, slamAt.z);
-        ring.scale.setScalar(r); ring2.scale.setScalar(r);
-        ringMat.opacity = 0.9 * (1 - r / R); ring2.material.opacity = 0.5 * (1 - r / R);
-        flash.visible = slamT < 0.25; flash.scale.setScalar((1 + slamT * 14) * scale); flash.material.opacity = 1 - slamT / 0.25;
-        if (r >= R) slamT = -1;
+        slamT += dt; const R = giant ? 22 : 16, D = R / (giant ? 12 : 14);
+        E.slam(b, V(slamAt), slamT, R, D, 6, E.PAL.ember, 1.15 * scale);
+        if (slamT > D + 0.9) slamT = -1;
       }
       if (thrownT >= 0){
         thrownT += dt;
@@ -203,14 +177,12 @@ export async function create(ctx, onProgress){
         thrown.rotation.x += spin.x * dt; thrown.rotation.y += spin.y * dt;
         if (thrownT > 1.2){ thrown.visible = false; thrownT = -1; }
       }
-      for (const p of puffs){
-        if (p.t < 0) continue;
-        p.t += dt;
-        const k = p.t / p.life;
-        p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.max(0, 1 - dt * 2.5));
-        p.s.scale.setScalar(p.size * (0.6 + 1.4 * k)); p.s.material.opacity = 0.55 * (1 - k);
-        if (k >= 1){ p.t = -1; p.s.visible = false; }
+      for (let i = puffs.length - 1; i >= 0; i--){
+        const p = puffs[i]; p.t += dt; const k = p.t / p.life; if (k >= 1){ puffs.splice(i, 1); continue; }
+        p.p.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.max(0, 1 - dt * 2.5));
+        b.sprite(V(p.p), p.size * (0.8 + 1.2 * k), E.K.SMOKE, 0.12 + 0.85 * k, p.seed, 0, E.PAL.dust[0], E.PAL.dust[1], 0.55 * (1 - 0.5 * k), p.seed * 6);
       }
+      layer.end(dt);
       ctx.shadowAt(B.Hips, 1.0);
     },
   };

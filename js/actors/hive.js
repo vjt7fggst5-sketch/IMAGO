@@ -2,19 +2,13 @@
 // под ними пульсирует мясо; на третьем — рывок назад, слетает вся скорлупа, фаза 2 — летает и спамит атаками.
 import * as THREE from 'three';
 import {A, BONES, hover1, hover2, temples, armUp, hit, transition, lean} from '../anim/hive-anim.js';
+import * as E from '../fx/energy.js';
+import {makeLayer, V} from '../fx/layer.js';
 import {loadModel, loadTexture, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
 
 const DUR = {temples: [2.6, 1.5], up: [1.9, 1.05]};          // длительность атаки: фаза 1, фаза 2
 const FLY = [[0, 0, 0], [2.0, 0, 0], [-2.0, 0, 0], [0, 0, 0], [0, 0, 1.6], [0, 0, -1.6], [0, 0.9, 0], [0, 0, 0]];
 const SPAM = [['temples'], ['up', 'R'], ['up', 'L'], ['temples'], ['up', 'L'], ['up', 'R']];
-
-function glowTexture(){
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,240,230,1)'); gr.addColorStop(0.25, 'rgba(255,120,90,0.85)'); gr.addColorStop(1, 'rgba(160,20,10,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('hive', onProgress);
@@ -67,11 +61,10 @@ export async function create(ctx, onProgress){
     flesh.frustumCulled = false;
   }
 
-  // ---- вспышки на кончиках указательных пальцев во время атаки
-  const glowMat = new THREE.SpriteMaterial({map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true});
-  const glow = {L: new THREE.Sprite(glowMat.clone()), R: new THREE.Sprite(glowMat.clone())};
+  // ---- энергия атак: психические волны, сгусток, призыв
+  const layer = makeLayer(ctx);
+  let screamT = -1, orbT = -1, summonT = -1; const screamAt = new THREE.Vector3(), orbAt = new THREE.Vector3(), orbV = new THREE.Vector3(), hp = new THREE.Vector3(), t2 = new THREE.Vector3();
   const tipLocal = {L: new THREE.Vector3(...A.TIPS.Index_L), R: new THREE.Vector3(...A.TIPS.Index_R)};
-  for (const s of Object.values(glow)){ s.visible = false; ctx.scene.add(s); }
 
   // ---- состояние
   let phase = 1, chunks = 0, trans = -1, w2 = 0, t = 0, hitT = 99, mode = 'idle', atk = null, spamI = 0, spamGap = 0;
@@ -208,18 +201,32 @@ export async function create(ctx, onProgress){
       B.Hips.position.set(hipsRest.x + off[0], hipsRest.y + off[1], hipsRest.z + off[2]);
       model.updateMatrixWorld(true);
 
-      // вспышки у кончиков пальцев на пике атаки
-      for (const side of ['L', 'R']){
-        const on = atk && k > 0.85 && (atk.type === 'temples' || atk.side === side);
-        const g = glow[side];
-        g.visible = !!on;
-        if (on){
-          wp.copy(tipLocal[side]); B['Index_' + side].localToWorld(wp);
-          g.position.copy(wp);
-          const s = (atk.type === 'up' ? 0.55 : 0.35) * (0.8 + 0.25 * Math.sin(t * 31 + (side === 'L' ? 0 : 2)));
-          g.scale.set(s, s, s); g.material.opacity = (k - 0.85) / 0.15;
+      // ---- атаки: пальцы к вискам — разряды в голову и волны, потом крик; рука вверх — призыв (фаза 1) или сгусток (фаза 2)
+      const b = layer.begin();
+      const tipAt = side => { t2.copy(tipLocal[side]); B['Index_' + side].localToWorld(t2); return V(t2); };
+      hp.set(...A.BALL_C); B.Head.localToWorld(hp);
+      if (atk && k > 0.25){
+        const p = smooth((k - 0.25) / 0.6), u = atk.t / atk.dur;
+        if (atk.type === 'temples'){
+          E.psy(b, V(hp), [tipAt('L'), tipAt('R')], p, t);
+          if (u > 0.62 && !atk.fired){ atk.fired = true; screamT = 0; screamAt.copy(hp); }
+        } else if (phase === 1){
+          const q = tipAt(atk.side); E.muzzle(b, q, [0, 1, 0], Math.floor(t * 24), 1.5 * p, E.PAL.blood);
+          if (u > 0.3 && !atk.fired){ atk.fired = true; summonT = 0; }
+        } else {
+          const q = tipAt(atk.side); q[1] += 0.34;
+          if (!atk.fired){ E.orb(b, q, t, smooth((u - 0.1) / 0.45)); if (u > 0.58){ atk.fired = true; orbT = 0; orbAt.set(...q); orbV.set((atk.side === 'L' ? -1 : 1) * 1.2, 3.2, 11); } }
         }
       }
+      if (screamT >= 0){ screamT += dt; E.scream(b, V(screamAt), 0, screamT); if (screamT > 0.85) screamT = -1; }
+      if (summonT >= 0){ summonT += dt; E.summon(b, [-1.9, 0, 1.4], summonT, 2.0, 3); E.summon(b, [1.9, 0, 1.4], summonT - 0.12, 2.0, 8); if (summonT > 2.2) summonT = -1; }
+      if (orbT >= 0){
+        orbT += dt;
+        if (orbT < 0.62){ orbV.y -= 7 * dt; orbAt.addScaledVector(orbV, dt); E.orb(b, V(orbAt), t, 1, V(orbV)); E.burst(b, [orbAt.x - orbV.x * orbT, orbAt.y - orbV.y * orbT, orbAt.z - orbV.z * orbT], [0, 0, 1], orbT, 0.4, E.PAL.psy, 2); }
+        else { E.burst(b, V(orbAt), [0, 0, 1], orbT - 0.62, 0.9, E.PAL.psy, 5); E.arrowHit(b, V(orbAt), [0, 0, 1], orbT - 0.62, 4, E.PAL.psy); }
+        if (orbT > 1.25) orbT = -1;
+      }
+      layer.end(dt);
       // летящие куски скорлупы: гравитация, отскок от пола, потом тают
       for (let i = flying.length - 1; i >= 0; i--){
         const f = flying[i], m = f.s.mesh;
@@ -237,7 +244,6 @@ export async function create(ctx, onProgress){
       }
       ctx.shadowAt(B.Hips, 0.55);
     },
-    dispose(){ for (const s of Object.values(glow)) ctx.scene.remove(s); },
-    show(on){ for (const s of Object.values(glow)) s.visible = false; for (const f of flying) f.s.mesh.visible = on; },
+    show(on){ for (const f of flying) f.s.mesh.visible = on; },
   };
 }

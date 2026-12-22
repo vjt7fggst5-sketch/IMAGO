@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '1.2.4';
+const VERSION = '1.3.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -46,6 +46,8 @@ const SHELL_FILES = [
   'js/anim/mage-anim.js',
   'js/anim/moves.js',
   'js/anim/pawn-anim.js',
+  'js/fx/energy.js',
+  'js/fx/layer.js',
   'js/map/arena-load.js',
   'js/map/map.js',
   'js/map/phys.js',

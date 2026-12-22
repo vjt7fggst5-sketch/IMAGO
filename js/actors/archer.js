@@ -4,26 +4,12 @@
 import * as THREE from 'three';
 import {A, BONES, flapShape, hover, fly, shot, volley, dash, down, bob, smooth} from '../anim/archer-anim.js';
 import {loadModel, applyPoses, jointOpen, restDirs} from '../shared.js';
+import * as E from '../fx/energy.js';
+import {makeLayer, V} from '../fx/layer.js';
 
 const DUR = {shot: A.SHOT_T, volley: A.VOLLEY_T, dash: A.DASH_T, down: A.DOWN_T};
 const FLY_X = 1.3, FLY_Z = 2.2, FLY_W = 0.55;          // восьмёрка полёта (вид сверху): вбок немного, к игроку и от него — сильнее, чтобы не уходил из кадра
 const LIGHT = new THREE.Vector3(-0.4, 0.85, 0.2).normalize();
-
-function spriteTex(draw){
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  draw(c.getContext('2d'));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const glowTex = () => spriteTex(g => {
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,245,240,1)'); gr.addColorStop(0.28, 'rgba(255,90,70,0.85)'); gr.addColorStop(1, 'rgba(150,0,10,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-});
-const dustTex = () => spriteTex(g => {
-  const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(235,228,220,0)'); gr.addColorStop(0.6, 'rgba(235,228,220,0.55)'); gr.addColorStop(1, 'rgba(235,228,220,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-});
 
 // гранёный свет на крыльях и повязке: нормаль грани из производных (плоские грани, как у модели), свет сверху-слева;
 // крыло поворачивается — грани вспыхивают и гаснут
@@ -43,28 +29,6 @@ function facetShade(mat, amb){
   mat.needsUpdate = true;
 }
 
-// энергетическая стрела: белое ядро, красное сияние, наконечник; длина 1 по оси +Z (масштаб — по натяжению)
-function makeArrow(glow){
-  const g = new THREE.Group();
-  const add = (geo, color, op) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false}));
-    g.add(m); return m;
-  };
-  const core = add(new THREE.CylinderGeometry(0.012, 0.012, 1, 6, 1, true), 0xfff0ea, 1.0);
-  const shaft = add(new THREE.CylinderGeometry(0.035, 0.022, 1, 6, 1, true), 0xff3a2a, 0.55);
-  core.rotation.x = shaft.rotation.x = Math.PI / 2; core.position.z = shaft.position.z = 0.5;
-  const head = add(new THREE.ConeGeometry(0.06, 0.2, 5), 0xff6a50, 0.9);
-  head.rotation.x = Math.PI / 2; head.position.z = 1.05;
-  const tipGlow = new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: 0xff6050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}));
-  tipGlow.position.z = 1.0; tipGlow.scale.setScalar(0.5); g.add(tipGlow);
-  const nockGlow = new THREE.Sprite(tipGlow.material.clone()); nockGlow.scale.setScalar(0.28); g.add(nockGlow);
-  g.visible = false;
-  return {g, parts: [core, shaft, head], sprites: [tipGlow, nockGlow], set(k){
-    core.material.opacity = k; shaft.material.opacity = 0.55 * k; head.material.opacity = 0.9 * k;
-    tipGlow.material.opacity = k; nockGlow.material.opacity = 0.7 * k;
-  }};
-}
-
 export async function create(ctx, onProgress){
   const {model, B, uOpen, gltf} = await loadModel('archer', onProgress);
   const REST = restDirs(A.REST);
@@ -77,33 +41,17 @@ export async function create(ctx, onProgress){
 
   // ---- эффекты
   const fx = new THREE.Group(); ctx.scene.add(fx);
-  const glow = glowTex();
-  const inHand = makeArrow(glow); fx.add(inHand.g);
-  const flying = [];                      // летящие стрелы {a, pos, dir, t, trail:[]}
-  const trailMat = new THREE.SpriteMaterial({map: glow, color: 0xff4a3a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true});
-  const trails = [];
-  const dust = new THREE.Sprite(new THREE.SpriteMaterial({map: dustTex(), transparent: true, depthWrite: false}));
-  dust.visible = false; fx.add(dust); let dustT = -1;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.0, 40), new THREE.MeshBasicMaterial({color: 0xe8ddd2, transparent: true, opacity: 0,
-    depthWrite: false, side: THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false; fx.add(ring);
+  const layer = makeLayer({scene: fx, camera: ctx.camera});
+  const flying = [];                      // летящие стрелы {p — хвост, dir, t, seed}
+  let dustT = -1; const dustAt = [0, 0, 0];
   const grip = new THREE.Vector3(...A.GRIP), nock = new THREE.Vector3(...A.NOCK);
-  const pG = new THREE.Vector3(), pN = new THREE.Vector3(), dv = new THREE.Vector3(), zA = new THREE.Vector3(0, 0, 1), tq = new THREE.Quaternion();
+  const pG = new THREE.Vector3(), pN = new THREE.Vector3(), dv = new THREE.Vector3();
 
-  function placeArrow(arrow, k){
+  function placeArrow(){                  // между кистью с луком и пальцами на тетиве: pN — хвост, dv — куда, длина
     B.Hand_L.localToWorld(pG.copy(grip)); B.Hand_R.localToWorld(pN.copy(nock));
-    dv.subVectors(pG, pN); const len = dv.length(); dv.normalize();
-    arrow.g.position.copy(pN);
-    arrow.g.quaternion.setFromUnitVectors(zA, dv);
-    arrow.g.scale.set(1 + 0.5 * k, 1 + 0.5 * k, len + 0.12);
-    return len;
+    dv.subVectors(pG, pN); const len = dv.length(); dv.normalize(); return len + 0.12;
   }
-  function fire(){
-    const a = makeArrow(glow); fx.add(a.g); a.set(1); a.g.visible = true;
-    placeArrow(a, 1);
-    a.g.scale.set(1.6, 1.6, 1.15);
-    flying.push({a, dir: dv.clone(), t: 0, tr: 0});
-  }
+  function fire(){ placeArrow(); flying.push({p: pN.clone(), dir: dv.clone(), t: 0, seed: 1 + Math.random() * 60}); }
 
   // ---- состояние
   let mode = 'hover', act = null, t = 0, phase = 0, tau = 0, ww = 0, dashSide = 1;
@@ -211,36 +159,21 @@ export async function create(ctx, onProgress){
           if (u >= f && act.fired === i){ act.fired = i + 1; fire(); }
         });
       }
-      inHand.g.visible = hold > 0.01;
-      if (inHand.g.visible){ placeArrow(inHand, hold); inHand.set(hold * (0.85 + 0.15 * Math.sin(t * 40))); }
+      const b = layer.begin();
+      if (hold > 0.01){ const l = placeArrow(); E.arrow(b, V(pN), V(dv), l, t, hold, 3); }
       for (let i = flying.length - 1; i >= 0; i--){
-        const f = flying[i]; f.t += dt;
-        f.a.g.position.addScaledVector(f.dir, 38 * dt);
-        f.tr += dt;
-        while (f.tr > 0.012){                        // след: частые бледнеющие точки
-          f.tr -= 0.012;
-          const s = new THREE.Sprite(trailMat.clone()); s.position.copy(f.a.g.position).addScaledVector(f.dir, 0.3); s.scale.setScalar(0.32);
-          fx.add(s); trails.push({s, t: 0});
-        }
-        const fade = Math.max(0, 1 - (f.t - 0.55) / 0.2);
-        f.a.set(fade);
-        if (f.t > 0.75){ fx.remove(f.a.g); flying.splice(i, 1); }
+        const f = flying[i]; f.t += dt; f.p.addScaledVector(f.dir, 38 * dt);
+        E.arrow(b, V(f.p), V(f.dir), 1.25, t, 1, f.seed, true, f.t, E.PAL.blood, Math.max(0, 1 - Math.max(0, f.t - 0.55) / 0.2));
+        if (f.t < 0.55){ sv.copy(f.p).addScaledVector(f.dir, -38 * f.t + 0.9); E.burst(b, V(sv), V(f.dir), f.t, 0.24, E.PAL.blood, f.seed); }
+        if (f.t > 0.75) flying.splice(i, 1);
       }
-      for (let i = trails.length - 1; i >= 0; i--){
-        const tr = trails[i]; tr.t += dt;
-        tr.s.material.opacity = Math.max(0, 0.6 * (1 - tr.t / 0.28)); tr.s.scale.setScalar(0.32 * (1 - tr.t / 0.4));
-        if (tr.t > 0.28){ fx.remove(tr.s); trails.splice(i, 1); }
-      }
-      // ---- приземление: пыль и кольцо по полу
+      // ---- приземление: трещины, волна пыли
       if (dustT >= 0){
-        dustT += dt;
-        const k = dustT / 0.9;
-        dust.visible = ring.visible = k < 1;
-        B.Hips.getWorldPosition(sv);
-        dust.position.set(sv.x, 0.5 + 0.5 * k, sv.z); dust.scale.setScalar(1.5 + 3.5 * k); dust.material.opacity = 0.7 * (1 - k);
-        ring.position.set(sv.x, 0.03, sv.z); ring.scale.setScalar(0.8 + 3.2 * k); ring.material.opacity = 0.55 * (1 - k);
-        if (k >= 1) dustT = -1;
+        if (dustT === 0){ B.Hips.getWorldPosition(sv); dustAt[0] = sv.x; dustAt[2] = sv.z; }
+        dustT += dt; E.slam(b, dustAt, dustT, 3.6, 0.6, 4, E.PAL.dust, 0.9);
+        if (dustT > 1.5) dustT = -1;
       }
+      layer.end(dt);
       if (act && act.u >= DUR[act.type]){
         if (act.type === 'dash') anchor.x += act.s * A.DASH_X;
         act = null;

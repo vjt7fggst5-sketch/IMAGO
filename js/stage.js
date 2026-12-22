@@ -112,7 +112,7 @@ export function createStage(canvas){
     renderer, scene, camera, controls,
     // окружение для персонажа: его собственная группа вместо общей сцены
     makeContext(root, getActor){
-      return {scene: root, scrollFloor: dz => floorApi.scrollFloor(dz), shadowAt: (o, s) => floorApi.shadowAt(o, s),
+      return {scene: root, camera, scrollFloor: dz => floorApi.scrollFloor(dz), shadowAt: (o, s) => floorApi.shadowAt(o, s),
               refocus: () => { const a = getActor(); if (a && a === cur) focus(a, false); }};
     },
     setActor,
