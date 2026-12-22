@@ -1,17 +1,17 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 const REVS = {
  "arena/atlas.png": "15ffce008347",
- "arena/boxes.bin": "47fbddc10592",
+ "arena/boxes.bin": "13a4e2f37d8c",
  "arena/emis.png": "7ef468ae7d4c",
- "arena/map.jpg": "a681371c47cb",
- "arena/mesh.bin": "3ef4902f8941",
+ "arena/map.jpg": "20e70e558fc8",
+ "arena/mesh.bin": "90a5bc8aa85c",
  "arena/meta.json": "34c8819b0e60",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
