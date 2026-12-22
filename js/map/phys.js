@@ -377,6 +377,8 @@ function sub(S, I, h, W) {
       if (S.sliding && S.coyote <= 0) { S.sliding = false; S.airSlide = true; }   // съехал с края — летишь с этой скоростью
     }
   }
+  // стоишь на склоне — стоишь: без этого герой сползал по плите на 15 см в секунду
+  if (was && S.grounded && o.ground && !o.side && !o.ceil && wl < 0.05 && !S.sliding && S.dashT <= 0 && Math.abs(v[0]) + Math.abs(v[2]) < 0.02) { p[0] = ox; p[1] = oy; p[2] = oz; }
   if (o.ceil && v[1] > 0) v[1] = 0;
   if (o.side) {
     const vn = v[0] * o.snx + v[2] * o.snz;

@@ -151,7 +151,7 @@ export class Pawn extends Enemy {
       let a = c.leap; if (dist < 2){ let i = Math.floor(Math.random() * 3); if (i === this.last) i = (i + 1 + Math.floor(Math.random() * 2)) % 3; this.last = i; a = this.strikes[i]; }
       this.st = 'attack'; this.stT = 0; this.done = false; this.cur = a; this.wRun = 0; this.running = null; this.poser.play(a, a === c.leap ? 0.06 : 0.08, (this.frenzy ? 1.15 : 1) * (this.buff > 0 ? 1.15 : 1), true); G.sfx.play(Math.random() < 0.5 ? 'pawnattack' : 'swing', this.eye, 0.55, range(0.9, 1.15)); return;
     }
-    if (dist < 1){ this.loco(false); this.turn(to[0], to[2], 540, dt); this.wRun = 0; return; } const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1], h.feet[1]); this.run(s.x, s.z, dt, 1);
+    if (dist < 1 && (Math.abs(dy) < 1.6 || !G.nav.high(this.mask))){ this.loco(false); this.turn(to[0], to[2], 540, dt); this.wRun = 0; return; } const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1], h.feet[1]); this.run(s.x, s.z, dt, 1);
   }
   run(dx, dz, dt, k){ this.loco(true); const t = this.poser.track(this.K.clips.run); if (t) t.speed = this.pace; this.turn(dx, dz, 540, dt); this.wRun += (1 - this.wRun) * Math.min(1, dt * 9); const al = clamp01((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) * 0.5 + 0.6); this.ahead(this.K.runV * this.pace * k * this.wRun * al, dt); }
   die(H){ this.gibs(H.kind === 'saw' ? 9 : 13, 0.95, H.dir.map(x => x * (H.kind === 'blast' ? 7 : 4.5)), H.kind === 'blast' ? 1.25 : 1); this.G.sfx.play('gib', this.center, 0.9, range(0.88, 1.15), 0.05); this.remove(); }
