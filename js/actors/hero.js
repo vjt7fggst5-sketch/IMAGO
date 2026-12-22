@@ -2,9 +2,10 @@
 // Движение — как в Ultrakill в нашем масштабе (тот же контроллер, что на карте и в Unity): бег, прыжок, рывок, подкат, удар вниз.
 import * as THREE from 'three';
 import {A, T, stance, run, jump, dash, slide, slam, chain, gunFold, smooth} from '../anim/hero-anim.js';
-import {loadModel} from '../shared.js';
+import {loadModel, fetchBuffer} from '../shared.js';
 import * as E from '../fx/energy.js';
 import {makeLayer, V} from '../fx/layer.js';
+import {makeChain} from './hero-chain.js';
 
 const D2R = Math.PI / 180;
 const MOVES = {stance: [stance, 0, 'Стоит'], run: [run, A.RUN_T, 'Бежит'], jump: [jump, A.JUMP_T, 'Прыжок'], dash: [dash, A.DASH_T, 'Рывок'],
@@ -59,14 +60,8 @@ export async function create(ctx, onProgress){
   let sparkClock = 0;
   let ringT = -1, impactWas = false;
   let spin = 0, spinV = 0, firing = false, fold = 0, folded = false, fireClock = 0;
-  // цепь: звенья (тёмная сталь) и гарпун
-  const LINK = 0.052, NL = Math.ceil(A.CHAIN_LEN / LINK) + 2;
-  const linkGeo = new THREE.BoxGeometry(0.03, LINK * 1.15, 0.012);
-  const links = new THREE.InstancedMesh(linkGeo, new THREE.MeshBasicMaterial({color: 0x4a4e57}), NL);
-  links.instanceMatrix.setUsage(THREE.DynamicDrawUsage); links.count = 0; links.frustumCulled = false; fx.add(links);
-  const tipGeo = new THREE.ConeGeometry(0.045, 0.16, 6); tipGeo.rotateX(Math.PI / 2); tipGeo.translate(0, 0, 0.08);
-  const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({color: 0x6b707a})); tip.visible = false; fx.add(tip);
-  const barbs = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.04), new THREE.MeshBasicMaterial({color: 0x3c4048})); barbs.position.z = 0.03; tip.add(barbs);
+  // цепь: кованые звенья и гарпун (hero/chain.py)
+  const links = makeChain(fx, await fetchBuffer('models/hero-chain.bin'), A.CHAIN_LEN);
   const launch = new THREE.Vector3(...T.LAUNCH);
 
   let mode = 'stance', prev = 'stance', blend = 1, tMode = 0, tPrev = 0, tStance = 0, chainOn = false, tChain = 0, wChain = 0;
@@ -78,8 +73,7 @@ export async function create(ctx, onProgress){
     return MOVES[m][0](t);
   }
 
-  const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3(), tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(1, 1, 1);
-  const zAxis = new THREE.Vector3(0, 1, 0);
+  const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3(), chainPrev = {len: 0, wave: 0};
 
   return {
     group: model, title: 'Иконоборец', subtitle: 'Герой · костюм 1 · 1,95 м',
@@ -174,17 +168,11 @@ export async function create(ctx, onProgress){
       if (len > 0.02){
         const fa = B.ForeArm_L; tmpV.copy(launch); fa.localToWorld(tmpV); fx.worldToLocal(tmpV);
         tmpD.set(0, -1, 0).transformDirection(fa.matrixWorld).normalize();
-        const n = Math.min(NL, Math.floor(len / LINK)); links.count = n;
-        tmpQ.setFromUnitVectors(zAxis, tmpD);
-        const twist = new THREE.Quaternion();
-        for (let i = 0; i < n; i++){
-          const p = tmpV.clone().addScaledVector(tmpD, (i + 0.5) * LINK);
-          twist.setFromAxisAngle(zAxis, (i % 2) * Math.PI / 2);
-          tmpM.compose(p, tmpQ.clone().multiply(twist), tmpS); links.setMatrixAt(i, tmpM);
-        }
-        links.instanceMatrix.needsUpdate = true;
-        tip.visible = true; tip.position.copy(tmpV).addScaledVector(tmpD, len); tip.lookAt(tip.position.clone().add(tmpD));
-      } else { links.count = 0; tip.visible = false; }
+        // в полёте цепь волнится, натянулась — выпрямляется
+        const goal = rc.taut ? 0 : Math.min(0.10, Math.abs(len - chainPrev.len) / Math.max(dt, 1e-3) * 0.004); chainPrev.wave += (goal - chainPrev.wave) * Math.min(1, dt * 14);
+        links.set(tmpV, tmpD, len, chainPrev.wave, tChain);
+      } else links.hide();
+      chainPrev.len = len;
       layer.end(dt);
     },
   };
