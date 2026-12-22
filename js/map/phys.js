@@ -151,7 +151,7 @@ export function newState(x, y, z, yaw) {
     sliding: false, sdx: 0, sdz: 1, slideV: 0, slideBlock: false, slideRel: 9, slideRelV: 0, airSlide: false,
     slam: false, slamY: 0, slamLandT: 0, slamH: 0, slamStore: false, slamHold: -1,
     wallJumps: 0, airJumps: K.AIRJUMPS, clingT: 0, clinging: false, onWall: false, wnx: 0, wnz: 0, ctrlWas: false,
-    padT: 0, inLift: false, dead: false, fallV: 0, stepUp: 0, event: '', events: [],
+    padT: 0, inLift: false, dead: false, jam: 0, ok: null, ok2: null, fallV: 0, stepUp: 0, event: '', events: [],
   };
 }
 
@@ -162,6 +162,11 @@ function squeezedAt(W, x, y, z) {
   const o = _out2; o.ground = o.ceil = false; o.gny = 0;
   for (let k = 0; k < 3; k++) { _c2[0] = x; _c2[1] = y + (k === 0 ? K.R : k === 1 ? K.H * 0.5 : K.H - K.R); _c2[2] = z; collideSphere(W, _c2, K.R, o); }
   return o.ground && o.ceil;
+}
+// Насколько глубоко верх и середина героя сидят в препятствиях в этой точке.
+function jamDepth(W, x, y, z) {
+  let d = 0; const o = _out2; for (let k = 1; k < 3; k++) { o.dx = o.dy = o.dz = 0; _c2[0] = x; _c2[1] = y + (k === 1 ? K.H * 0.5 : K.H - K.R); _c2[2] = z; collideSphere(W, _c2, K.R, o); d += Math.hypot(o.dx, o.dy, o.dz); }
+  return d;
 }
 // Есть ли рядом стена для прыжка от неё: сфера чуть шире героя на уровне пояса. Нормаль — в S.nwx/nwz.
 function wallNear(W, S) {
@@ -341,10 +346,15 @@ function sub(S, I, h, W) {
   }
   // зажало между полом и потолком (щель под наклонной плитой и т.п.): в щель не лезем — шаг отменяется
   if (o.ground && o.ceil && !squeezedAt(W, ox, oy, oz)) {
-    p[0] = ox; p[1] = oy; p[2] = oz; v[0] = 0; v[2] = 0; if (v[1] > 0) v[1] = 0;
+    // но прочь из щели — можно: если по горизонтали становится не теснее, шаг по полу разрешён
+    const nx = ox + v[0] * h, nz = oz + v[2] * h, free = (v[0] || v[2]) && jamDepth(W, nx, oy + 0.01, nz) <= jamDepth(W, ox, oy + 0.01, oz) && !overlaps(W, nx, oy + K.R + 0.05, nz, K.R - 0.02);
+    p[0] = free ? nx : ox; p[1] = oy; p[2] = free ? nz : oz; if (!free) { v[0] = 0; v[2] = 0; } v[1] = 0; S.grounded = true; S.slam = false; S.coyote = K.COYOTE;
     if (S.sliding) { S.sliding = false; S.slideBlock = true; }
+    // застрял по-настоящему: четверть секунды жмёшь идти, а не идётся — вернуть туда, где ещё ходилось
+    if (free || wl < 0.1) { if (free) S.jam = 0; } else if ((S.jam += h) > 0.25 && S.ok) { p[0] = S.ok[0]; p[1] = S.ok[1]; p[2] = S.ok[2]; S.jam = 0; }
     return;
   }
+  S.jam = 0; if (S.grounded && !o.ceil && !o.side) S.ok = S.ok2, S.ok2 = Math.hypot(p[0] - (S.ok2 ? S.ok2[0] : 1e9), p[2] - (S.ok2 ? S.ok2[2] : 1e9)) > 0.6 ? [p[0], p[1], p[2]] : S.ok2;
   const was = S.grounded;
   if (o.ground && v[1] <= 0.01) {
     if (!was) {

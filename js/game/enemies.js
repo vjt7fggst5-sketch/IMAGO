@@ -48,6 +48,7 @@ export class Enemy {
   /** Разорвало: куски мяса и мрамора, фонтан крови, лужи. */
   gibs(n, scale, push = [0, 0, 0], bloody = 1){
     const G = this.G, g = G.gore, S = this.K.S, c = this.poser ? this.world({b: 0, p: S.at.subarray ? [S.at[0], S.at[1], S.at[2]] : [0, 1, 0]}) : this.center, big = Math.min(1, 40 / Math.max(1, G.gore.gibs.length));
+    const near = len(sub(c, G.hero.eye)); if (near < 4.2 && G.hero.alive){ const m = near < 2.4 ? 3 : near < 3.2 ? 2 : 1; for (let i = 0; i < m; i++) g.splats.push([range(-0.95, 0.95), range(-0.8, 0.9), range(0.07, 0.20) * (1.5 - near / 8)]); }      // брызнуло на стекло шлема
     n = Math.round(n * (0.45 + 0.55 * big)); for (let i = 0; i < n; i++){ let q = c; if (this.poser){ const b = Math.floor(Math.random() * S.nb); q = this.world({b, p: [S.at[b * 3], S.at[b * 3 + 1], S.at[b * 3 + 2]]}); } const o = norm(sub(q, c)), s = range(2, 6.5), v = [o[0] * s + push[0] + range(-1, 1), o[1] * s * 0.6 + push[1] + range(2, 6), o[2] * s + push[2] + range(-1, 1)], meat = i % 5 < 3; g.gib(add(q, UP, 0.05), v, range(0.12, 0.27) * scale * (meat ? 1 : 1.1), i % 9 === 8 ? 2 : meat ? 0 : 1); }
     g.spray(c, UP, 34 * bloody * scale, 6.5, 1.0, 0.055, 1.2); g.spray(c, norm(add(push, UP, 2)), 22 * bloody * scale, 9, 0.6, 0.06, 1.2);
     for (let i = 0; i < 6; i++){ const a = Math.random() * 6.28, d = norm([Math.cos(a), range(-0.5, 0.7), Math.sin(a)]); g.behind(c, d, (0.8 + 0.5 * Math.random()) * scale * bloody, 6); } g.behind(add(c, UP, 0.1), [0, -1, 0], (1.35 + 0.5 * Math.random()) * scale * Math.min(1.4, bloody), 9);
@@ -83,11 +84,11 @@ export class Enemy {
   // ---------------------------------------------------------------- шаг по земле
   turn(dx, dz, rate, dt){ if (dx * dx + dz * dz < 1e-8) return; this.yaw += clamp(angDiff(this.yaw, Math.atan2(dx, dz)), -rate * D2R * dt, rate * D2R * dt); }
   yawTo(p){ return angDiff(this.yaw, Math.atan2(p[0] - this.p[0], p[2] - this.p[2])) / D2R; }
-  free(x, z){ const n = this.G.nav; if (!n.walkAt(x, z, this.mask) && n.walkAt(this.p[0], this.p[2], this.mask)) return false; for (const w of this.G.walls) if (w.blocks(x, z, this.radius)) return false; return true; }
+  free(x, z){ const n = this.G.nav, y = this.p[1]; if (!n.walkAt(x, z, this.mask, y) && n.walkAt(this.p[0], this.p[2], this.mask, y)) return false; for (const w of this.G.walls) if (w.blocks(x, z, this.radius)) return false; return true; }
   move(dx, dz){ const p = this.p; if (this.free(p[0] + dx, p[2] + dz)){ p[0] += dx; p[2] += dz; } else if (this.free(p[0] + dx, p[2])) p[0] += dx; else if (this.free(p[0], p[2] + dz)) p[2] += dz; }
   ahead(k, dt){ this.move(Math.sin(this.yaw) * k * dt, Math.cos(this.yaw) * k * dt); }
   floor(p = this.p, fb = p[1], up = 1.6, l = 5){ return this.G.rays.ground(p[0], p[1], p[2], fb, up, l); }
-  snap(dt, rate){ const p = this.p, g = this.floor(); if (Math.abs(g - p[1]) <= 2.5) p[1] += (g - p[1]) * Math.min(1, dt * rate); if (this.G.nav.walkAt(p[0], p[2], this.mask)) this.safe = p.slice(); }
+  snap(dt, rate){ const p = this.p, g = this.floor(); if (Math.abs(g - p[1]) <= 2.5) p[1] += (g - p[1]) * Math.min(1, dt * rate); if (this.G.nav.walkAt(p[0], p[2], this.mask, p[1])) this.safe = p.slice(); }
 
   // ---------------------------------------------------------------- поза: дорожки + отдача от пуль поверх
   animate(dt){
@@ -150,7 +151,7 @@ export class Pawn extends Enemy {
       let a = c.leap; if (dist < 2){ let i = Math.floor(Math.random() * 3); if (i === this.last) i = (i + 1 + Math.floor(Math.random() * 2)) % 3; this.last = i; a = this.strikes[i]; }
       this.st = 'attack'; this.stT = 0; this.done = false; this.cur = a; this.wRun = 0; this.running = null; this.poser.play(a, a === c.leap ? 0.06 : 0.08, (this.frenzy ? 1.15 : 1) * (this.buff > 0 ? 1.15 : 1), true); G.sfx.play(Math.random() < 0.5 ? 'pawnattack' : 'swing', this.eye, 0.55, range(0.9, 1.15)); return;
     }
-    if (dist < 1){ this.loco(false); this.turn(to[0], to[2], 540, dt); this.wRun = 0; return; } const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask); this.run(s.x, s.z, dt, 1);
+    if (dist < 1){ this.loco(false); this.turn(to[0], to[2], 540, dt); this.wRun = 0; return; } const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1], h.feet[1]); this.run(s.x, s.z, dt, 1);
   }
   run(dx, dz, dt, k){ this.loco(true); const t = this.poser.track(this.K.clips.run); if (t) t.speed = this.pace; this.turn(dx, dz, 540, dt); this.wRun += (1 - this.wRun) * Math.min(1, dt * 9); const al = clamp01((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) * 0.5 + 0.6); this.ahead(this.K.runV * this.pace * k * this.wRun * al, dt); }
   die(H){ this.gibs(H.kind === 'saw' ? 9 : 13, 0.95, H.dir.map(x => x * (H.kind === 'blast' ? 7 : 4.5)), H.kind === 'blast' ? 1.25 : 1); this.G.sfx.play('gib', this.center, 0.9, range(0.88, 1.15), 0.05); this.remove(); }
@@ -169,7 +170,7 @@ export class Agnec extends Enemy {
   begin(st, c){ this.st = st; this.stT = 0; this.slamDone = false; this.wWalk = 0; this.poser.play(c, 0.18, this.act, true); }
   done(c){ const t = this.poser.time(c); return t < 0 || t >= c.T - 0.02; }
   tick(dt){
-    if (!this.checked){ this.checked = true; const q = this.riseTo || this.p; this.fixed = Math.abs(q[1]) > 0.8 || !this.G.nav.walkAt(q[0], q[2], this.mask); }
+    if (!this.checked){ this.checked = true; const q = this.riseTo || this.p; this.fixed = !this.G.nav.walkAt(q[0], q[2], this.mask, q[1]); }
     if (!this.base(dt)){ this.animate(dt); return; } const G = this.G, C = this.K.clips, h = G.hero, to = sub(h.feet, this.p), dy = to[1], dist = flat(to); this.stT += dt; this.slamCd -= dt; this.throwCd -= dt; this.chargeCd -= dt;
     if (!this.alerted && h.alive){ this.seen = this.sees(48) ? this.seen + dt : 0; if (this.seen > 0.3 || dist < 9) this.alert(); }
     switch (this.st){
@@ -184,10 +185,10 @@ export class Agnec extends Enemy {
   engage(dt, to, dy, dist){
     const G = this.G, C = this.K.clips, h = G.hero; if (!h.alive){ this.poser.play(C.idle, 0.3); return; } const see = G.rays.clear(this.eye, h.chest), R = 5.5 * this.k;
     if (dist < R && dy > -1.5 && dy < 4 * this.k && this.slamCd <= 0){ this.begin('slam', C.slam); G.sfx.play('agnecwind', this.eye, 0.7, this.giant ? 0.75 : 1); return; }
-    if (!this.fixed && dist > 7 && dist < 22 && Math.abs(dy) < 2 && this.chargeCd <= 0 && see && Math.abs(this.yawTo(h.feet)) < 70 && G.nav.line(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask)){ this.begin('charge', C.charge); this.glide = false; G.sfx.play('agnecwind', this.eye, 0.8, this.giant ? 0.8 : 1.15); return; }
+    if (!this.fixed && dist > 7 && dist < 22 && Math.abs(dy) < 2 && this.chargeCd <= 0 && see && Math.abs(this.yawTo(h.feet)) < 70 && G.nav.line(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1])){ this.begin('charge', C.charge); this.glide = false; G.sfx.play('agnecwind', this.eye, 0.8, this.giant ? 0.8 : 1.15); return; }
     if (dist > 8 && dist < 55 && this.throwCd <= 0 && see && Math.abs(this.yawTo(h.feet)) < 50 && G.turn('ranged')){ this.begin('throw', C.throw); return; }
     if (this.fixed || dist < R * 0.75){ this.poser.play(C.idle, 0.3); this.wWalk = 0; this.turn(to[0], to[2], 140, dt); return; }
-    const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask), pb = (this.giant ? 1.6 : 2) * (this.enraged ? 1.3 : 1); this.poser.play(C.walk, 0.3, pb); const w = this.poser.track(C.walk); if (w) w.speed = pb; this.turn(s.x, s.z, 120, dt);
+    const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1], h.feet[1]), pb = (this.giant ? 1.6 : 2) * (this.enraged ? 1.3 : 1); this.poser.play(C.walk, 0.3, pb); const w = this.poser.track(C.walk); if (w) w.speed = pb; this.turn(s.x, s.z, 120, dt);
     this.wWalk += (1 - this.wWalk) * Math.min(1, dt * pb * 3.5); const al = clamp01((Math.sin(this.yaw) * s.x + Math.cos(this.yaw) * s.z) * 0.6 + 0.5), st = this.poser.step * this.scale * al; this.move(Math.sin(this.yaw) * st, Math.cos(this.yaw) * st);
     this.stepS += st; if (this.stepS > 1.15 * this.scale){ this.stepS = 0; G.sfx.play('stomp', this.p, this.giant ? 0.75 : 0.45, (this.giant ? 0.75 : 1) * range(0.9, 1.1), 0.06); if (dist < 16) h.addShake((this.giant ? 0.14 : 0.06) * (1 - dist / 16)); }
   }
@@ -239,8 +240,8 @@ export class Mage extends Enemy {
     if (this.wallCd <= 0 && (dist < 9 || this.recent >= 60) && ya < 80){ this.begin(C.wall); this.wallCd = 10; return; }
     if (!this.phase2 && this.healCd <= 0 && G.enemies.some(e => e !== this && !e.dead && !e.boss && e.hp < e.max * 0.7 && len(sub(e.p, this.p)) < 16)){ this.begin(C.heal); this.healCd = 9; return; }
     if (see && dist < 45){ if (this.phase2 && this.fistCd <= 0 && dist < 40 && ya < 40 && G.turn('ranged')){ this.begin(C.fist); this.fistCd = 3.5; return; } if (this.lightCd <= 0 && ya < 60 && G.turn('ranged')){ this.begin(C.lightning); this.lightCd = this.phase2 ? range(2.4, 2.9) : range(3, 3.5); return; } }
-    let goal = null; if (dist < 11){ const a = dist > 0.1 ? [-to[0] / dist, -to[2] / dist] : [-Math.sin(this.yaw), -Math.cos(this.yaw)]; goal = [this.p[0] + a[0] * 8, this.p[2] + a[1] * 8]; if (!G.nav.walkAt(goal[0], goal[1], this.mask)) goal = G.nav.around(this.p[0], this.p[2], 5, 9, this.mask) || goal; } else if (dist > 24 || !see) goal = [h.feet[0], h.feet[2]];
-    if (goal){ const s = G.nav.steer(this.p[0], this.p[2], goal[0], goal[1], this.mask); this.poser.play(C.walk, 0.25, 2.2); this.turn(s.x, s.z, 200, dt); const al = clamp01((Math.sin(this.yaw) * s.x + Math.cos(this.yaw) * s.z) * 0.7 + 0.4), st = this.poser.step * this.scale * al; this.move(Math.sin(this.yaw) * st, Math.cos(this.yaw) * st); this.stepS = (this.stepS || 0) + st; if (this.stepS > 1.3){ this.stepS = 0; G.sfx.play('stomp', this.p, 0.4, range(1.05, 1.2), 0.06); } }
+    let goal = null; if (dist < 11){ const a = dist > 0.1 ? [-to[0] / dist, -to[2] / dist] : [-Math.sin(this.yaw), -Math.cos(this.yaw)]; goal = [this.p[0] + a[0] * 8, this.p[2] + a[1] * 8]; if (!G.nav.walkAt(goal[0], goal[1], this.mask, this.p[1])) goal = G.nav.around(this.p[0], this.p[2], 5, 9, this.mask, this.p[1]) || goal; goal[2] = this.p[1]; } else if (dist > 24 || !see) goal = [h.feet[0], h.feet[2], h.feet[1]];
+    if (goal){ const s = G.nav.steer(this.p[0], this.p[2], goal[0], goal[1], this.mask, this.p[1], goal[2]); this.poser.play(C.walk, 0.25, 2.2); this.turn(s.x, s.z, 200, dt); const al = clamp01((Math.sin(this.yaw) * s.x + Math.cos(this.yaw) * s.z) * 0.7 + 0.4), st = this.poser.step * this.scale * al; this.move(Math.sin(this.yaw) * st, Math.cos(this.yaw) * st); this.stepS = (this.stepS || 0) + st; if (this.stepS > 1.3){ this.stepS = 0; G.sfx.play('stomp', this.p, 0.4, range(1.05, 1.2), 0.06); } }
     else { this.poser.play(C.stance, 0.3); this.turn(to[0], to[2], 140, dt); }
   }
   begin(c){

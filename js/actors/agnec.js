@@ -65,14 +65,14 @@ export async function create(ctx, onProgress){
     giant = on; scale = on ? 1.5 : 1;
     model.scale.setScalar(scale);
     ch.title = on ? 'Исполин' : 'Агнец';
-    ch.subtitle = on ? 'Агнец-великан · 4,5 м · 640 ХП' : 'Мраморная статуя · 3 м · 260 ХП';
+    ch.subtitle = on ? 'Агнец-великан · 4,5 м · 880 ХП' : 'Мраморная статуя · 3 м · 440 ХП';
     ch.view.target = [0, 1.5 * scale, 0]; ch.view.dist = 9.0 * scale;
     ctx.refocus && ctx.refocus();
   }
   const handWorld = (name, out) => { out.set(0, -0.2 * 1, 0.05); B[name].localToWorld(out); return out; };
 
   const ch = {
-    group: model, title: 'Агнец', subtitle: 'Мраморная статуя · 3 м · 260 ХП',
+    group: model, title: 'Агнец', subtitle: 'Мраморная статуя · 3 м · 440 ХП',
     view: {target: [0, 1.5, 0], dist: 9.0},
     groups(){
       const on = id => !!atk && atk.id === id;

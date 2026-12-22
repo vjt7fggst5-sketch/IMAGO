@@ -19,7 +19,7 @@ export function makeGore(rays, big = true){
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
   const puffs = new Ring(big ? 420 : 260, 16);
   const gibs = [], MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
-  const g = {drops, marks, puffs, gibs, time: 0, count: 0,
+  const g = {drops, marks, puffs, gibs, splats: [], time: 0, count: 0,
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
     mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.put(p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind); },
     /** Одна капля: летит, шлёпается пятном. */

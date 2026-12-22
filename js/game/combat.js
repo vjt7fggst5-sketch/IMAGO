@@ -62,7 +62,7 @@ export function castEnemies(G, o, d, maxT, r = 0){
   for (const e of G.enemies){
     if (e.dead || e.gone) continue; const c = e.center, bx = c[0] - o[0], by = c[1] - o[1], bz = c[2] - o[2], t = bx * d[0] + by * d[1] + bz * d[2], R = e.bound + r; if (t < -R || t > maxT + R) continue;
     const q = Math.max(0, t), x = bx - d[0] * q, y = by - d[1] * q, z = bz - d[2] * q; if (x * x + y * y + z * z > R * R) continue;
-    let best = null; for (const v of e.vols){ const a = e.world(v.a), b = v.b ? e.world(v.b) : a, k = v.b ? rayCapsule(o, d, a, b, v.r * e.scale + r) : raySphere(o, d, a, v.r * e.scale + r); if (k >= 0 && k <= maxT && (!best || k < best.t - (v.weak ? 0.25 : 0))) best = {t: k, e, vol: v, p: add(o, d, k)}; }
+    let best = null, bk = 1e9; for (const v of e.vols){ const a = e.world(v.a), b = v.b ? e.world(v.b) : a, k = v.b ? rayCapsule(o, d, a, b, v.r * e.scale + r) : raySphere(o, d, a, v.r * e.scale + r); if (k < 0 || k > maxT) continue; const q = v.weak ? k - 0.75 * e.scale : k; if (q < bk){ bk = q; best = {t: k, e, vol: v, p: add(o, d, k)}; } }      // голова важнее: задел её — значит, в голову
     if (best) out.push(best);
   }
   for (const s of G.shots) if (s.shootHp > 0 && !s.dead){ const k = raySphere(o, d, s.p, s.hitR + r); if (k >= 0 && k <= maxT) out.push({t: k, shot: s, p: add(o, d, k)}); }
@@ -81,7 +81,7 @@ export function strike(G, h, amount, d, kind = 'bullet', precise = false){
 /** Взрыв: урон всем в радиусе (к краю слабеет до edge). Возвращает, скольких задел. */
 export function blast(G, p, R, dmg, o = {}){
   let n = 0; for (const e of G.enemies.slice()){ if (e.dead || e.gone || e === o.skip) continue; const c = e.center, v = sub(c, p), l = Math.max(0, len(v) - e.radius); if (l > R || (o.los !== false && !G.rays.clear(add(p, UP, 0.15), c))) continue; const d = norm(v); n++;
-    e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast'}, 1, false); }
+    e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast'}, 1, e === o.weak); }
   for (const w of G.walls.slice()) if (len(sub(w.p, p)) < R + 2) w.hit({amount: dmg, point: w.p, dir: UP, kind: 'blast'});
   for (const s of G.shots) if (s.shootHp > 0 && len(sub(s.p, p)) < R) s.hit({amount: 999});
   return n;

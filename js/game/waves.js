@@ -19,7 +19,7 @@ export function makeWaves(G, points, crowd = 1, maxAlive = 70){
       w.t += dt; w.clock += dt; const h = G.hero;
       if (w.st === 'wait'){ if (w.t > 8 || (w.t > 1.2 && flat(sub(h.feet, w.start)) > 5)) w.next(); }
       else if (w.st === 'break'){ if (w.t > BREAK) w.next(); }
-      else if (w.st === 'fight'){ open(); born(); if (w.isBoss && w.boss && w.boss.dead){ w.st = 'fall'; w.t = 0; w.fallT = 1.1; w.orders.length = 0; w.fallen = G.enemies.filter(e => !e.dead).sort((a, b) => len(sub(b.p, HIVE_AT)) - len(sub(a.p, HIVE_AT))); return; } if (!w.orders.length && !G.enemies.length && w.t > 1) cleared(); }
+      else if (w.st === 'fight'){ open(); born(); strays(dt); if (w.isBoss && w.boss && w.boss.dead){ w.st = 'fall'; w.t = 0; w.fallT = 1.1; w.orders.length = 0; w.fallen = G.enemies.filter(e => !e.dead).sort((a, b) => len(sub(b.p, HIVE_AT)) - len(sub(a.p, HIVE_AT))); return; } if (!w.orders.length && !G.enemies.length && w.t > 1) cleared(); }
       else if (w.st === 'fall'){ w.fallT -= dt; if (w.fallT <= 0){ w.fallT = 0.07; while (w.fallen.length){ const e = w.fallen.pop(); if (!e.dead){ e.kill(); break; } } if (!w.fallen.length && !G.enemies.length){ w.st = 'won'; w.t = 0; G.onWin(); } } }
     },
     next(){
@@ -31,16 +31,36 @@ export function makeWaves(G, points, crowd = 1, maxAlive = 70){
     }};
   const centers = [], used = new Set();
   function cleared(){ const h = G.hero; if (h.alive) h.restore(); w.st = 'break'; w.t = 0; G.onCleared(w.wave); }
-  function pick(bits, r0, r1){ const h = G.hero.feet; let best = -1, bs = -1; for (let pass = 0; pass < 2 && best < 0; pass++) for (let i = 0; i < 60; i++){ const k = Math.floor(Math.random() * points.length); if (!(points[k].bits & bits) || used.has(k)) continue; const d = flat(sub(points[k].p, h)); if (d < r0 || (pass === 0 && d > r1)) continue; let s = 70; for (const c of centers) s = Math.min(s, flat(sub(points[k].p, c))); s += Math.random() * 6; if (s > bs){ bs = s; best = k; } } return best; }
+  // точка появления: на улице — только уличные; если герой в метро — сначала метро, в запас улица (Послушники сбегут по лестнице сами)
+  const DEEP = -1.2, deep = () => G.hero.feet[1] < DEEP;
+  function pick(bits, r0, r1, strict = false){
+    const h = G.hero.feet, dn = deep(); if (dn) r0 *= 0.55; let best = -1, bs = -1;
+    for (let pass = 0; pass < (strict ? 1 : 2) && best < 0; pass++) for (let i = 0; i < (strict ? 160 : 60); i++){
+      const k = Math.floor(Math.random() * points.length), P = points[k]; if (!(P.bits & bits) || used.has(k)) continue; const u = P.p[1] < DEEP; if (dn ? !u && pass === 0 && r1 < 100 && !(bits & 8) : u) continue;
+      const d = flat(sub(P.p, h)); if (d < r0 || (pass === 0 && d > r1)) continue; let s = 70; for (const c of centers) s = Math.min(s, flat(sub(P.p, c))); s += Math.random() * 6; if (s > bs){ bs = s; best = k; }
+    } return best; }
   function single(kind, r0, r1, at){ const k = pick(INFO[kind][3], r0, r1); if (k < 0) return; used.add(k); centers.push(points[k].p); w.orders.push({kind, p: points[k].p, at}); }
-  function pack(n, near, at){ const k = pick(1, near ? 18 : 30, near ? 55 : 400); if (k < 0) return; const c = points[k].p; centers.push(c); for (let m = 0; m < n; m++){ let b = -1, bd = 14; for (let i = 0; i < points.length; i++){ if (used.has(i)) continue; const d = flat(sub(points[i].p, c)); if (d < bd){ bd = d; b = i; } } if (b < 0) break; used.add(b); w.orders.push({kind: 'pawn', p: points[b].p, at: at + m * 0.13}); } }
+  function pack(n, near, at){ const k = pick(1, near ? 18 : 30, near ? 55 : 400); if (k < 0) return; const c = points[k].p; centers.push(c); for (let m = 0; m < n; m++){ let b = -1, bd = 14; for (let i = 0; i < points.length; i++){ if (used.has(i)) continue; const d = flat(sub(points[i].p, c)) + (Math.abs(points[i].p[1] - c[1]) > 2 ? 99 : 0); if (d < bd){ bd = d; b = i; } } if (b < 0) break; used.add(b); w.orders.push({kind: 'pawn', p: points[b].p, at: at + m * 0.13}); } }
   function open(){
     let n = 0, wait = 0; for (const o of w.orders) if (o.opened) wait++; const h = G.hero.feet;
     for (const o of w.orders){ if (n >= 3) break; if (o.opened || w.clock < o.at) continue; if (o.kind !== 'hive' && G.enemies.length + wait >= w.maxAlive) continue; const I = INFO[o.kind]; if (o.kind !== 'hive' && flat(sub(o.p, h)) < 11){ const k = pick(I[3], 20, 80); if (k >= 0){ used.add(k); o.p = points[k].p; } }
       o.opened = true; o.born = w.clock + E.PORTAL_OUT; n++; wait++; const p = o.p, sd = Math.random() * 90, d = flat(sub(p, h)); G.fx.play(E.PORTAL_T, (b, t) => E.portal(b, p, t, I[0], I[1], sd, I[2])); if (d < 60) G.sfx.play(o.kind === 'pawn' ? 'portal' : 'portalbig', p, o.kind === 'pawn' ? 0.45 : 0.8, range(0.92, 1.1), 0.05); }
   }
   function born(){ let n = 0; for (let i = 0; i < w.orders.length && n < 2; i++){ const o = w.orders[i]; if (!o.opened || w.clock < o.born) continue; w.orders.splice(i--, 1); n++; make(o); } }
-  function make(o){ const h = G.hero.feet, yaw = Math.atan2(h[0] - o.p[0], h[2] - o.p[2]); let e; if (o.kind === 'pawn'){ e = new Pawn(G, o.p, yaw); e.emerge(2.2, 0.5); } else if (o.kind === 'agnec' || o.kind === 'giant'){ const g = o.kind === 'giant'; e = new Agnec(G, o.p, yaw, g); e.emerge((g ? 4.5 : 3) + 0.3, g ? 0.95 : 0.7); } else if (o.kind === 'mage'){ e = new Mage(G, o.p, yaw); e.emerge(4.3, 0.75); } else if (o.kind === 'archer'){ e = new Archer(G, add(o.p, UP, range(3.5, 6)), yaw); e.emerge(11, 0.85); } else { e = w.boss = new Hive(G, o.p, yaw); e.emerge(7, 1.6); G.onBoss(e); } return e; }
+  // заблудился: последние наземные враги, которые долго далеко и не видят героя, уходят в круг и выходят ближе — искать их по всей карте не надо
+  let look = 0, quiet = 0;
+  function strays(dt){
+    look -= dt; if (look > 0) return; look = 1; if (!G.hero.alive) return; const h = G.hero, dn = deep(); let moved = 0;
+    quiet = h.hurtT > 0 || G.enemies.some(e => G.t - (e.lastHurt ?? -9) < 1.6) ? 0 : quiet + 1; const dull = quiet > 25;                 // полминуты никто никого не бьёт — пора свести
+    for (const e of G.enemies.slice()){
+      if (moved >= 3) break; if (e.dead || e.boss || e.flying || e.rising || ((e.cast || !['chase', 'engage', 'idle'].includes(e.st)) && !(e.lost > 14)) || e.guard) continue;
+      const d = flat(sub(e.p, h.feet)), ed = e.p[1] < DEEP, cut = dn !== ed && !G.nav.reach(e.p[0], e.p[2], e.mask, e.p[1]);        // герой в метро, а этому туда не пролезть (или наоборот)
+      if (cut) e.lost = (e.lost || 0) + 1.7; else if (w.left > 8) continue; else if (dull && !G.rays.clear(e.eye, h.chest)) e.lost = 15; else e.lost = d > 60 || (d > 26 && !G.rays.clear(e.eye, h.chest)) ? (e.lost || 0) + 1 : Math.max(0, (e.lost || 0) - 2);
+      if (e.lost < 9) continue; const kind = e.giant ? 'giant' : e.kind, ey = e.height * 0.8; let k = -1; for (let i = 0; i < 14; i++){ const q = pick(INFO[kind][3], 14, dn ? 45 : e.lost > 16 ? 75 : 38, true); if (q < 0) break; k = q; if (G.rays.clear(add(points[q].p, UP, ey), h.chest)) break; } if (k < 0) continue; moved++;      // лучше туда, откуда видно героя
+      const p = e.p.slice(), sd = Math.random() * 90, I = INFO[kind]; G.fx.play(E.PORTAL_T, (b, t) => E.portal(b, p, t, I[0], I[1], sd, I[2])); w.orders.push({kind, p: points[k].p, at: 0, hp: e.hp, rage: e.enraged}); e.remove(false);
+    }
+  }
+  function make(o){ const h = G.hero.feet, yaw = Math.atan2(h[0] - o.p[0], h[2] - o.p[2]); let e; if (o.kind === 'pawn'){ e = new Pawn(G, o.p, yaw); e.emerge(2.2, 0.5); } else if (o.kind === 'agnec' || o.kind === 'giant'){ const g = o.kind === 'giant'; e = new Agnec(G, o.p, yaw, g); e.emerge((g ? 4.5 : 3) + 0.3, g ? 0.95 : 0.7); } else if (o.kind === 'mage'){ e = new Mage(G, o.p, yaw); e.emerge(4.3, 0.75); } else if (o.kind === 'archer'){ e = new Archer(G, add(o.p, UP, range(3.5, 6)), yaw); e.emerge(11, 0.85); } else { e = w.boss = new Hive(G, o.p, yaw); e.emerge(7, 1.6); G.onBoss(e); } if (o.hp){ e.hp = o.hp; if (o.rage && e.enrage) e.enrage(); } return e; }
   w.make = make; return w;
 }
 

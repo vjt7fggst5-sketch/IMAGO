@@ -34,7 +34,7 @@ export async function create(ctx, onProgress){
     startAttack(lastStrike);
   }
   return {
-    group: model, title: 'Послушник', subtitle: 'Пушечное мясо · 2 м · 20 ХП',
+    group: model, title: 'Послушник', subtitle: 'Пушечное мясо · 2 м · 10 ХП',
     view: {target: [0, 1.0, 0], dist: 6.2},
     groups(){
       const on = id => !!atk && atk.id === id && !combo;
@@ -48,8 +48,8 @@ export async function create(ctx, onProgress){
     },
     status(){
       if (combo) return 'Вплотную бьёт когтями: удар выбирается случайно, два одинаковых подряд не бывает';
-      if (atk && atk.id === 'leap') return 'С 2–3,6 м прыгает с когтями: 15 урона, удар через 0,34 с';
-      if (atk) return 'Удар вблизи: 10 урона, попадает через 0,30 с после замаха';
+      if (atk && atk.id === 'leap') return 'С 2–3,6 м прыгает с когтями: 25 урона, удар через 0,34 с';
+      if (atk) return 'Удар вблизи: 20 урона, попадает через 0,30 с после замаха';
       return '';
     },
     press(id){
