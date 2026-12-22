@@ -1,11 +1,28 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
-// а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA — его имя меняем,
-// только когда меняются сами модели или карта (чтобы не качать 17 МБ заново из-за правки текста).
-const VERSION = '1.2.2';
+// а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
+// свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
+const VERSION = '1.2.3';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
+const REVS = {
+ "arena/atlas.png": "c4ef0a0e10b5",
+ "arena/boxes.bin": "04021a02e48e",
+ "arena/emis.png": "57ce990394bc",
+ "arena/map.jpg": "c0f15c1e5de2",
+ "arena/mesh.bin": "ac73f3bd3317",
+ "arena/meta.json": "c04c3176e843",
+ "models/agnec.glb": "17fc30f98ef3",
+ "models/archer.glb": "1921e9d58661",
+ "models/flesh.png": "7c409de97c79",
+ "models/hero.glb": "adebad957cc2",
+ "models/hive.glb": "bf53e13d0a11",
+ "models/mage-fist.bin": "f29ddd9fac30",
+ "models/mage-wall.jpg": "bc4f96f24545",
+ "models/mage.glb": "0bb08b1fa007",
+ "models/pawn.glb": "4235b627ec7f"
+};
 
 const SHELL_FILES = [
   './',
@@ -60,9 +77,39 @@ self.addEventListener('install', e => {
   })());
 });
 
+const sha = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+const dataKey = path => new URL(path + '?h=' + REVS[path], self.registration.scope).href;
+const pathOf = u => new URL(u).pathname.slice(new URL(self.registration.scope).pathname.length);
+
+// файлы, скачанные до появления отпечатков: совпадает содержимое — оставляем, нет — выбрасываем
+async function adoptOld(){
+  const c = await caches.open(DATA);
+  for (const req of await c.keys()){
+    if (new URL(req.url).searchParams.has('h')) continue;
+    const path = pathOf(req.url), res = await c.match(req);
+    if (REVS[path] && res && await sha(await res.clone().arrayBuffer()) === REVS[path]) await c.put(dataKey(path), res);
+    await c.delete(req);
+  }
+}
+
+async function fromData(req, path){
+  if (!REVS[path]) return fetch(req);
+  const c = await caches.open(DATA), key = dataKey(path);
+  const hit = await c.match(key);
+  if (hit) return hit;
+  let res;
+  try { res = await fetch(key, {cache: 'reload'}); if (!res.ok) throw new Error(res.status); }
+  catch (err){ const old = await c.match(req, {ignoreSearch: true}); if (old) return old; throw err; }   // без сети — хотя бы прежняя модель
+  c.put(key, res.clone()).then(async () => {
+    for (const k of await c.keys()) if (k.url !== key && pathOf(k.url) === path) await c.delete(k);
+  }).catch(() => {});
+  return res;
+}
+
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('imago-') && !KEEP.includes(k)) await caches.delete(k);
+    try { await adoptOld(); } catch (_){}
     await self.clients.claim();
   })());
 });
@@ -83,7 +130,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin){
     const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
     if (req.mode === 'navigate'){ e.respondWith(fromCache(SHELL, req, 'index.html').catch(() => fetch(req))); return; }
-    if (path.startsWith('models/') || path.startsWith('arena/')){ e.respondWith(fromCache(DATA, req)); return; }
+    if (path.startsWith('models/') || path.startsWith('arena/')){ e.respondWith(fromData(req, decodeURIComponent(path))); return; }
     if (path === 'sw.js') return;
     e.respondWith(fromCache(SHELL, req));
     return;
