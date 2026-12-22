@@ -1,17 +1,17 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '1.7.1';
+const VERSION = '1.8.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 const REVS = {
  "arena/atlas.webp": "997096f3ea16",
- "arena/boxes.bin": "1a627bf14a09",
+ "arena/boxes.bin": "ff8a38d16537",
  "arena/emis.png": "59f6f83bb1af",
- "arena/map.jpg": "5d3ec982c437",
- "arena/mesh.bin": "556c6d582b64",
+ "arena/map.jpg": "be885df29897",
+ "arena/mesh.bin": "98283b7a7edf",
  "arena/meta.json": "f58c900e214c",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
@@ -55,7 +55,7 @@ const SHELL_FILES = [
   'js/map/arena-load.js',
   'js/map/map.js',
   'js/map/hero-view.js',
-  'js/map/shield.js', 'js/map/flame.js',
+  'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',
   'js/map/phys.js',
   'js/map/sky.js',
   'icons/icon-180.png',

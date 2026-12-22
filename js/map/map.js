@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.js';
-import {SKY_VERT, SKY_FRAG, FOG_GLSL} from './sky.js';
+import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
+import {makeBeams} from './beam.js';
+import {makeAsh} from './ash.js';
 import {K, makeWorld, newState, step} from './phys.js';
 import {fetchBuffer, parseGLB} from '../shared.js';
 import {createHeroView} from './hero-view.js';
@@ -67,9 +69,11 @@ export async function createMap(root, onProgress){
 
   // ---- мир: свет запечён в вершины, свечение из отдельной маски, туман как в игре ----
   canvas.addEventListener('webglcontextrestored', () => location.reload());     // телефон отобрал видеопамять (долго был свёрнут) — карту проще загрузить заново
-  const uSnap = {value: new THREE.Vector2(0, 0)};
+  const uSnap = {value: new THREE.Vector2(0, 0)}, uTime = {value: 0};
+  const smog = new THREE.DataTexture(smogData(256), 256, 256, THREE.RGBAFormat); smog.colorSpace = THREE.NoColorSpace; smog.wrapS = smog.wrapT = THREE.RepeatWrapping; smog.magFilter = THREE.LinearFilter; smog.minFilter = THREE.LinearMipmapLinearFilter; smog.generateMipmaps = true; smog.needsUpdate = true;
+  const uSmog = {value: smog};                                         // клубы смога (sky.js)
   const worldMat = new THREE.ShaderMaterial({
-    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap,
+    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog,
                uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]).normalize()}, uSunC: {value: new THREE.Vector3(SKY.sun[0], SKY.sun[1], SKY.sun[2])}},
     vertexShader: `
       attribute vec4 light;
@@ -85,7 +89,7 @@ export async function createMap(root, onProgress){
         gl_Position = p;
       }`,
     fragmentShader: `
-      uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC;
+      uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC; uniform float uTime; uniform sampler2D uSmog;
       varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW;
       ${FOG_GLSL}
       void main(){
@@ -95,8 +99,7 @@ export async function createMap(root, onProgress){
         if (em.g > 0.62) discard;                                       // дыра в решётке; издали она сама закрывается
         #endif
         vec3 c = e > 0.965 ? t * vL * 1.12 : t * (vL + e * uEmis);         // лампы светят своим цветом, окна и вывески — рисунком
-        float d = vD * uDens;
-        gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
+        gl_FragColor = vec4(throughAir(c, vW, vD), 1.0);
       }`
   });
   const cutMat = new THREE.ShaderMaterial({uniforms: worldMat.uniforms, vertexShader: worldMat.vertexShader, fragmentShader: worldMat.fragmentShader, defines: {CUT: 1}});
@@ -124,7 +127,7 @@ export async function createMap(root, onProgress){
   const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
-    uniforms: {uSun: worldMat.uniforms.uSun, uFogC: {value: v3(SKY.fog)}, uSunC: {value: v3(SKY.sun)}, uTime: {value: 0}},
+    uniforms: {uSun: worldMat.uniforms.uSun, uFogC: {value: v3(SKY.fog)}, uSunC: {value: v3(SKY.sun)}, uTime, uDens: worldMat.uniforms.uDens, uSmog},
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
   }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
@@ -139,36 +142,18 @@ export async function createMap(root, onProgress){
       scene.add(s); puffs.push({s, x: m[0], y: m[1], z: -m[2], r: m[3] || 4, ph: i / 9, dx: Math.random() - 0.5, dz: Math.random() - 0.5});
     }
   }
-  const beams = [];
-  for (const L of META.lifts || []){
-    const h = L[4] - L[1];
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(L[3], L[3], h, 20, 1, true), new THREE.MeshBasicMaterial({color: raw(0x48dcff), transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false}));
-    b.position.set(L[0], L[1] + h / 2, -L[2]); scene.add(b); beams.push(b);
-  }
+  const beams = makeBeams(META.lifts || [], {uTime, uDens: worldMat.uniforms.uDens}); if (beams) scene.add(beams);      // столбы грави-лифтов (beam.js)
   const shield = makeShield(META.shield || []); if (shield) scene.add(shield);     // граница карты выше крыш
-  const ASH = 240, ashBase = new Float32Array(ASH * 3), ashPos = new Float32Array(ASH * 3);
-  for (let i = 0; i < ASH * 3; i++) ashBase[i] = Math.random();
-  const ashGeo = new THREE.BufferGeometry(); ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
-  const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({color: raw(0xffc9a0), size: 0.07, sizeAttenuation: true, transparent: true, opacity: 0.6, depthWrite: false}));
-  ash.frustumCulled = false; scene.add(ash);
-  const wrap = (v, n) => ((v % n) + n) % n;
+  const ash = makeAsh({uTime, uSun: worldMat.uniforms.uSun}); scene.add(ash);      // пепел, искры, пыль вокруг камеры (ash.js)
   function fx(t){
+    uTime.value = t; ash.visible = camera.position.y < 140;
     if (fires) fires.material.uniforms.uTime.value = t;
     for (const p of puffs){
       const k = (t * 0.07 + p.ph) % 1, sc = p.r * (1.2 + 3.5 * k);
       p.s.position.set(p.x + p.dx * 3 + k * 26, p.y + k * 70, p.z + p.dz * 3 - k * 10);
       p.s.scale.set(sc, sc, 1); p.s.material.opacity = 0.42 * (1 - k) * Math.min(1, k * 8);
     }
-    for (const b of beams) b.material.opacity = 0.09 + 0.04 * Math.sin(t * 5);
     if (shield){ shield.visible = playing; shield.material.uniforms.uTime.value = t; }
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-    for (let i = 0; i < ASH; i++){
-      const a = i * 3;
-      ashPos[a] = cx - 24 + wrap(ashBase[a] * 48 + t * (0.5 + ashBase[a + 1]) - cx, 48);
-      ashPos[a + 1] = cy - 8 + wrap(ashBase[a + 1] * 26 - t * (0.25 + 0.4 * ashBase[a + 2]) - cy, 26);
-      ashPos[a + 2] = cz - 24 + wrap(ashBase[a + 2] * 48 + t * 0.3 * Math.sin(i) - cz, 48);
-    }
-    ashGeo.attributes.position.needsUpdate = true;
   }
 
   // ---- Агнцы: стоят, дышат и ходят по своим участкам той же походкой, что в игре ----
@@ -249,7 +234,7 @@ export async function createMap(root, onProgress){
     }
     try {
       const mat = new THREE.ShaderMaterial({
-        uniforms: {map: {value: map}, uLight: {value: new THREE.Vector3(0.98, 0.88, 0.8)}, uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uSnap},
+        uniforms: {map: {value: map}, uLight: {value: new THREE.Vector3(0.98, 0.88, 0.8)}, uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog},
         vertexShader: `
           uniform vec2 uSnap;
           varying vec2 vUv; varying float vD; varying float vN; varying vec3 vW;
@@ -264,13 +249,12 @@ export async function createMap(root, onProgress){
             gl_Position = p;
           }`,
         fragmentShader: `
-          uniform sampler2D map; uniform vec3 uLight; uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens;
+          uniform sampler2D map; uniform vec3 uLight; uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens; uniform float uTime; uniform sampler2D uSmog;
           varying vec2 vUv; varying float vD; varying float vN; varying vec3 vW;
           ${FOG_GLSL}
           void main(){
             vec3 c = texture2D(map, vUv).rgb * uLight * vN;
-            float d = vD * uDens;
-            gl_FragColor = vec4(mix(fogTint(normalize(vW)), c, exp(-d * d)), 1.0);
+            gl_FragColor = vec4(throughAir(c, vW, vD), 1.0);
           }`
       });
       for (const a of META.agnecs || []){
