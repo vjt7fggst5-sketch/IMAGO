@@ -293,6 +293,36 @@ export function summon(b, p, t, dur, seed, C = PAL.blood){
 }
 
 // ---------------------------------------------------------------- ЛЕЧЕНИЕ МАГА: рунный круг, спирали, гранёные плюсы
+// Появление врага из магии (волны): круг рисуется → сходятся искры, бьют разряды → столб света, враг встаёт из круга → всё гаснет.
+// t — с начала (тело выходит с PORTAL_OUT), size — радиус круга, h — рост врага. Вдали рисуется проще: виден только круг и столб.
+export const PORTAL_T = 2.0, PORTAL_OUT = 0.75;
+export function portal(b, p, t, size, h, seed, C = PAL.blood){
+  if (t < 0 || t > PORTAL_T) return; const [A, B] = C, UP = [0, 1, 0], out = PORTAL_OUT, far = len(sub(p, b.cam)), P = y => [p[0], p[1] + y, p[2]];
+  const grow = sm(t / 0.5), gone = 1 - sm((t - 1.35) / 0.6), k = grow * gone, u = (t - out) / 0.6, r = size;
+  b.decal(P(0.04), r, K.RUNE, 1 - k, 0.2 + rnd(seed) * 0.6, 1.25 * k, A, B); b.decal(P(0.03), r * 1.35, K.GLOW, 0, 0, 0.75 * k, B, B);
+  // столб света: вспыхивает в миг выхода, тает вверх; виден через всю карту
+  const ck = t < out ? 0.35 * sm((t - 0.25) / 0.5) : Math.pow(1 - cl((t - out) / 0.95), 1.6), H = (h * 1.6 + 5 + Math.min(16, far * 0.16)) * (0.6 + 0.4 * sm(t / out));
+  if (ck > 0.01){
+    const w = Math.max(r, far * 0.022) * (t < out ? 0.30 : 0.62 - 0.34 * cl(u)), col = []; for (let i = 0; i <= 10; i++) col.push(P(0.05 + H * i / 10));
+    b.ribbon(col, q => w * (1 - 0.75 * q) + 0.02, K.BOLT, 0.10 + 0.55 * (1 - ck), rnd(seed), 0.85 * ck, A, B, 0.45 * ck); b.ribbon(col, q => w * 2.1 * (1 - 0.8 * q) + 0.03, K.BOLT, 0.30, rnd(seed + 2), 0.38 * ck, B, B);
+  }
+  if (far > 95) return;
+  b.decal(P(0.02), r * 1.12, K.CRACK, cl(0.08 + t / PORTAL_T * 0.92), 0.2 + rnd(seed) * 0.6, k, A, B, 0.85);
+  // две спирали поднимаются вокруг тела
+  if (t > 0.2) for (let j = 0; j < 2; j++){ const T = [], hk = h * 1.15 * sm((t - 0.2) / 0.9); for (let i = 0; i <= 18; i++){ const q = i / 18, a = q * 6.5 + j * Math.PI + t * 5.5, rr = r * (0.92 - 0.35 * q); T.push([p[0] + Math.cos(a) * rr, p[1] + 0.05 + hk * q, p[2] + Math.sin(a) * rr]); }
+    b.ribbon(T, q => (0.05 + 0.05 * r) * Math.sin(Math.PI * cl(q * 0.93 + 0.05)), K.BOLT, 0.15 + 0.7 * (1 - gone), j * 0.37, 0.95 * k, A, B); }
+  // разряды по краю круга
+  const st = Math.floor(t * 14); if (t < 1.25) for (let i = 0; i < 5; i++){ if (rnd(st + i * 7 + seed) > 0.62) continue; const a = i * TAU / 5 + rnd(seed + i), e = a + 0.5 + rnd(st + i) * 0.9, hh = h * (0.25 + 0.75 * rnd(st * 1.7 + i)) * sm(t / 0.6);
+    b.ribbon(boltPath([p[0] + Math.cos(a) * r, p[1] + 0.03, p[2] + Math.sin(a) * r], [p[0] + Math.cos(e) * r * 0.5, p[1] + hh, p[2] + Math.sin(e) * r * 0.5], st + i * 3.1 + seed, 0.20, 4), q => 0.075 * (1 - 0.8 * q), K.BOLT, 0.08, rnd(st + i), 1.0 * k, A, B); }
+  // искры сходятся к кругу, потом бьют вверх
+  if (t < out) for (let i = 0; i < 16; i++){ const v = (rnd(seed + i * 2.3) + t * 1.5) % 1, d = sph(seed + 2, i), y = Math.abs(d[1]); b.spark([p[0] + d[0] * r * 2.4 * (1 - v), p[1] + 0.1 + y * h * 0.8 * (1 - v), p[2] + d[2] * r * 2.4 * (1 - v)], norm([-d[0], -y * 0.4, -d[2]]), 0.30, 0.014, 1 - v * k, A, B); }
+  else {
+    const v = t - out;
+    if (v < 0.20) b.sprite(P(h * 0.35), (2.2 + 6 * v) * r, K.FLASH, v / 0.20, rnd(seed), 1.1, A, B, 0, seed);
+    if (v < 0.45) b.decal(P(0.07), r * (0.8 + 3.2 * (1 - Math.pow(1 - v / 0.45, 2.4))), K.RING, v / 0.45, rnd(seed), 1.0, A, B, 0.6);
+    sparks(b, P(0.1), UP, v, 0.8, seed + 9, 18, 4.5 + h * 1.4, C, 0.55, 9, 0.017); smoke(b, p, v, 1.1, seed + 4, 6, r * 0.7, PAL.dust, 0.42, 1.0);
+  }
+}
 export function heal(b, p, t, k, R = 2.3, H = 2.6, C = PAL.life){
   if (k <= 0.01) return; const [A, B] = C;
   b.decal([p[0], p[1] + 0.03, p[2]], R, K.RUNE, 1 - k, 0.4, 0.95 * k, A, B); b.decal([p[0], p[1] + 0.02, p[2]], R * 1.25, K.GLOW, 0, 0, 0.35 * k, B, B);
