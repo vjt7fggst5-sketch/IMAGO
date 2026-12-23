@@ -89,8 +89,8 @@ const sph = (s, i) => { const z = rnd(s + i * 3.17) * 2 - 1, a = rnd(s + i * 5.3
 
 // ---------------------------------------------------------------- буфер
 export class Batch {
-  constructor(max = 24000){ this.max = max; this.data = new Float32Array(max * STRIDE); this.n = 0; this.cam = [0, 0, 1]; this.right = [1, 0, 0]; this.up = [0, 1, 0]; }
-  begin(cam, right, up){ this.n = 0; this.cam = cam; this.right = right; this.up = up; }
+  constructor(max = 24000){ this.max = max; this.data = new Float32Array(max * STRIDE); this.n = 0; this.cam = [0, 0, 1]; this.right = [1, 0, 0]; this.up = [0, 1, 0]; this.lamps = []; this.nl = 0; this.dark = false; }
+  begin(cam, right, up){ this.n = 0; this.nl = 0; this.dark = false; this.cam = cam; this.right = right; this.up = up; }
   v(p, u, w, kind, life, seed, pow, A, B, al){
     if (this.n >= this.max) return; const d = this.data, o = this.n++ * STRIDE;
     d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = u; d[o + 4] = w; d[o + 5] = kind; d[o + 6] = life; d[o + 7] = seed; d[o + 8] = pow;
@@ -99,8 +99,15 @@ export class Batch {
   quad(a, b, c, d, kind, life, seed, pow, A, B, al = 0){
     const q = [[a, -1, -1], [b, -1, 1], [c, 1, 1], [a, -1, -1], [c, 1, 1], [d, 1, -1]]; for (const [p, u, w] of q) this.v(p, u, w, kind, life, seed, pow, A, B, al);
   }
+  /** Лампочка: свет этого эффекта ляжет на стены, пол и врагов (js/map/glow.js). size — размер вспышки в метрах, k — сила. */
+  lit(p, size, k, C){
+    if (k < 0.05) return; const r = Math.min(19, 2.6 + size * 2.5), L = this.lamps;
+    for (let i = 0; i < this.nl; i++){ const l = L[i], x = l.x - p[0], y = l.y - p[1], z = l.z - p[2]; if (x * x + y * y + z * z < 1.7){ const q = k * r * r > l.k * l.r * l.r ? 0.7 : 0.3; for (let j = 0; j < 3; j++) l.c[j] += (C[j] - l.c[j]) * q; if (q > 0.5){ l.x = p[0]; l.y = p[1]; l.z = p[2]; } l.k = Math.max(l.k, k); l.r = Math.max(l.r, r); return; } }
+    if (this.nl >= 48) return; const l = L[this.nl] || (L[this.nl] = {c: [0, 0, 0]}); this.nl++; l.x = p[0]; l.y = p[1]; l.z = p[2]; l.r = r; l.k = k; l.c[0] = C[0]; l.c[1] = C[1]; l.c[2] = C[2];
+  }
   // пятно лицом к камере
   sprite(p, size, kind, life, seed, pow, A, B, al = 0, rot = 0){
+    if ((kind === K.FLASH || kind === K.GLOW) && !this.dark) this.lit(p, size, kind === K.FLASH ? pow * (1 - life) * 1.15 : pow * 0.8, B);
     const h = size / 2, c = Math.cos(rot) * h, s = Math.sin(rot) * h, R = this.right, U = this.up;
     const x = [R[0] * c + U[0] * s, R[1] * c + U[1] * s, R[2] * c + U[2] * s], y = [U[0] * c - R[0] * s, U[1] * c - R[1] * s, U[2] * c - R[2] * s];
     this.quad(add(add(p, x, -1), y, -1), add(add(p, x, -1), y), add(add(p, x), y), add(add(p, x), y, -1), kind, life, seed, pow, A, B, al);
@@ -359,9 +366,10 @@ export function slam(b, p, t, R, dur, seed = 1, C = PAL.ember, size = 1){
 
 // ---------------------------------------------------------------- ДУЛО: вспышка и языки пламени вперёд (t 0…0.06)
 export function muzzle(b, p, dir, seed, size = 1, C = PAL.ember, near = 0){     // near > 0 — вид от первого лица: ядро рисуется ближе к камере, поверх стволов
-  const [A, B] = C, bs = basis(dir), v = sub(p, b.cam), z = Math.abs(dot(v, cross(b.right, b.up))), k = near && z > near ? near / z : 1, c = add(b.cam, v, k);
+  const [A, B] = C, bs = basis(dir), v = sub(p, b.cam), z = Math.abs(dot(v, cross(b.right, b.up))), k = near && z > near ? near / z : 1, c = add(b.cam, v, k); if (near){ b.lit(add(p, dir, 0.6), 1.6 + 1.5 * size, 1.0, B); b.dark = true; }
   b.sprite(add(c, dir, 0.03 * size * k), (0.42 + 0.22 * rnd(seed)) * size * k, K.FLASH, 0.05, rnd(seed), 1.25, A, B, 0, seed * 7); b.sprite(c, 0.85 * size * k, K.GLOW, 0, 0, 0.55, A, B);
   for (let i = 0; i < 5; i++){ const a = i * TAU / 5 + rnd(seed) * 6, l = (i ? 0.16 + 0.16 * rnd(seed + i) : 0.42) * size, o = i ? 0.75 : 0, d = norm([bs[2][0] + (bs[0][0] * Math.cos(a) + bs[1][0] * Math.sin(a)) * o, bs[2][1] + (bs[0][1] * Math.cos(a) + bs[1][1] * Math.sin(a)) * o, bs[2][2] + (bs[0][2] * Math.cos(a) + bs[1][2] * Math.sin(a)) * o]); b.ribbon([p, add(p, d, l * 0.35), add(p, d, l * 0.7), add(p, d, l)], q => 0.085 * size * (1 - q) * (0.4 + 1.6 * q) + 0.004, K.BOLT, 0.05, rnd(seed + i), 1, A, B); }
+  b.dark = false;
 }
 // сопло: пламя рывка. dir — куда бьёт струя
 export function jet(b, p, dir, t, k, size = 1, C = PAL.ember){

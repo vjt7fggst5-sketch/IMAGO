@@ -1,20 +1,20 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '2.1.2';
+const VERSION = '2.2.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 const REVS = {
- "arena/atlas.webp": "997096f3ea16",
- "arena/boxes.bin": "ff8a38d16537",
- "arena/emis.png": "59f6f83bb1af",
- "arena/map.jpg": "be885df29897",
- "arena/mesh.bin": "98283b7a7edf",
- "arena/meta.json": "f58c900e214c",
- "arena/nav.bin": "b38e3dd5cfc7",
- "arena/spawn.txt": "ec8045cb0a59",
+ "arena/atlas.webp": "9585125c400f",
+ "arena/boxes.bin": "125636257c13",
+ "arena/emis.png": "2df7c10f3676",
+ "arena/map.jpg": "fc170083ba5d",
+ "arena/mesh.bin": "b603f42cc145",
+ "arena/meta.json": "4992fe4ce6f3",
+ "arena/nav.bin": "eebea4056fc2",
+ "arena/spawn.txt": "a5a12c662327",
  "arena/under.bin": "d680c538b770",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
@@ -67,7 +67,7 @@ const SHELL_FILES = [
   'js/fx/layer.js',
   'js/map/arena-load.js',
   'js/map/map.js',
-  'js/map/hero-view.js',
+  'js/map/hero-view.js', 'js/map/glow.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
   'js/game/helmet.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',
   'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',

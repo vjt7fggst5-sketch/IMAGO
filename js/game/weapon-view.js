@@ -29,7 +29,7 @@ const VERT = `
     #endif
   }`;
 const FRAG = `
-  uniform sampler2D uDet, uDec; uniform mat4 uCam; uniform vec3 uSun, uSunC, uA, uB; uniform float uT, uAb, uGa, uPw, uFl, uHot, uChg; uniform vec3 uFogC; uniform float uDens;
+  uniform sampler2D uDet, uDec; uniform mat4 uCam; uniform vec3 uSun, uSunC, uA, uB; uniform float uT, uAb, uGa, uPw, uFl, uHot, uChg; uniform vec3 uAmb; uniform vec3 uFogC; uniform float uDens;
   varying vec2 vUv; varying vec3 vO; varying vec3 vNo; varying vec3 vN; varying vec3 vV; varying vec4 vC; varying vec3 vE;
   float gh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
   vec3 env(vec3 r){                                             // что отражает металл: тёмная земля, полоса заката, холодное небо, пара «ламп»
@@ -52,6 +52,7 @@ const FRAG = `
     vec3 dif = mix(vec3(0.44, 0.37, 0.34), vec3(0.78, 0.82, 0.95), w.y * 0.5 + 0.5) * ao + uSunC * 1.25 * sd * mix(0.45, 1.0, ao); vec3 c = base * dif * (1.0 - 0.45 * metal);
     vec3 F = mix(vec3(0.035), base * 1.5 + 0.06, metal); F += (1.0 - F) * pow(1.0 - nv, 5.0) * 0.55; c += env(normalize(r + (d.rgb - 0.5) * 0.10 * (1.0 - gloss))) * F * gloss * 2.0 * ao; vec3 h = normalize(ew + uSun); c += uSunC * pow(max(dot(w, h), 0.0), mix(12.0, 70.0, gloss)) * gloss * (0.25 + metal * 0.9) * ao;
     c += uB * uFl * (0.35 + 0.65 * max(-n.z * 0.4 + n.y * 0.4 + 0.3, 0.0)) * (base * 3.0 + 0.10) * smoothstep(0.02, 0.42, vO.z) * 1.3; c += uB * uChg * smoothstep(0.06, 0.36, vO.z) * (base * 1.6 + 0.02) * (0.6 + 0.4 * sin(uT * 23.0));
+    c += base * uAmb * 1.6 * ao;
     c = min(c, 0.62 + (c - 0.62) * 0.35);                        // блики не выжигают картинку
     #ifndef FP
       float dd = length(vV) * uDens; c = mix(uFogC, c, exp(-dd * dd)); c += uB * uChg * vE.x * 0.8;
@@ -74,7 +75,7 @@ export function partRows(parts, D, out){
 export async function loadGuns(U){
   const [raw, det, dec] = await Promise.all([fetchBuffer('models/guns.bin').then(inflate), tex('models/guns-det.png'), tex('models/guns-dec.png')]), data = parseGuns(raw), geo = {}, uCam = {value: new THREE.Matrix4()};
   const geoOf = n => { if (geo[n]) return geo[n]; const d = data[n], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.pos, 4)); g.setAttribute('aN', new THREE.BufferAttribute(d.nrm, 4, true)); g.setAttribute('aC', new THREE.BufferAttribute(d.col, 4, true)); g.setAttribute('aE', new THREE.BufferAttribute(Float32Array.from(d.ext, (x, i) => i % 4 === 2 ? x : x / 255), 4)); g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); return geo[n] = g; };
-  const material = (def, tint = TINT[0]) => new THREE.ShaderMaterial({defines: def, vertexShader: VERT, fragmentShader: FRAG, uniforms: {uPm: {value: partRows(null, {}, new Float32Array(NP * 12))}, uW: {value: new Float32Array(12)}, uVm: {value: new THREE.Vector3(1, 1, 0)}, uCam, uDet: {value: det}, uDec: {value: dec}, uSun: U.uSun, uSunC: U.uSunC, uFogC: U.uFogC || {value: new THREE.Vector3()}, uDens: U.uDens || {value: 0}, uA: {value: new THREE.Vector3(...tint[0])}, uB: {value: new THREE.Vector3(...tint[1])}, uT: {value: 0}, uAb: {value: 1}, uGa: {value: 1}, uPw: {value: 1}, uFl: {value: 0}, uHot: {value: 0}, uChg: {value: 0}, uMark: {value: 1}}});
+  const material = (def, tint = TINT[0]) => new THREE.ShaderMaterial({defines: def, vertexShader: VERT, fragmentShader: FRAG, uniforms: {uPm: {value: partRows(null, {}, new Float32Array(NP * 12))}, uW: {value: new Float32Array(12)}, uVm: {value: new THREE.Vector3(1, 1, 0)}, uCam, uDet: {value: det}, uDec: {value: dec}, uSun: U.uSun, uSunC: U.uSunC, uAmb: U.uAmb || {value: new THREE.Vector3()}, uFogC: U.uFogC || {value: new THREE.Vector3()}, uDens: U.uDens || {value: 0}, uA: {value: new THREE.Vector3(...tint[0])}, uB: {value: new THREE.Vector3(...tint[1])}, uT: {value: 0}, uAb: {value: 1}, uGa: {value: 1}, uPw: {value: 1}, uFl: {value: 0}, uHot: {value: 0}, uChg: {value: 0}, uMark: {value: 1}}});
   return {data, geoOf, material, uCam};
 }
 

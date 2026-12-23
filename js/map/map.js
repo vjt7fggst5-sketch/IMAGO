@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
+import {makeLive, makePost, LIVE_GLSL} from './glow.js';
 import {makeBeams} from './beam.js';
 import {makeAsh} from './ash.js';
 import {K, makeWorld, newState, step} from './phys.js';
@@ -13,6 +14,16 @@ import {createHeroView} from './hero-view.js';
 import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
 
+// Зерно поверхности: мелкий шум, поры и царапины (R — крупнее, G — мельче). Бесшовное, рисуется при загрузке.
+function grainTex(n = 256){
+  const d = new Uint8Array(n * n * 4), A = new Float32Array(n * n), B = new Float32Array(n * n); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const add = (F, per, amp) => { const g = new Float32Array(per * per); for (let i = 0; i < g.length; i++) g[i] = r(); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){ const u = x / n * per, v = y / n * per, a = u | 0, b = v | 0, p = u - a, q = v - b, e = (a + 1) % per, f = (b + 1) % per; F[y * n + x] += amp * ((g[b * per + a] * (1 - p) + g[b * per + e] * p) * (1 - q) + (g[f * per + a] * (1 - p) + g[f * per + e] * p) * q); } };
+  add(A, 16, 0.25); add(A, 64, 0.35); add(A, 128, 0.4); add(B, 64, 0.4); add(B, 256, 0.6);
+  for (let k = 0; k < 420; k++){ const x = r() * n | 0, y = r() * n | 0, R = 1 + r() * r() * 3.2, m = Math.ceil(R); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) if (i * i + j * j < R * R) A[((y + j + n) % n) * n + (x + i + n) % n] -= 0.32; }
+  for (let k = 0; k < 90; k++){ let x = r() * n, y = r() * n; const a = r() * 6.28, l = 8 + r() * 46, w = r() < 0.5 ? 0.28 : -0.26; for (let i = 0; i < l; i++){ A[((y | 0) % n + n) % n * n + ((x | 0) % n + n) % n] += w; x += Math.cos(a); y += Math.sin(a); } }
+  for (let i = 0; i < n * n; i++){ d[i * 4] = Math.max(0, Math.min(255, A[i] * 255)); d[i * 4 + 1] = Math.max(0, Math.min(255, B[i] * 255)); d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 function loadTex(url, max){
   return new Promise((ok, bad) => {
     const img = new Image();
@@ -22,7 +33,7 @@ function loadTex(url, max){
         const k = max / Math.max(img.width, img.height), cv = document.createElement('canvas'); cv.width = img.width * k; cv.height = img.height * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); src = cv;
       }
       const t = new THREE.Texture(src);
-      t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true;
+      t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;      // без этого пол под ногами мылится: смотрим на него почти вдоль
       t.needsUpdate = true; ok(t);
     };
     img.onerror = () => bad(new Error('не открылась текстура ' + url));
@@ -52,7 +63,7 @@ export async function createMap(root, onProgress){
   // а цвета эффектов задаём прямо в рабочем пространстве (общий ColorManagement не трогаем — им пользуется бестиарий)
   const raw = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'}); }
+  try { renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'}); }
   catch (e) { throw new Error('в этом браузере не включился WebGL'); }
   const fail = e => console.warn(e);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -72,8 +83,9 @@ export async function createMap(root, onProgress){
   const uSnap = {value: new THREE.Vector2(0, 0)}, uTime = {value: 0};
   const smog = new THREE.DataTexture(smogData(256), 256, 256, THREE.RGBAFormat); smog.colorSpace = THREE.NoColorSpace; smog.wrapS = smog.wrapT = THREE.RepeatWrapping; smog.magFilter = THREE.LinearFilter; smog.minFilter = THREE.LinearMipmapLinearFilter; smog.generateMipmaps = true; smog.needsUpdate = true;
   const uSmog = {value: smog};                                         // клубы смога (sky.js)
+  const slow = matchMedia('(pointer: coarse)').matches, live = makeLive(slow ? 5 : 8), uGrain = {value: grainTex()};      // свет боя (glow.js); зерно — мелкий рисунок поверхности вблизи
   const worldMat = new THREE.ShaderMaterial({
-    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog,
+    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog, uGrain, uWet: {value: 1}, ...live.U,
                uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]).normalize()}, uSunC: {value: new THREE.Vector3(SKY.sun[0], SKY.sun[1], SKY.sun[2])}},
     vertexShader: `
       attribute vec4 light;
@@ -90,16 +102,24 @@ export async function createMap(root, onProgress){
       }`,
     fragmentShader: `
       uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC; uniform float uTime; uniform sampler2D uSmog;
-      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW;
-      ${FOG_GLSL}
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; uniform sampler2D uGrain; uniform float uWet;
+      ${FOG_GLSL} ${LIVE_GLSL}
       void main(){
-        vec3 t = texture2D(map, vUv).rgb;
+        vec3 t = texture2D(map, vUv).rgb, n = normalize(cross(dFdx(vW), dFdy(vW))), p = vW + cameraPosition; if (dot(n, vW) > 0.0) n = -n; float refl = 0.0;
         vec4 em = texture2D(emis, vUv); float e = em.r;
         #ifdef CUT
         if (em.g > 0.62) discard;                                       // дыра в решётке; издали она сама закрывается
         #endif
-        vec3 c = e > 0.965 ? t * vL * 1.12 : t * (vL + e * uEmis);         // лампы светят своим цветом, окна и вывески — рисунком
-        gl_FragColor = vec4(throughAir(c, vW, vD), 1.0);
+        if (vD < 15.0 && e < 0.2){                                      // вблизи — зерно, царапины и поры: размер в метрах, а не в точках рисунка
+          vec3 a = abs(n); vec2 q = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy; float g = texture2D(uGrain, q * 0.83).r * 0.55 + texture2D(uGrain, q.yx * 2.9).g * 0.45; t *= 1.0 + (g - 0.5) * 0.85 * smoothstep(15.0, 2.5, vD);
+        }
+        vec3 lv = live(vW, n) * 1.25, lt = vL + lv;
+        if (n.y > 0.94 && vUv.y > 0.9 && vUv.x < 0.375){                 // асфальт: сырой после дождя, в низинах лужи
+          float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
+          t *= 1.32 * mix(1.0, 0.80, damp) * mix(1.0, 0.62, k); refl = (k * (0.42 + 0.58 * f * f) + (1.0 - k) * damp * 0.22 * f * f * f) * smoothstep(75.0, 30.0, vD) * mix(0.30, 1.0, smoothstep(0.12, 0.36, max(vL.r, max(vL.g, vL.b))));      // под мостом неба не видно — отражать почти нечего
+        }
+        vec3 c = e > 0.965 ? t * vL * 1.35 : t * (lt + e * uEmis * 1.25);         // лампы светят своим цветом, окна и вывески — рисунком
+        c = throughAir(c, vW, vD); if (e < 0.2) c = min(c, 1.0 + lv * 0.3); gl_FragColor = vec4(c, 1.0 - refl * 0.8 * uWet);
       }`
   });
   const cutMat = new THREE.ShaderMaterial({uniforms: worldMat.uniforms, vertexShader: worldMat.vertexShader, fragmentShader: worldMat.fragmentShader, defines: {CUT: 1}});
@@ -267,7 +287,7 @@ export async function createMap(root, onProgress){
 
   // ---- герой от первого лица: руки, миниганы и своё тело (грузится в фоне, карта его не ждёт) ----
   let hero = null, fight = null;                            // fight — бой (js/game/play.js), грузится, когда нажали «В бой»
-  createHeroView(scene, {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uSnap})
+  createHeroView(scene, {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uSnap, uAmb: live.uAmb})
     .then(h => { hero = h; if (playing || fight && fight.on) h.show(true); }).catch(e => console.warn('руки и тело героя не загрузились', e));
 
   // ---- обзор ----
@@ -480,7 +500,8 @@ export async function createMap(root, onProgress){
     meEl.style.top = Math.max(0, Math.min(100, (mapHalf - z) / (2 * mapHalf) * 100)) + '%';
   }
 
-  let prCap = 2, slowT = 0, slowN = 0;                     // если телефон не тянет — сами убавляем чёткость
+  const post = makePost(renderer, worldMat.uniforms, uSmog, slow); if (window.__post !== undefined) post.level = window.__post;
+  let prCap = 2, slowT = 0, slowN = 0, gfx = 0;                     // если телефон не тянет — сами убавляем чёткость
   function resize(){
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
     const pr = retro ? Math.min(1, 300 / Math.min(w, h)) : Math.min(window.devicePixelRatio || 1, prCap);
@@ -497,9 +518,9 @@ export async function createMap(root, onProgress){
     if (!running) return;
     const raw = (now - last) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, raw)); last = now; time += dt;
-    if (started && !retro && raw < 0.5){
+    if (started && !retro && raw < 0.5 && gfx !== 1){
       slowT += raw; slowN++;
-      if (slowN >= 90){ if (slowT / slowN > 0.030){ if (nearD > 24) nearD = 24; else if (prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } } slowT = 0; slowN = 0; }
+      if (slowN >= 90){ if (slowT / slowN > 0.030){ if (post.level > 0) post.level--; else if (nearD > 24) nearD = 24; else if (prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } } slowT = 0; slowN = 0; }
     }
     if (fight && fight.on) fight.frame(dt);
     else if (playing) play(dt);
@@ -521,16 +542,17 @@ export async function createMap(root, onProgress){
     if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
     lod();
-    if (!window.__skipRender) renderer.render(scene, camera);                 // __skipRender — только для проверок
+    if (!(fight && fight.on)) live.U.uLN.value = 0;
+    if (!window.__skipRender) post.render(scene, camera, time);                 // __skipRender — только для проверок
     started = true;
   }
   // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
-  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog};
+  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog, ...live.U, uAmb: live.uAmb};
   let fightP = null;
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, quality(v){ gfx = v; slowT = slowN = 0; post.level = v === 2 ? 0 : slow ? 1 : 2; if (v !== 2){ nearD = slow ? 36 : 60; prCap = 2; } else prCap = 1.5; resize(); }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = 88; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },

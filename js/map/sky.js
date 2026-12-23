@@ -138,5 +138,5 @@ export const SKY_FRAG = `
     vec3 at, air = airTint(d * al, al, at);
     col = mix(col, air, exp(-m * 11.0) * (1.0 - at.g * 0.6));           // у горизонта — тот же плывущий смог, что между башнями
     col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;               // без полос на плавных переходах
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(min(col, 1.0), 1.0);             // небо не ярче белого: иначе свечение съедает силуэты башен
   }`;

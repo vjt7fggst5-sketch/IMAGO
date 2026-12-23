@@ -34,12 +34,12 @@ export const HERO_VERT = `
     vS = (pow(max(dot(n, normalize(e + uSun)), 0.0), 14.0) * 0.55 + pow(max(dot(n, normalize(e + vec3(0.0, 1.0, 0.0))), 0.0), 10.0) * 0.22) * uSpec;
   }`;
 export const HERO_FRAG = `
-  uniform sampler2D map; uniform float uLit; uniform float uHeat; uniform vec3 uGun; varying vec2 vUv; varying vec3 vL; varying float vS; varying float vZ;
+  uniform sampler2D map; uniform float uLit; uniform float uHeat; uniform vec3 uGun; uniform vec3 uAmb; varying vec2 vUv; varying vec3 vL; varying float vS; varying float vZ;
   void main(){
     vec3 t = mix(vec3(1.0), texture2D(map, vUv).rgb, uLit);
     vec3 c = t * vL + vec3(0.80, 0.90, 1.05) * vS * (0.35 + 1.6 * t.g) * uLit;
     if (uHeat > 0.0){ float h = clamp(uHeat * smoothstep(-0.10, 0.28, vZ) * 1.25, 0.0, 1.0); c = c * (1.0 - 0.45 * smoothstep(0.28, 1.0, h)) + vec3(smoothstep(0.28, 0.75, h) * 0.95, smoothstep(0.45, 1.0, h) * 0.42, smoothstep(0.8, 1.0, h) * 0.12) * (0.12 + 1.5 * t.r); }      // стволы раскаляются от дул
-    gl_FragColor = vec4(c + uGun * uLit * (0.25 + t.r), 1.0);
+    gl_FragColor = vec4(c + uGun * uLit * (0.25 + t.r) + t * uAmb * uLit * 0.8, 1.0);
   }`;
 
 // ---- кватернионы [x, y, z, w] в плоских массивах: по 4 числа на кость
@@ -136,7 +136,7 @@ export async function createHeroView(scene, uniforms, onProgress){
       q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.BufferAttribute(n, 3)); q.setAttribute('uv', new THREE.BufferAttribute(u, 2)); q.setAttribute('aBone', new THREE.BufferAttribute(a, 1));
       const mat = new THREE.ShaderMaterial({
         defines: forArms ? {HERO_ARMS: 1} : {}, vertexShader: HERO_VERT, fragmentShader: HERO_FRAG,
-        uniforms: {uB: {value: (forArms ? arms : body).out}, uVm, uCam, uSun: uniforms.uSun, uSunC: uniforms.uSunC, uSnap: uniforms.uSnap, map: {value: map || white},
+        uniforms: {uB: {value: (forArms ? arms : body).out}, uVm, uCam, uSun: uniforms.uSun, uSunC: uniforms.uSunC, uSnap: uniforms.uSnap, uAmb: uniforms.uAmb, map: {value: map || white},
                    uSpec: {value: SPEC[o.material.name] ?? 0.3}, uTint: {value: glow ? new THREE.Vector3(1, 0.24, 0.13) : new THREE.Vector3(1, 1, 1)}, uLit: {value: glow ? 0 : 1}, uGun: forArms ? uGun : {value: new THREE.Vector3()}, uHeat: kind === 'guns' && o.material.name === 'Barrels' ? uHeat : zero}});
       const mesh = new THREE.Mesh(q, mat); mesh.frustumCulled = false; mesh.renderOrder = forArms ? -5 : 0; mesh.name = kind + ' ' + o.material.name;
       (kind === 'guns' ? gunGroup : forArms ? armGroup : bodyGroup).add(mesh);

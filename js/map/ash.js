@@ -30,7 +30,7 @@ export const ASH_FRAG = `
       gl_FragColor = vec4(k * vA, vA); return;
     }
     if (vI.x < 1.5) {                                            // искра: белая головка и рыжий хвост, 5×20 пикселей, мерцает
-      vec2 c = floor(vC * vec2(5.0, 20.0)); float x = abs(c.x - 2.0), y = c.y / 19.0, f = 0.65 + 0.35 * sin(uTime * (9.0 + 9.0 * vI.y) + vI.y * 90.0);
+      vec2 c = floor(vC * vec2(5.0, 20.0)); float x = abs(c.x - 2.0), y = max(c.y, 0.0) / 19.0, f = 0.65 + 0.35 * sin(uTime * (9.0 + 9.0 * vI.y) + vI.y * 90.0);
       float tail = pow(y, 1.6) * step(x, y * 1.3) * (y < 0.96 || x < 0.5 ? 1.0 : 0.0), head = smoothstep(0.78, 0.90, y) * step(x, 1.0);
       vec3 k = mix(vec3(0.80, 0.14, 0.02), vec3(1.0, 0.56, 0.14), y * y) * tail * (x < 0.5 ? 1.0 : 0.55) + vec3(0.55, 0.50, 0.38) * head * (x < 0.5 ? 1.0 : 0.3); gl_FragColor = vec4(k * f * vA, 0.0); return;
     }

@@ -16,7 +16,7 @@ export const BEAM_FRAG = `
     float t = uTime, H = vT.z, core = vT.w;
     vec2 g = vec2(core > 0.5 ? 26.0 : 96.0, 7.5), q = vec2((floor(vT.x * g.x) + 0.5) / g.x, (floor(vT.y * g.y) + 0.5) / g.y);      // пиксель столба
     float a = q.x, y = q.y, s = floor(t * 20.0) / 20.0;
-    vec3 v = cameraPosition - vP; float dist = length(v); v /= dist; float rim = 1.0 - abs(dot(normalize(vec3(v.x, 0.0, v.z) + 1e-4), vN)), up = abs(v.y);
+    vec3 v = cameraPosition - vP; float dist = length(v); v /= dist; float rim = max(0.0, 1.0 - abs(dot(normalize(vec3(v.x, 0.0, v.z) + 1e-4), vN))), up = abs(v.y);
     float e = 0.0, hot = 0.0;
     float wave = fract(y / 17.0 - s * 0.62), pulse = smoothstep(0.80, 1.0, wave) * step(wave, 0.995);                      // волна снизу вверх с хвостом
     if (core < 0.5) {

@@ -2,12 +2,14 @@
 // Свет — как в игре: рисунок мрамора почти как есть, солнце и небо чуть подкрашивают; в тени и в метро темнее. Раненый трескается: в трещинах видно мясо.
 import * as THREE from 'three';
 import {FOG_GLSL} from '../map/sky.js';
+import {LIVE_GLSL} from '../map/glow.js';
 import {norm, clamp01, smooth} from './combat.js';
 const D2R = Math.PI / 180, MAX = {pawn: 72, agnec: 14, mage: 6, archer: 12, hive: 1}, X = 4;     // X — точек на врага сверх костей
 
 const VERT = (nb, skin) => `
   ${skin ? 'attribute vec4 aBone; attribute vec4 aWeight;' : ''} attribute vec2 aSeam; attribute vec3 aTint; attribute float aI; uniform highp sampler2D uPose; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uSunC;
   varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN;
+  ${LIVE_GLSL}
   vec4 px(int x, int y){ return texelFetch(uPose, ivec2(x, y), 0); }
   void main(){
     int y = int(aI + 0.5); vec4 p = vec4(position, 1.0); vec3 q, n;
@@ -18,7 +20,7 @@ const VERT = (nb, skin) => `
     q *= a.w; vec3 w = vec3(-e.y * q.x + e.x * q.z + a.x, q.y + a.y, -(e.x * q.x + e.y * q.z) - a.z); n = normalize(vec3(-e.y * n.x + e.x * n.z, n.y, -(e.x * n.x + e.y * n.z)));
     vW = w - cameraPosition; vec4 c = projectionMatrix * viewMatrix * vec4(w, 1.0); if (uSnap.x > 0.0 && c.w > 0.0) c.xy = floor(c.xy / c.w * uSnap + 0.5) / uSnap * c.w; gl_Position = c;
     vec3 lit = mix(vec3(0.22, 0.18, 0.16), vec3(0.36, 0.39, 0.48), n.y * 0.5 + 0.5) * 1.15 + uSunC * 1.25 * max(dot(n, uSun), 0.0) * l.x;
-    vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, l.y) * aTint; vUv = uv; vP = position; vN = n;
+    vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, l.y) * aTint; vL += live(vW, n) * aTint * 0.9; vUv = uv; vP = position; vN = n;
     ${skin ? 'float j = aSeam.y; vCrack = vec2(aSeam.x * (j < 0.5 ? o.x : j < 1.5 ? o.y : j < 2.5 ? o.z : o.w) * 0.3125, l.z);' : 'vCrack = vec2(0.0, l.z);'} vFx = vec4(e.z, e.w, l.w, 0.0);
   }`;
 const FRAG = tex => `
@@ -35,7 +37,7 @@ const FRAG = tex => `
       float k = n3(vP * 2.7 + 5.0) * 0.65 + n3(vP * 6.5) * 0.35, st = n3(vec3(vP.x * 26.0, vP.y * 2.4, vP.z * 26.0) + 11.0) * 0.7 + n3(vec3(vP.x * 60.0, vP.y * 5.0, vP.z * 60.0)) * 0.3, w = smoothstep(0.80 - 0.34 * hurt, 0.95 - 0.34 * hurt, k), m = smoothstep(0.66 - 0.34 * w, 0.72 - 0.30 * w, st) * smoothstep(0.02, 0.25, w);
       c = mix(c, vec3(0.30, 0.014, 0.012) * vL * (0.85 + 0.5 * st), m * 0.9); float sp = pow(max(dot(normalize(normalize(-vW) + uSun), normalize(vN)), 0.0), 24.0); c += m * sp * vec3(0.5, 0.42, 0.4);
     }
-    float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vW))), 2.0); c = mix(c, vec3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, vec3(0.33))), vFx.y * 0.42); c += vec3(1.0, 0.08, 0.03) * rim * vFx.y * 0.7;
+    float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vW)))), 2.0); c = mix(c, vec3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, vec3(0.33))), vFx.y * 0.42); c += vec3(1.0, 0.08, 0.03) * rim * vFx.y * 0.7;
     c = mix(c, vec3(1.0, 0.86, 0.80), vFx.x * 0.55); c += vec3(0.62, 0.20, 0.95) * rim * vFx.z;
     gl_FragColor = vec4(throughAir(c, vW, length(vW)), 1.0);
   }`;
@@ -101,9 +103,9 @@ export async function makeEnemyView(scene, U, glbs, kinds, fleshUrl = 'models/fl
 // ---------------------------------------------------------------- голова Пастыря: куски скорлупы и живое мясо под ними
 async function bossParts(group, U, g, K, D, fleshTex){
   const J = g.json, S = K.S, hb = S.idx.Head, at = [S.at[hb * 3], S.at[hb * 3 + 1], S.at[hb * 3 + 2]], map = D.meshes[0].material.uniforms.map, shells = [], base = `uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens; uniform float uTime; uniform sampler2D uSmog;`;
-  const V = `attribute vec3 aCol; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uSunC; uniform vec2 uLit; varying vec2 vUv; varying vec3 vL; varying vec3 vW;
+  const V = `attribute vec3 aCol; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uSunC; uniform vec2 uLit; varying vec2 vUv; varying vec3 vL; varying vec3 vW; ${LIVE_GLSL}
     void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelMatrix) * normal); vW = w.xyz - cameraPosition; vec4 c = projectionMatrix * viewMatrix * w; if (uSnap.x > 0.0 && c.w > 0.0) c.xy = floor(c.xy / c.w * uSnap + 0.5) / uSnap * c.w; gl_Position = c;
-      vec3 lit = mix(vec3(0.22, 0.18, 0.16), vec3(0.36, 0.39, 0.48), n.y * 0.5 + 0.5) * 1.15 + uSunC * 1.25 * max(dot(n, uSun), 0.0) * uLit.x; vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, uLit.y) * aCol; vUv = uv; }`;
+      vec3 lit = mix(vec3(0.22, 0.18, 0.16), vec3(0.36, 0.39, 0.48), n.y * 0.5 + 0.5) * 1.15 + uSunC * 1.25 * max(dot(n, uSun), 0.0) * uLit.x; vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, uLit.y) * aCol + live(vW, n) * aCol * 0.9; vUv = uv; }`;
   const F = `uniform sampler2D map; uniform float uFlash; ${base} varying vec2 vUv; varying vec3 vL; varying vec3 vW; ${FOG_GLSL} void main(){ vec3 c = mix(texture2D(map, vUv).rgb * vL, vec3(1.0, 0.86, 0.80), uFlash * 0.55); gl_FragColor = vec4(throughAir(c, vW, length(vW)), 1.0); }`;
   const uLit = {value: new THREE.Vector2(1, 1)}, uFlash = {value: 0}, mat = new THREE.ShaderMaterial({uniforms: {...U, map, uLit, uFlash}, vertexShader: V, fragmentShader: F, side: THREE.DoubleSide}), M4 = () => new THREE.Matrix4();
   for (const nd of J.nodes) if ((nd.name || '').startsWith('Shell')){
