@@ -1,6 +1,7 @@
 // Приборы на табло кабины: колба с кровью (здоровье), плазменная труба (оружие), батареи рывков, сопла прыжков, звенья цепи, буквы.
 // Всё рисует один шейдер на своём маленьком холсте в полной чёткости экрана; блики на стекле берут свет вокруг героя у рамы (cockpit.js).
 // В Unity тот же шейдер собирается из этого файла: cockpit/dials/unity.py → ImagoDials.shader, раскладка — HeroHud.cs.
+import {tr} from '../lang.js';
 import {DF} from './dials-font.js';
 
 export const DIAL_FS = `
@@ -139,6 +140,7 @@ export function dialBook(){
   return B;
 }
 
+const W_ = tr({d: 'РЫВКИ', j: 'ПРЫЖКИ', e: 'ВРАГОВ', c: 'ЦЕПЬ'});
 /** Раскладка всех табло. s — состояние: hp, lag, hard, st, jf[3], sf[3], jumps, low, red, gun {w, n, slot, k, hot, shot}, ab {t, k, f}, arms [{k, on}], left, slosh, refl, on [3]. */
 export function dialSet(B, L, s, touch){
   const O = L.screens, u = L.u, hp = O.hp, gn = O.gun, tp = O.top, W = hp.w / u, H = hp.h / u, num = String(Math.ceil(s.hp)), nc = s.low ? RED : CREAM.map((v, i) => v + ([1, 0.42, 0.28][i] - v) * s.red);
@@ -148,21 +150,21 @@ export function dialSet(B, L, s, touch){
     for (let i = 0; i < 3; i++) B.put(3, x0 + 2.35 + i * 5.05, 6.92, 2.35, 1.24, [s.st[i], s.sf[i], i * 1.7 + 0.4], GOLD); for (let i = 0; i < 3; i++) B.put(4, x1 - 1.3 - (2 - i) * 3.0, 6.92, 1.36, 1.36, [s.jumps[i], s.jf[i], i], GOLD);
   } else {
     B.say(0.75, 5.86, num, 7.5, nc, 2, 1.1, -0.015); B.put(1, W / 2, 7.84, W / 2 - 0.75, 1.32, [s.hp / 100, s.lag / 100, s.hard / 100]); const x0 = W - 15.7;
-    B.say(x0, 2.75, 'РЫВКИ', 1.8, SOFT, 0, 0.8, 0.03); B.say(x0, 5.52, 'ПРЫЖКИ', 1.8, SOFT, 0, 0.8, 0.03); for (let i = 0; i < 3; i++) B.put(3, W - 1.98 - (2 - i) * 2.72, 2.10, 1.30, 0.90, [s.st[i], s.sf[i], i * 1.7 + 0.4], GOLD); for (let i = 0; i < 3; i++) B.put(4, W - 1.98 - (2 - i) * 2.72, 4.88, 1.10, 1.10, [s.jumps[i], s.jf[i], i], GOLD);
+    B.say(x0, 2.75, W_.d, 1.8, SOFT, 0, 0.8, 0.03); B.say(x0, 5.52, W_.j, 1.8, SOFT, 0, 0.8, 0.03); for (let i = 0; i < 3; i++) B.put(3, W - 1.98 - (2 - i) * 2.72, 2.10, 1.30, 0.90, [s.st[i], s.sf[i], i * 1.7 + 0.4], GOLD); for (let i = 0; i < 3; i++) B.put(4, W - 1.98 - (2 - i) * 2.72, 4.88, 1.10, 1.10, [s.jumps[i], s.jf[i], i], GOLD);
   }
   const g = s.gun, GW = gn.w / u; B.at(gn.x, gn.y - s.top, u, s.on[1]); B.put(7, GW / 2, H / 2, GW / 2, H / 2, [s.refl + 9, 0, 0], CREAM, 0.05); const pc = PLASMA[g.slot === 2 && g.v === 0 ? 3 : g.v];
   if (touch){
     const x1 = GW - 13.6; let z = 4.6; const w = B.wide(g.w, z); if (w > x1 - 1.8) z *= (x1 - 1.8) / w; B.say(0.95, 4.05, g.w, z, CREAM, 0, 1); B.put(2, (0.9 + x1) / 2, 6.88, (x1 - 0.9) / 2, 1.46, [g.k, g.hot, g.shot], pc);
-    B.put(8, GW - 12.4, H / 2, 0.07, 3.9, [0, 0, 0], [1, 0.45, 0.2, 0.55], 0); const t = String(s.left), cx = GW - 6.3; B.say(cx - B.wide(t, 6.4) / 2, 5.25, t, 6.3, CREAM, 2, 1); B.say(cx - B.wide('ВРАГОВ', 2.35) / 2, 8.15, 'ВРАГОВ', 2.35, SOFT, 0, 0.8);
+    B.put(8, GW - 12.4, H / 2, 0.07, 3.9, [0, 0, 0], [1, 0.45, 0.2, 0.55], 0); const t = String(s.left), cx = GW - 6.3; B.say(cx - B.wide(t, 6.4) / 2, 5.25, t, 6.3, CREAM, 2, 1); B.say(cx - B.wide(W_.e, 2.35) / 2, 8.15, W_.e, 2.35, SOFT, 0, 0.8);
   } else {
     B.say(0.85, 3.12, g.w, 3.55, CREAM, 0, 1); B.say(GW - 0.95 - B.wide(g.n, 2.0, 0.04), 3.12, g.n, 2.0, SOFT, 0, 0.8, 0.04); B.put(2, GW / 2, 4.98, GW / 2 - 0.75, 1.22, [g.k, g.hot, g.shot], pc);
     const a = s.ab, r = a.k >= 1; B.put(6, 2.0, 7.82, 1.18, 1.10, [a.k, a.f, 0], GOLD); B.say(2.0 - B.wide('E', 1.75) / 2, 8.42, 'E', 1.75, r ? INK : SOFT, r ? 1 : 0, 0.6); B.say(3.85, 8.55, a.t, 2.05, r ? CREAM : DIM, 0, r ? 0.9 : 0.35);
-    const cx = GW - 1.0; for (let i = 0; i < 2; i++) B.put(5, cx - 1.05 - (1 - i) * 2.75, 7.82, 1.22, 0.80, [s.arms[i].k, s.arms[i].on, i], GOLD); const cw = B.wide('ЦЕПЬ', 2.05), x = cx - 5.55 - cw, rd = s.arms[0].k >= 1 || s.arms[1].k >= 1; B.say(x, 8.55, 'ЦЕПЬ', 2.05, rd ? CREAM : DIM, 0, 0.9); B.put(6, x - 1.75, 7.82, 1.18, 1.10, [Math.max(s.arms[0].k, s.arms[1].k), 0, 0], GOLD); B.say(x - 1.75 - B.wide('Q', 1.75) / 2, 8.42, 'Q', 1.75, rd ? INK : SOFT, rd ? 1 : 0, 0.6);
+    const cx = GW - 1.0; for (let i = 0; i < 2; i++) B.put(5, cx - 1.05 - (1 - i) * 2.75, 7.82, 1.22, 0.80, [s.arms[i].k, s.arms[i].on, i], GOLD); const cw = B.wide(W_.c, 2.05), x = cx - 5.55 - cw, rd = s.arms[0].k >= 1 || s.arms[1].k >= 1; B.say(x, 8.55, W_.c, 2.05, rd ? CREAM : DIM, 0, 0.9); B.put(6, x - 1.75, 7.82, 1.18, 1.10, [Math.max(s.arms[0].k, s.arms[1].k), 0, 0], GOLD); B.say(x - 1.75 - B.wide('Q', 1.75) / 2, 8.42, 'Q', 1.75, rd ? INK : SOFT, rd ? 1 : 0, 0.6);
   }
 }
 /** Верхнее табло ноутбука: сколько врагов. */
 export function dialTop(B, w, h, u, left, refl, on){
-  const t = String(left), W = w / u, H = h / u, a = B.wide('ВРАГОВ', 1.95, 0.05), b = B.wide(t, 2.9), x = (W - a - b - 1.3) / 2; B.at(0, 0, u, on); B.put(7, W / 2, H / 2, W / 2, H / 2, [refl, 0, 0], CREAM, 0); B.say(x, H / 2 + 0.72, 'ВРАГОВ', 1.95, SOFT, 0, 0.8, 0.05); B.say(x + a + 1.3, H / 2 + 1.03, t, 2.9, CREAM, 0, 1);
+  const t = String(left), W = w / u, H = h / u, a = B.wide(W_.e, 1.95, 0.05), b = B.wide(t, 2.9), x = (W - a - b - 1.3) / 2; B.at(0, 0, u, on); B.put(7, W / 2, H / 2, W / 2, H / 2, [refl, 0, 0], CREAM, 0); B.say(x, H / 2 + 0.72, W_.e, 1.95, SOFT, 0, 0.8, 0.05); B.say(x + a + 1.3, H / 2 + 1.03, t, 2.9, CREAM, 0, 1);
 }
 
 /** Холст приборов: полоса, на которой лежат левое и правое табло, и отдельная картинка верхнего. */

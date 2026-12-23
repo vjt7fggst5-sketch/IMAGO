@@ -16,6 +16,8 @@ import {createHeroView} from './hero-view.js';
 import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
 import {makePads, noSelect} from './pads.js';
+import {LANG} from '../lang.js';
+const EN = LANG === 'en' ? '_en' : '';      // вывески и флаги города — на языке игры
 
 // Зерно поверхности: мелкий шум, поры и царапины (R — крупнее, G — мельче). Бесшовное, рисуется при загрузке.
 function grainTex(n = 256){
@@ -78,7 +80,7 @@ export async function createMap(root, onProgress){
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1500);
   camera.rotation.order = 'YXZ';
 
-  const [atlas, emis] = await Promise.all([loadTex('arena/atlas.webp', renderer.capabilities.maxTextureSize), loadTex('arena/emis.png', renderer.capabilities.maxTextureSize)]);
+  const [atlas, emis] = await Promise.all([loadTex(`arena/atlas${EN}.webp`, renderer.capabilities.maxTextureSize), loadTex(`arena/emis${EN}.png`, renderer.capabilities.maxTextureSize)]);
   prog.rest = 1; report();
 
   // ---- мир: свет запечён в вершины, свечение из отдельной маски, туман как в игре ----

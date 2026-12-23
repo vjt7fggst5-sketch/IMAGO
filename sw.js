@@ -1,15 +1,17 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '2.5.1';
+const VERSION = '2.6.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
 const KEEP = [SHELL, DATA, CDN];
 const REVS = {
  "arena/atlas.webp": "9585125c400f",
+ "arena/atlas_en.webp": "e7f2cde41d3a",
  "arena/boxes.bin": "125636257c13",
  "arena/emis.png": "2df7c10f3676",
+ "arena/emis_en.png": "08029f3f0b62",
  "arena/map.jpg": "5f597e552cec",
  "arena/mesh.bin": "28eed1635c7c",
  "arena/meta.json": "4992fe4ce6f3",
@@ -27,6 +29,7 @@ const REVS = {
  "models/archer.glb": "1921e9d58661",
  "models/flesh.png": "7c409de97c79",
  "models/guns-dec.png": "7a5b919b6231",
+ "models/guns-dec_en.png": "e992daddac53",
  "models/guns-det.png": "d508e12e0873",
  "models/guns.bin": "b4a9841c9d9a",
  "models/hero-chain.bin": "9ba010d53fe0",
@@ -48,6 +51,9 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'js/app.js',
   'js/data.js',
+  'js/lang.js',
+  'js/en.js',
+  'js/news-en.js',
   'js/shared.js',
   'js/stage.js',
   'js/actors/agnec.js',
@@ -79,11 +85,13 @@ const SHELL_FILES = [
   'img/agnec.jpg',
   'img/archer.jpg',
   'img/fight.jpg',
+  'img/fight_en.jpg',
   'fonts/imago.woff', 'img/dials.png', 'img/ck-d-1.jpg', 'img/ck-d-2.jpg', 'img/ck-d-3.jpg', 'img/ck-d-4.jpg', 'img/ck-p-1.jpg', 'img/ck-p-2.jpg', 'img/ck-p-3.jpg', 'img/ck-p-4.jpg',
   'img/hero.jpg',
   'img/hive.jpg',
   'img/mage.jpg',
   'img/map-hero.jpg',
+  'img/map-hero_en.jpg',
   'img/pawn.jpg',
 ];
 const CDN_BASE = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';

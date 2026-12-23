@@ -1,5 +1,6 @@
 // Оружие в руках, летящие диски и цепи. Модели — models/guns.bin (guns/build.py): у каждой вершины материал, стёртая кромка, тень и номер подвижной части.
 import * as THREE from 'three';
+import {LANG} from '../lang.js';
 import {fetchBuffer} from '../shared.js';
 import {inflate} from '../map/arena-load.js';
 import {makeChain} from '../actors/hero-chain.js';
@@ -73,7 +74,7 @@ export function partRows(parts, D, out){
 }
 
 export async function loadGuns(U){
-  const [raw, det, dec] = await Promise.all([fetchBuffer('models/guns.bin').then(inflate), tex('models/guns-det.png'), tex('models/guns-dec.png')]), data = parseGuns(raw), geo = {}, uCam = {value: new THREE.Matrix4()};
+  const [raw, det, dec] = await Promise.all([fetchBuffer('models/guns.bin').then(inflate), tex('models/guns-det.png'), tex(LANG === 'en' ? 'models/guns-dec_en.png' : 'models/guns-dec.png')]), data = parseGuns(raw), geo = {}, uCam = {value: new THREE.Matrix4()};
   const geoOf = n => { if (geo[n]) return geo[n]; const d = data[n], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.pos, 4)); g.setAttribute('aN', new THREE.BufferAttribute(d.nrm, 4, true)); g.setAttribute('aC', new THREE.BufferAttribute(d.col, 4, true)); g.setAttribute('aE', new THREE.BufferAttribute(Float32Array.from(d.ext, (x, i) => i % 4 === 2 ? x : x / 255), 4)); g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); return geo[n] = g; };
   const material = (def, tint = TINT[0]) => new THREE.ShaderMaterial({defines: def, vertexShader: VERT, fragmentShader: FRAG, uniforms: {uPm: {value: partRows(null, {}, new Float32Array(NP * 12))}, uW: {value: new Float32Array(12)}, uVm: {value: new THREE.Vector3(1, 1, 0)}, uCam, uDet: {value: det}, uDec: {value: dec}, uSun: U.uSun, uSunC: U.uSunC, uAmb: U.uAmb || {value: new THREE.Vector3()}, uFogC: U.uFogC || {value: new THREE.Vector3()}, uDens: U.uDens || {value: 0}, uA: {value: new THREE.Vector3(...tint[0])}, uB: {value: new THREE.Vector3(...tint[1])}, uT: {value: 0}, uAb: {value: 1}, uGa: {value: 1}, uPw: {value: 1}, uFl: {value: 0}, uHot: {value: 0}, uChg: {value: 0}, uMark: {value: 1}}});
   return {data, geoOf, material, uCam};

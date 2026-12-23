@@ -14,6 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="app.css">
+<script>try{var l=localStorage.getItem('imago-lang');if(l==='en'||(l!=='ru'&&!matchMedia('(pointer: coarse)').matches)){document.documentElement.lang='en';document.documentElement.classList.add('wait');setTimeout(function(){document.documentElement.classList.remove('wait')},4000)}}catch(e){}</script>
 </head>
 <body>
 
@@ -34,7 +35,7 @@
   </a>
 
   <a class="map-card" href="#map">
-    <img src="img/map-hero.jpg" alt="" width="800" height="405">
+    <img src="img/map-hero.jpg" data-en="img/map-hero_en.jpg" alt="" width="800" height="405">
     <div class="map-card-text">
       <span class="kicker">Карта</span>
       <h2>Площадь Ковчега</h2>
@@ -49,6 +50,7 @@
   <footer class="home-foot">
     <a href="#news" class="news-link">Что нового <span id="ver"></span></a>
     <p>Бета · IMAGO</p>
+    <p class="lang"><button type="button" data-lang="en">English</button><button type="button" data-lang="ru">Русский</button></p>
   </footer>
 </section>
 

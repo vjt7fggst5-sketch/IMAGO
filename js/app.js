@@ -1,6 +1,8 @@
 // IMAGO — оболочка приложения: экраны, бестиарий (ровно один враг на сцене), карта, обновления.
 import * as THREE from 'three';
 import {createStage} from './stage.js';
+import {LANG, setLang, localize, T} from './lang.js';
+localize();
 import {VERSION, CHANGES, ORDER, BEASTS} from './data.js';
 
 const $ = id => document.getElementById(id);
@@ -27,7 +29,7 @@ function buildHome(){
     a.querySelector('h4').textContent = b.name;
     grid.appendChild(a);
   }
-  $('ver').textContent = 'v' + VERSION;
+  $('ver').textContent = 'v' + VERSION; for (const b of document.querySelectorAll('.lang button')){ b.setAttribute('aria-pressed', b.dataset.lang === LANG); b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }); }
   const list = $('news-list');
   for (const r of CHANGES){
     const s = document.createElement('section'); s.className = 'release';
@@ -287,7 +289,7 @@ function route(){
   } else {
     show('home');
   }
-  document.title = current === 'beast' ? 'IMAGO · ' + BEASTS[curId].name : current === 'map' ? 'IMAGO · Карта' : current === 'news' ? 'IMAGO · Что нового' : 'IMAGO';
+  document.title = T(current === 'beast' ? 'IMAGO · ' + BEASTS[curId].name : current === 'map' ? 'IMAGO · Карта' : current === 'news' ? 'IMAGO · Что нового' : 'IMAGO');
 }
 
 // свёрнуто — всё стоит; вернулись — продолжаем

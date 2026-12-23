@@ -1,0 +1,37 @@
+// «Что нового» по-английски: те же версии, коротко.
+export const CHANGES_EN = [
+  {v: '2.6.0', date: '24 December 2026', items: [
+    'A full English version. It is the default on a computer; phones stay in Russian. Switch the language on the home screen or in the combat settings.',
+    'Everything is in English: menus, instruments, weapons, bestiary, news, and the city itself: signs, flags, road boards, graffiti and the lettering on the guns.']},
+  {v: '2.5.1', date: '24 December 2026', items: [
+    'Enemy shadows are rebuilt: they follow the body, crisp at the feet and softer further away. Everyone has a contact shadow, even where the sun does not reach.',
+    'Shadows have their own controls in the graphics settings: resolution, strength, softness and distance.',
+    'The pause button sits exactly in its ring, and the whole ring is now visible.',
+    'The ground above the metro has the same paving as everything around it, with no seam or frame.']},
+  {v: '2.5.0', date: '24 December 2026', items: [
+    'On-screen buttons show black and white drawings instead of words: jump, dash, slide, chain, each of the 15 weapons, what it fires and what it can do. The ring shows what is left and what is ready.',
+    'Double and long taps no longer select text.',
+    'Real organs fly out of enemies: heart, lungs, liver, guts, brain, eyes, muscles, ribs, spine, plus shards of the marble shell.',
+    'New light: enemies and chunks cast real sun shadows, corners and gaps are darker, the sunset breaks through the haze in rays.',
+    'Full graphics settings with presets for iPhone 17 Pro Max and MacBook Pro M5 Max, and a custom mode.',
+    'The game watches its own frame rate and trims the render scale when needed.']},
+  {v: '2.4.0', date: '23 December 2026', items: ['Cockpit instruments are rebuilt as real objects behind glass: a flask of blood for health, a plasma tube for the weapon, batteries for dashes, nozzles for jumps, links for the chain.', 'Digits and letters glow and stay sharp on any screen.']},
+  {v: '2.3.0', date: '23 December 2026', items: ['A new view from inside the machine: a real 3D cockpit with steel, red armour, pistons, hoses and lamps.', 'It takes far less space, catches the sunset and the neon, and flashes with gunfire and explosions.', 'The instruments read at a glance and switch on at the start of a fight.']},
+  {v: '2.2.0', date: '23 December 2026', items: ['Combat light is real: shots, explosions and lightning light up walls, floor, cars and enemies.', 'Wet roads with reflections, sixteen neon signs, glow, richer colour and sharper surfaces up close.']},
+  {v: '2.1.2', date: '23 December 2026', items: ['A simpler combat menu: Controls and Settings are separate screens, available before the fight and from pause.', 'Leaving or ending a fight asks for confirmation.']},
+  {v: '2.1.1', date: '23 December 2026', items: ['Enemy deaths sound new: cracking bones, tearing flesh, dense splashes of blood.']},
+  {v: '2.1.0', date: '23 December 2026', items: ['Weapon wheel: hold, time almost stops, drag and release.', 'Weapon variants are chosen before the fight; every weapon has a plain name and a description.', 'The shotgun is rebuilt: twenty pellets, the strongest weapon at point blank.', 'New sounds; archers no longer shoot or fly through walls.']},
+  {v: '2.0.1', date: '23 December 2026', items: ['Acolytes chase you upstairs too: onto the start slab, the Ark pedestal, the monorail, the tower floors and the Hall balcony.', 'The hero no longer slides down a sloped slab.']},
+  {v: '2.0.0', date: '23 December 2026', items: ['Combat. Statues step out of rune circles all over Ark Square, and after them comes the Shepherd in two phases.', 'Five weapon types with three variants each, every one with its own ability.', 'Blood, chunks, healing orbs, five music tracks and over a hundred sounds.', 'Chain, slam, style ranks, three difficulty levels.']},
+  {v: '1.8.1', date: '22 December 2026', items: ['Smog beyond the city lies like a sea instead of hanging like a curtain.']},
+  {v: '1.8.0', date: '22 December 2026', items: ['Real smog drifting between the towers, gravity lifts as columns of energy, ash, embers and sparks in the air.']},
+  {v: '1.7.0', date: '22 December 2026', items: ['Map, layer 3: all 74 map textures redrawn from scratch at twice the detail.', 'Signs glow in their own colour; catwalk and fire-escape grates are see-through.']},
+  {v: '1.6.0', date: '22 December 2026', items: ['Map, layer 2: the whole map is sculpted anew. Cars, trains, the shuttle, the metro, houses and streets are real shapes instead of boxes.', 'Fire barrels, Alliance banners and lamps are redone; objects no longer pass through each other.']},
+  {v: '1.5.0', date: '22 December 2026', items: ['Map, layer 1: no invisible walls, no black holes instead of passages, nothing hanging in the air.', 'What looks solid is solid; the edge of the map is closed by buildings and a quarantine shield.']},
+  {v: '1.4.0', date: '22 December 2026', items: ['First-person view on the map walk: hands, shoulder miniguns, and your own chest and legs when you look down.']},
+  {v: '1.3.0', date: '22 December 2026', items: ['All energy effects are redone: lightning with branches, faceted projectiles, rune circles, shockwaves.', 'A new forged chain with a three-barbed harpoon; enemy balance checked against Ultrakill.']},
+  {v: '1.2.0', date: '22 December 2026', items: ['A new character: the Iconoclast, the hero, with suit 1, animations and abilities.', 'Minigun barrels in dark silver metal; app updates now refresh changed models by themselves.']},
+  {v: '1.1.0', date: '22 December 2026', items: ['New movement at Ultrakill pace: dash, slide, slam bounce, wall jumps, and our own triple jump.']},
+  {v: '1.0.1', date: '21 December 2026', items: ['A new smoky sunset sky; haze on far towers matches the sky behind them.']},
+  {v: '1.0.0', date: '21 December 2026', items: ['The first version of the app: the Ark Square map and five enemies.', 'Installs to the Home Screen, runs full screen and works offline.']},
+];
