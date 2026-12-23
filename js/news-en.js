@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.8.1', date: '24 December 2026', items: [
+    'Clouds of blood and dust from shots and deaths now have a torn, living edge. For the first moments you used to see plain round discs',
+  ]},
   {v: '2.8.0', date: '24 December 2026', items: [
     'All enemy animations were redone: every strike has a wind-up, a burst and a recoil, and the body moves in a wave — hips, shoulders, arms, hands',
     'Enemies feel alive: they look at you, lean when running and turning, their bodies sway on their own, and no two move the same',
