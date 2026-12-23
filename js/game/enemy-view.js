@@ -31,7 +31,7 @@ const FRAG = tex => `
   float h3(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   void main(){
-    vec3 c = ${tex ? 'texture2D(map, vUv).rgb' : 'vec3(1.0)'} * vL; float hurt = vCrack.y; if (uShK.y > 0.5){ vec3 nn = normalize(vN); float nl = dot(nn, uSun); c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.76), (1.0 - shLive(vW, nn * 2.0)) * smoothstep(0.0, 0.2, nl) * vFx.w); }
+    vec3 c = ${tex ? 'texture2D(map, vUv).rgb' : 'vec3(1.0)'} * vL; float hurt = vCrack.y; if (uShK.y > 0.5){ vec3 nn = normalize(vN); float nl = dot(nn, uSun); c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.76), (1.0 - shLive(vW + nn * 0.05, 0.16)) * smoothstep(0.0, 0.2, nl) * vFx.w); }
     ${tex === 2 ? `float cw = vCrack.x; if (hurt > 0.01) cw = max(cw, smoothstep(0.62 - 0.5 * hurt, 0.9 - 0.45 * hurt, n3(vP * 5.0 + 3.0)) * (0.05 + 0.20 * hurt));
     if (cw > 0.03){ vec4 fl = texture2D(uFlesh, vUv); float fade = clamp((cw - 0.03) / 0.05, 0.0, 1.0), rim = 1.0 - fade * 0.45 * (1.0 - clamp((fl.a - cw) / 0.08, 0.0, 1.0)); c = fl.a < cw ? fl.rgb * vL * 1.05 : c * rim; }` : ''}
     if (hurt > 0.01){                                          // кровь на мраморе: потёки сверху вниз, чем сильнее ранен — тем больше
@@ -59,7 +59,7 @@ function weld(at){
 }
 
 /** glbs — разобранные модели (skel.js parseGlb), kinds — из makeKinds, U — общие значения карты {uSun, uSunC, uFogC, uDens, uSnap, uTime, uSmog}. */
-export async function makeEnemyView(scene, U, glbs, kinds, sunScene = null, fleshUrl = 'models/flesh.png'){
+export async function makeEnemyView(scene, U, glbs, kinds, sun = null, fleshUrl = 'models/flesh.png'){
   const flesh = await imgTex(fleshUrl), draws = {}, group = new THREE.Group(); group.name = 'enemies'; scene.add(group); const white = new Float32Array(0);
   for (const kind of ['pawn', 'agnec', 'mage', 'archer', 'hive']){
     const g = glbs[kind], J = g.json, S = kinds[kind].S, nb = S.nb, W = nb * 3 + X, H = MAX[kind], data = new Float32Array(W * H * 4), tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace; tex.needsUpdate = true;
@@ -72,7 +72,7 @@ export async function makeEnemyView(scene, U, glbs, kinds, sunScene = null, fles
       else { const pi = J.nodes.findIndex(q => (q.children || []).includes(J.nodes.indexOf(nd))), bn = (J.nodes[pi].name || '').replace(/[.]/g, '_'), b = S.idx[bn], t = nd.translation || [0, 0, 0], pos = at.position[0] = at.position[0].slice(); for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] += t[j] + S.at[b * 3 + j]; seam = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) seam[i * 2] = b; }        // ветки мага висят на голове: в покое сдвинуты к ней
       at.aSeam = [seam, 2]; const w = weld(at), geo = new THREE.InstancedBufferGeometry(); for (const k in w.at) geo.setAttribute(k, new THREE.BufferAttribute(w.at[k][0], w.at[k][1])); geo.setIndex(new THREE.BufferAttribute(w.index, 1)); geo.setAttribute('aI', new THREE.InstancedBufferAttribute(inst, 1)); geo.instanceCount = 0;
       const mat = new THREE.ShaderMaterial({uniforms: {...U, uPose: {value: tex}, map: {value: ti ? maps[J.textures ? J.textures[ti.index].source : ti.index] : null}, uFlesh: {value: flesh}}, vertexShader: VERT(nb, ski), fragmentShader: FRAG(ti ? A._SEAM !== undefined ? 2 : 1 : 0), side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide}), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.name = nd.name; group.add(mesh); D.meshes.push(mesh);
-      if (sunScene){ const sm = new THREE.Mesh(geo, new THREE.ShaderMaterial({uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide})); sm.frustumCulled = false; sunScene.add(sm); D.shadows = D.shadows || []; D.shadows.push(sm); }
+      if (sun){ const gs = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) gs.setAttribute(k, geo.attributes[k]); gs.setIndex(geo.index); gs.instanceCount = 0; const sm = new THREE.Mesh(gs, new THREE.ShaderMaterial({uniforms: {...mat.uniforms, uShY: sun.uShY}, vertexShader: mat.vertexShader, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide})); sm.frustumCulled = false; sm.visible = false; sun.live.add(sm); D.shadows = D.shadows || []; D.shadows.push(sm); }
     }
   }
   const boss = await bossParts(group, U, glbs.hive, kinds.hive, draws.hive, flesh);
@@ -87,16 +87,17 @@ export async function makeEnemyView(scene, U, glbs, kinds, sunScene = null, fles
     show(on){ group.visible = on; },
     /** Собрать позы видимых врагов. cam — камера three.js, sunDir — к солнцу (игровые координаты). */
     update(G, cam, sunDir, dt){
-      const e0 = cam.matrixWorld.elements, cx = e0[12], cy = e0[13], cz = -e0[14], fx = -e0[8], fy = -e0[9], fz = e0[10], tanV = Math.tan(cam.fov * D2R / 2), cone = Math.cos(Math.atan(tanV * Math.max(1, cam.aspect) * 1.15) + 0.05); for (const k in draws) draws[k].n = 0;
-      for (const e of G.enemies){
-        if (e.gone) continue; const D = draws[e.kind], c = e.poser ? e.center : e.p, x = c[0] - cx, y = c[1] - cy, z = c[2] - cz, l = Math.hypot(x, y, z), R = e.bound + 0.8; e.seenNow = l < R || (x * fx + y * fy + z * fz) / l > Math.cos(Math.min(3, Math.acos(cone) + Math.asin(Math.min(1, R / l))));
+      const e0 = cam.matrixWorld.elements, cx = e0[12], cy = e0[13], cz = -e0[14], fx = -e0[8], fy = -e0[9], fz = e0[10], tanV = Math.tan(cam.fov * D2R / 2), cone = Math.cos(Math.atan(tanV * Math.max(1, cam.aspect) * 1.15) + 0.05); const far = sun ? sun.far : 0; for (const k in draws) draws[k].n = 0;
+      for (const pass of far ? [0, 1] : [0]){ if (pass) for (const k in draws) draws[k].seen = draws[k].n; for (const e of G.enemies){      // сначала те, кто в кадре; вторым кругом — те, от кого в кадр может лечь только тень
+        if (e.gone) continue; if (pass){ if (e.seenNow) continue; const q = e.p, D = draws[e.kind]; if (D.n < D.H && Math.hypot(q[0] - cx, q[1] - cy, q[2] - cz) < far * 1.2) pose(e, D); continue; } const D = draws[e.kind], c = e.poser ? e.center : e.p, x = c[0] - cx, y = c[1] - cy, z = c[2] - cz, l = Math.hypot(x, y, z), R = e.bound + 0.8; e.seenNow = l < R || (x * fx + y * fy + z * fz) / l > Math.cos(Math.min(3, Math.acos(cone) + Math.asin(Math.min(1, R / l))));
         // свет на месте: видно ли солнце и небо (по очереди, раз в четверть секунды)
         e.litT = (e.litT || 0) - dt; if (e.litT <= 0){ e.litT = 0.2 + Math.random() * 0.15; const p = [c[0], c[1] + 0.4, c[2]]; e.sunGo = G.rays.ray(p, sunDir, 140) ? 0 : 1; const u = G.rays.ray(p, [0, 1, 0], 40); e.skyGo = u ? 0.35 + 0.4 * clamp01(u.t / 25) : 1; if (e.sun === undefined){ e.sun = e.sunGo; e.sky = e.skyGo; } }
-        const q = Math.min(1, dt * 6); e.sun += (e.sunGo - e.sun) * q; e.sky += (e.skyGo - e.sky) * q; if (!e.seenNow || D.n >= D.H) continue;
+        const q = Math.min(1, dt * 6); e.sun += (e.sunGo - e.sun) * q; e.sky += (e.skyGo - e.sky) * q; if (!e.seenNow || D.n >= D.H) continue; pose(e, D); } }
+      function pose(e, D){
         const M = e.poser.M, o = D.n++ * D.W * 4; D.data.set(M, o); let k = o + D.nb * 12; const d = D.data; d[k++] = e.p[0]; d[k++] = e.p[1] + e.lift; d[k++] = e.p[2]; d[k++] = e.scale; d[k++] = Math.sin(e.yaw); d[k++] = Math.cos(e.yaw); d[k++] = e.flash; const rg = e.enraged || e.frenzy ? 1 : e.buff > 0 ? 0.5 : 0; e.ragV = (e.ragV || 0) + (rg - (e.ragV || 0)) * Math.min(1, dt * 5); d[k++] = e.ragV;
         for (const j of D.joints) d[k++] = open(M, j); d[k++] = e.sun; d[k++] = e.sky; d[k++] = e.max > 60 ? Math.pow(clamp01(1 - e.hp / e.max), 0.8) : 0; d[k++] = e.stunned > 0 ? 1 : 0;
       }
-      for (const k in draws){ const D = draws[k]; if (D.n) D.tex.needsUpdate = true; for (const m of D.meshes){ m.geometry.instanceCount = D.n; m.visible = D.n > 0; } if (D.shadows) for (const m of D.shadows) m.visible = D.n > 0; }
+      for (const k in draws){ const D = draws[k]; if (D.n) D.tex.needsUpdate = true; const see = far ? D.seen : D.n; for (const m of D.meshes){ m.geometry.instanceCount = see; m.visible = see > 0; } if (D.shadows) for (const m of D.shadows){ m.geometry.instanceCount = D.n; m.visible = D.n > 0; } }
       boss.update(G, dt);
     },
   };

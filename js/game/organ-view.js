@@ -53,13 +53,13 @@ const FRAG = `
     float d = length(vW) * uDens; gl_FragColor = vec4(mix(uFogC, c, exp(-d * d)), 1.0); }`;
 
 /** Рисовальщик: begin → put(...) → end каждый кадр. L — parseOrgans, max — кусков каждого вида. */
-export function makeOrgans(L, U, uTex, max, sunScene = null){
-  const group = new THREE.Group(), T = {}, mat = new THREE.ShaderMaterial({uniforms: {...U, uTex}, vertexShader: ORGAN_VERT, fragmentShader: FRAG}), dep = sunScene ? new THREE.ShaderMaterial({uniforms: {}, vertexShader: ORGAN_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide}) : null;
+export function makeOrgans(L, U, uTex, max, sun = null){
+  const group = new THREE.Group(), T = {}, mat = new THREE.ShaderMaterial({uniforms: {...U, uTex}, vertexShader: ORGAN_VERT, fragmentShader: FRAG}), dep = sun ? new THREE.ShaderMaterial({uniforms: {uShY: sun.uShY}, vertexShader: ORGAN_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide}) : null;
   for (const n in L){
     const d = L[n], g = new THREE.InstancedBufferGeometry(), at = (k, a, s, u) => g.setAttribute(k, new THREE.BufferAttribute(a, s, u)); const P = new Int16Array(d.nf * 9), M = new Float32Array(d.nf * 3), N = new Int8Array(d.nf * 12), C = new Uint8Array(d.nf * 12), W = new Int16Array(d.nf * 6);
     for (let f = 0; f < d.nf; f++){ const a = [0, 2, 1].map(k => d.idx[f * 3 + k]), m = a.map(i => d.pos[i * 4 + 3]), mt = m[0] === m[1] || m[0] === m[2] ? m[0] : m[1]; a.forEach((i, k) => { const o = f * 3 + k; for (let j = 0; j < 3; j++) P[o * 3 + j] = d.pos[i * 4 + j]; for (let j = 0; j < 4; j++){ N[o * 4 + j] = d.nrm[i * 4 + j]; C[o * 4 + j] = d.col[i * 4 + j]; } W[o * 2] = d.uv[i * 2]; W[o * 2 + 1] = d.uv[i * 2 + 1]; M[o] = mt; }); }
     at('position', P, 3, false); at('aM', M, 1, false); at('aN', N, 4, true); at('aC', C, 4, true); at('uv', W, 2, true);
-    const A = ['aP', 'aQ', 'aS'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; m.name = 'organ-' + n; group.add(m); let sm = null; if (sunScene){ sm = new THREE.Mesh(g, dep); sm.frustumCulled = false; sm.visible = false; sunScene.add(sm); } T[n] = {g, m, sm, A, n: 0, size: d.size, half: d.half};
+    const A = ['aP', 'aQ', 'aS'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; m.name = 'organ-' + n; group.add(m); let sm = null; if (sun){ sm = new THREE.Mesh(g, dep); sm.frustumCulled = false; sm.visible = false; sun.live.add(sm); } T[n] = {g, m, sm, A, n: 0, size: d.size, half: d.half};
   }
   return {group, T, mat, names: Object.keys(T), begin(){ for (const k in T) T[k].n = 0; },
     put(k, p, size, q, seed, blood = 1, squash = 1){ const t = T[k]; if (!t || t.n >= max) return; const o = t.n++ * 4; t.A[0].array.set([p[0], p[1], p[2], size], o); t.A[1].array.set(q, o); t.A[2].array.set([seed, blood, squash, 0], o); },

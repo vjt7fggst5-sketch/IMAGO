@@ -118,8 +118,9 @@ export async function createMap(root, onProgress){
           vec3 a = abs(n); vec2 q = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy; float g = texture2D(uGrain, q * 0.83).r * 0.55 + texture2D(uGrain, q.yx * 2.9).g * 0.45; t *= 1.0 + (g - 0.5) * 0.85 * uGrainK * smoothstep(15.0, 2.5, vD);
         }
         vec3 lv = live(vW, n) * 1.25, lt = vL + lv; float nl = dot(n, uSun);
-        if (uShK.y > 0.5 && nl > 0.02 && vD < 90.0){                      // тень живых — только там, куда солнце и правда светит; остаётся свет неба
-          float sh = shLive(vW, n); if (sh < 0.999){ float w = (1.0 - sh) * smoothstep(0.02, 0.14, nl) * shCity(vW + n * 0.14) * smoothstep(0.16, 0.42, max(vL.r, max(vL.g, vL.b))); lt = vL * mix(vec3(1.0), vec3(0.27, 0.32, 0.43), w) + lv; } }
+        if (uShK.y > 0.5 && vD < 90.0){                      // тень живых — только там, куда солнце и правда светит; остаётся свет неба
+          vec3 k = vec3(1.0); if (nl > 0.02){ float sh = shLive(vW, 0.0); if (sh < 0.999) k = mix(k, pow(vec3(0.27, 0.32, 0.43), vec3(uShN.y)), (1.0 - sh) * smoothstep(0.02, 0.14, nl) * shCity(vW + n * 0.14) * smoothstep(0.16, 0.42, max(vL.r, max(vL.g, vL.b)))); }
+          if (n.y > 0.4) k *= shFeet(vW); lt = vL * k + lv * (0.55 + 0.45 * k); }
         if (n.y > 0.94 && vUv.y > 0.9 && vUv.x < 0.375){                 // асфальт: сырой после дождя, в низинах лужи
           float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
           t *= 1.32 * mix(1.0, 0.80, damp) * mix(1.0, 0.62, k); refl = (k * (0.42 + 0.58 * f * f) + (1.0 - k) * damp * 0.22 * f * f * f) * smoothstep(75.0, 30.0, vD) * mix(0.30, 1.0, smoothstep(0.12, 0.36, max(vL.r, max(vL.g, vL.b))));      // под мостом неба не видно — отражать почти нечего
@@ -514,7 +515,7 @@ export async function createMap(root, onProgress){
   const hold = makeHold((scale, trim, cap) => {
     const q = lighten(GFX.now, trim), was = look0; look0 = q; capT = cap || q.fps ? 1000 / (cap || q.fps) : 0; const k = Math.max(0.5, Math.min(1, scale * 1.25)); if (k !== screenK){ screenK = k; resize(); } post.set({scale: scale / screenK, aa: q.aa, mirror: q.mirror, ao: q.ao, rays: q.rays, bloom: q.bloom, blur: q.blur, sharp: q.sharp + (scale < 0.75 ? 0.15 : 0), bright: q.bright, contrast: q.contrast, color: q.color});
     live.max = q.lamps; nearD = q.far; uGrainK.value = q.grain; fovK = q.fov; shakeK = q.shake; ash.geometry.setDrawRange(0, Math.round(ash.geometry.index.count / 6 * Math.min(1, q.ash / 2)) * 6); if (was.aniso !== q.aniso) aniso(q.aniso);
-    if (started){ const c = q.shadow > 1 || q.rays ? slow ? 3072 : 4096 : 0; sunMap.setCity(c); sunMap.setLive(q.shadow > 2 ? slow ? 2048 : 4096 : q.shadow > 1 ? 2048 : 0, q.shadow > 2 ? slow ? 30 : 42 : 26); if (fight && fight.look) fight.look(q); }
+    if (started){ const c = q.shadow > 1 || q.rays ? slow ? 3072 : 4096 : 0; sunMap.setCity(c); sunMap.setLive(q.shadow > 1 ? q.shq : 0, q.shsoft, q.shdark, q.shfar); if (fight && fight.look) fight.look(q); }
   });
   const applyLook = () => hold.set(GFX.now);
   function resize(){

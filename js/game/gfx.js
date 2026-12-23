@@ -13,7 +13,11 @@ export const TUNE = [
     ['sharp', 'Резкость', '', 'S', 0, 1, 0.05, pct],
     ['aniso', 'Чёткость пола вдаль', '', 'B', [['1×', 1], ['4×', 4], ['8×', 8], ['16×', 16]]]]],
   ['Свет и тени', [
-    ['shadow', 'Тени врагов', 'Резкие и мягкие повторяют тело и ложатся на стены и ступени', 'B', [['Выкл', 0], ['Пятна', 1], ['Резкие', 2], ['Мягкие', 3]]],
+    ['shadow', 'Тени врагов', 'Настоящие повторяют тело, ложатся на стены и ступени', 'B', [['Выкл', 0], ['Пятна', 1], ['Настоящие', 2]]],
+    ['shq', 'Чёткость теней', '', 'B', [['Средняя', 1024], ['Высокая', 2048], ['Предел', 4096]]],
+    ['shdark', 'Сила теней', '', 'S', 0, 1.6, 0.05, pct],
+    ['shsoft', 'Мягкость теней', 'У ног чётко, дальше мягче', 'S', 0, 3, 0.1, pct],
+    ['shfar', 'Тени видны на', '', 'S', 16, 90, 2, v => Math.round(v) + ' м'],
     ['lamps', 'Свет от выстрелов', 'Сколько вспышек разом освещают город', 'B', [['Выкл', 0], ['5', 5], ['8', 8], ['16', 16]]],
     ['ao', 'Тени в углах', 'Глубина в щелях, под вещами и между плитами', 'B', [['Выкл', 0], ['Есть', 1], ['Густые', 2]]],
     ['rays', 'Лучи солнца', 'Закат пробивается сквозь дымку между домами', 'B', [['Выкл', 0], ['Есть', 1], ['Чёткие', 2]]],
@@ -35,18 +39,18 @@ export const TUNE = [
   ['Цвет', [
     ['bright', 'Яркость', '', 'S', 0.7, 1.5, 0.05, pct], ['contrast', 'Контраст', '', 'S', 0.8, 1.3, 0.05, pct], ['color', 'Сочность', '', 'S', 0, 1.6, 0.05, pct]]],
 ];
-const BASE = {hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1};
+const BASE = {hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
 export const PRESETS = PHONE ? [
-  {...BASE, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shadow: 2, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
-  {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [
-  {...BASE, scale: 1, aa: 4, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 120},
-  {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 3600}];
+  {...BASE, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
+  {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shq: 4096, shfar: 56, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [
+  {...BASE, scale: 1, aa: 4, aniso: 16, shq: 4096, shfar: 60, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 120},
+  {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shq: 4096, shfar: 90, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 3600}];
 export const MODES = PHONE ? [['Своя', 'Каждую мелочь крутишь сам'], ['iPhone 17 Pro Max', 'Идеально: красиво и ровно'], ['iPhone 17 Pro Max Max', 'Всё, что потянет телефон']] :
   [['Своя', 'Каждую мелочь крутишь сам'], ['M5 Max · Идеал', 'MacBook Pro 14: красиво и ровно'], ['M5 Max · Предел', 'MacBook Pro 14: вообще всё на максимум']];
 
 const KEY = 'imago-gfx'; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_){}
 export const GFX = {
-  mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: {...PRESETS[0], ...(saved.own || {})}, meter: saved.meter ? 1 : 0,
+  mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: {...PRESETS[0], ...(saved.own || {}), ...(saved.own && saved.own.shadow > 2 ? {shadow: 2} : {})}, meter: saved.meter ? 1 : 0,
   get now(){ return this.mode ? PRESETS[this.mode - 1] : this.own; },
   save(){ try { localStorage.setItem(KEY, JSON.stringify({mode: this.mode, own: this.own, meter: this.meter})); } catch (_){} },
   pick(m){ this.mode = m; this.save(); },
