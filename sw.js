@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -69,7 +69,7 @@ const SHELL_FILES = [
   'js/map/map.js',
   'js/map/hero-view.js', 'js/map/glow.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
-  'js/game/helmet.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',
+  'js/game/cockpit.js', 'js/game/cockpit-data.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',
   'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',
   'js/map/phys.js',
   'js/map/sky.js',
@@ -78,7 +78,7 @@ const SHELL_FILES = [
   'img/agnec.jpg',
   'img/archer.jpg',
   'img/fight.jpg',
-  'img/helm.jpg',
+  'fonts/imago.woff', 'img/ck-d-1.jpg', 'img/ck-d-2.jpg', 'img/ck-d-3.jpg', 'img/ck-d-4.jpg', 'img/ck-p-1.jpg', 'img/ck-p-2.jpg', 'img/ck-p-3.jpg', 'img/ck-p-4.jpg',
   'img/hero.jpg',
   'img/hive.jpg',
   'img/mage.jpg',

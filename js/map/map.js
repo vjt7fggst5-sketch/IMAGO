@@ -543,7 +543,7 @@ export async function createMap(root, onProgress){
     if (mapOn) mapDot();
     lod();
     if (!(fight && fight.on)) live.U.uLN.value = 0;
-    if (!window.__skipRender) post.render(scene, camera, time);                 // __skipRender — только для проверок
+    if (!window.__skipRender) { post.render(scene, camera, time); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
   }
   // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
