@@ -89,20 +89,21 @@ export function blast(G, p, R, dmg, o = {}){
 
 // ---------------------------------------------------------------- снаряды врагов
 export class Shot {
-  constructor(G, o){ Object.assign(this, {G, p: [0, 0, 0], v: [0, 0, 0], g: 0, r: 0.3, dmg: 15, knock: 4, life: 5, homing: 0, homingT: 0, splash: 0, shootHp: 0, hitR: 0.4, pal: PAL.ember, t: 0, dead: false, spin: null, shards: false, kind: ''}, o); G.shots.push(this); }
+  constructor(G, o){ Object.assign(this, {G, p: [0, 0, 0], v: [0, 0, 0], g: 0, r: 0.3, dmg: 15, knock: 4, life: 5, homing: 0, homingT: 0, splash: 0, shootHp: 0, hitR: 0.4, pal: PAL.ember, t: 0, dead: false, spin: null, shards: false, kind: ''}, o); G.shots.push(this);
+    if (this.src){ const d = sub(this.p, this.src), l = len(d), w = l > 1e-3 ? G.rays.ray(this.src, d.map(x => x / l), l + 0.05) : null; if (w) this.p = add(this.src, d, Math.max(0, w.t - 0.15) / l); } }      // рука торчит за стеной — снаряд рождается по эту сторону
   hit(H){ if (this.shootHp <= 0 || this.dead) return; this.shootHp -= H.amount; this.G.sfx.play('tick', this.p, 0.6, 1.4); if (this.shootHp <= 0){ this.G.stat('shotdown'); this.explode(this.p, UP, false); } }
   tick(dt){
     const G = this.G, h = G.hero, v = this.v; this.t += dt;
     if (this.homing > 0 && this.t < this.homingT && h.alive) this.v = rotateToward(v, sub(h.chest, this.p), this.homing * Math.PI / 180 * dt);
     this.v[1] -= this.g * dt; const p0 = this.p, p1 = add(p0, this.v, dt), d = sub(p1, p0), l = len(d);
-    if (h.alive){ const f = h.feet, a = add(f, UP, 0.4), b = add(f, UP, Math.max(0.45, h.height - 0.3)); if (segSegDist(p0, p1, a, b) < this.r + 0.45 && h.damage(this.dmg, add(p0, norm(this.v), -2), this.knock)){ this.explode(p1, norm(this.v).map(x => -x), true); return; } }
-    if (l > 1e-4){ const w = G.rays.ray(p0, d.map(x => x / l), l, this.r * 0.6); if (w){ const n = w.n.slice(), q = add(w.p, n, 0.1); this.explode(q, n, false); return; } }
+    if (h.alive){ const f = h.feet, a = add(f, UP, 0.4), b = add(f, UP, Math.max(0.45, h.height - 0.3)); if (segSegDist(p0, p1, a, b) < this.r + 0.45 && G.rays.clear(p0, [f[0], Math.min(b[1], Math.max(a[1], p0[1])), f[2]]) && h.damage(this.dmg, add(p0, norm(this.v), -2), this.knock)){ this.explode(p1, norm(this.v).map(x => -x), true); return; } }
+    if (l > 1e-4){ const u = d.map(x => x / l), f = G.rays.ray(p0, u, l, this.r * 0.6), F = f ? {t: f.t, p: f.p.slice(), n: f.n.slice()} : null, z = G.rays.ray(p0, u, l), w = z && (!F || z.t < F.t) ? z : F; if (w){ const n = w.n.slice(), q = add(w.p, n, 0.1); this.explode(q, n, false); return; } }      // толстый луч не видит стену, в которой начался, — поэтому ещё и тонкий
     this.p = p1; if (this.t > this.life || p1[1] < -60) this.explode(p1, UP, false);
   }
   explode(at, n, hero){
     if (this.dead) return; this.dead = true; const G = this.G, h = G.hero, p = at.slice(), sd = Math.random() * 90, C = this.pal;
     if (this.splash > 0){
-      if (!hero && len(sub(h.chest, p)) < this.splash + 0.5) h.damage(this.dmg * 0.6, p, this.knock); const R = this.splash;
+      if (!hero && len(sub(h.chest, p)) < this.splash + 0.5 && G.rays.clear(add(p, n, 0.3), h.chest)) h.damage(this.dmg * 0.6, p, this.knock); const R = this.splash;
       G.fx.play(1.3, (b, t) => E.slam(b, p, t, R, 0.28, sd, PAL.ember, 0.8)); G.gore.puff(p, 0.8, R * 2.2, [0.35, 0.3, 0.28], 0.6, 0.9, [0, 0.8, 0]); G.sfx.play('rockhit', p, 1, range(0.9, 1.1));
     } else { const m = norm(n); if (hero) G.fx.play(0.5, (b, t) => E.sparks(b, add(p, m, 0.4), m, t, 0.5, sd, 14, 6, C)); else G.fx.play(0.6, (b, t) => E.arrowHit(b, p, m, t, sd, C)); G.sfx.play('zaphit', p, 0.55, range(0.9, 1.2)); }
     if (this.shards) for (let i = 0; i < 7; i++) G.gore.gib(p, [n[0] * 3 + range(-3, 3), n[1] * 3 + range(1, 5), n[2] * 3 + range(-3, 3)], range(0.12, 0.3), 1);

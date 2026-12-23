@@ -1,4 +1,4 @@
-// Сборка боя: мир, герой, враги, оружие, волны, очки. Без three.js — этим же файлом играет проверочный бот.
+// Сборка боя: мир, герой, враги, оружие, группы врагов, очки. Без three.js — этим же файлом играет проверочный бот.
 import {K, makeWorld, newState, step} from '../map/phys.js';
 import {makeRays} from './world.js';
 import {makeNav} from './nav.js';
@@ -19,9 +19,9 @@ const RANKS = [[0, 'D', 'ДРЕМОТА'], [260, 'C', 'СКОЛ'], [620, 'B', '�
 export function createGame(data, ui = {}){
   const W = data.world || makeWorld(data.boxes, data.meta.lifts || [], data.meta.pads || []), kinds = makeKinds(data.glbs); kinds.hive = hiveKind(data.glbs.hive); const at = data.meta.player || [0, 5.2, -108, 0];
   const S = newState(at[0], at[1] + 0.1, at[2], (at[3] || 0) * Math.PI / 180), qMelee = [-99, -99, -99], qRanged = [-99, -99, -99];
-  const G = {t: 0, frame: 0, rdt: 0, dt: 0, scale: 1, hit: 0, nextId: 1, enemies: [], shots: [], waves2: [], walls: [], kinds, rays: makeRays(W), nav: makeNav(data.nav, data.under), fx: makeFx(), gore: null, sfx: ui.sfx || {play(){}, tick(){}}, frozen: false, over: false, coarse: !!ui.coarse, diff: DIFF[1], view: ui.view || {muzzle: i => add(add(add(G.hero.eye, G.hero.fwd, 0.6), G.hero.right, i ? 0.25 : 0.18), [0, 1, 0], -0.15), launch: i => add(add(G.hero.eye, G.hero.fwd, 0.5), G.hero.right, i ? 0.2 : -0.2), kick(){}},
+  const G = {wheel: false, t: 0, frame: 0, rdt: 0, dt: 0, scale: 1, hit: 0, nextId: 1, enemies: [], shots: [], waves2: [], walls: [], kinds, rays: makeRays(W), nav: makeNav(data.nav, data.under), fx: makeFx(), gore: null, sfx: ui.sfx || {play(){}, tick(){}}, frozen: false, over: false, coarse: !!ui.coarse, diff: DIFF[1], view: ui.view || {muzzle: i => add(add(add(G.hero.eye, G.hero.fwd, 0.6), G.hero.right, i ? 0.25 : 0.18), [0, 1, 0], -0.15), launch: i => add(add(G.hero.eye, G.hero.fwd, 0.5), G.hero.right, i ? 0.2 : -0.2), kick(){}},
     stats: {kills: 0, shots: 0, dmg: 0, hurt: 0, orbs: 0, time: 0, by: {}}, score: 0, style: 0, styleT: 0, combo: 0, comboT: 0, feed: [], hitstop: 0};
-  G.gore = makeGore(G.rays, !G.coarse); G.hero = makeHero(G, S); const dmg0 = G.hero.damage; G.hero.damage = (n, f, k) => dmg0(n * G.diff.dmg, f, k); G.points = parsePoints(data.spawn);
+  G.gore = makeGore(G.rays, !G.coarse); G.gore.slap = (p, kind, size, v) => G.sfx.play(kind === 0 ? 'guts' : 'shard', p, Math.min(1, v / 9) * (kind === 0 ? 0.75 : 0.5), Math.max(0.6, 1.35 - size * 1.6) * (0.9 + Math.random() * 0.2), 0.07); G.hero = makeHero(G, S); const dmg0 = G.hero.damage; G.hero.damage = (n, f, k) => dmg0(n * G.diff.dmg, f, k); G.points = parsePoints(data.spawn);
   G.turn = q => { const a = q === 'melee' ? qMelee : qRanged, win = q === 'melee' ? 0.7 : 1; let o = 0; for (let i = 0; i < 3; i++) if (a[i] < a[o]) o = i; if (G.t - a[o] < win) return false; a[o] = G.t; return true; };       // не больше трёх ударов за 0,7 с и трёх выстрелов в секунду на всю толпу
   G.marker = (weak, kill) => ui.marker && ui.marker(weak, kill);
   // ---- стиль: за что хвалят
@@ -36,7 +36,7 @@ export function createGame(data, ui = {}){
 
   G.setAim = (yaw, pitch, eye) => { const h = G.hero, c = Math.cos(pitch), s = Math.sin(pitch), a = Math.sin(yaw), b = Math.cos(yaw); h.yaw = yaw; h.pitch = pitch; h.fwd = [a * c, s, b * c]; h.right = [b, 0, -a]; h.up = [-a * s, c, -b * s]; if (eye) h.eye = eye; };
   G.start = (from = 0, diff = 1) => {
-    for (const e of G.enemies.slice()) e.remove(false); G.enemies.length = G.shots.length = G.waves2.length = 0; for (const w of G.walls) w.kill(); G.walls.length = 0; G.fx.clear(); G.gore.clear(); G.orbs.clear(); G.guns.reset(); G.chain.reset(); G.diff = DIFF[diff]; G.waves.crowd = G.diff.crowd; const n = newState(at[0], at[1] + 0.1, at[2], (at[3] || 0) * Math.PI / 180); Object.assign(S, n); G.hero.restore(); G.hero.shake = G.hero.flash = 0; G.over = false; G.ended = false; G.t = 0; qMelee.fill(-99); qRanged.fill(-99); G.stats = {kills: 0, shots: 0, dmg: 0, hurt: 0, orbs: 0, time: 0, by: {}}; G.score = G.style = G.combo = 0; G.feed.length = 0; G.hero.hurtT = 0; G.setAim(S.yaw, 0, add(S.p, [0, 1, 0], K.EYE)); G.waves.reset(from);
+    for (const e of G.enemies.slice()) e.remove(false); G.enemies.length = G.shots.length = G.waves2.length = 0; for (const w of G.walls) w.kill(); G.walls.length = 0; G.fx.clear(); G.gore.clear(); G.orbs.clear(); G.guns.reset(); G.chain.reset(); G.diff = DIFF[diff]; G.waves.crowd = G.diff.crowd; const n = newState(at[0], at[1] + 0.1, at[2], (at[3] || 0) * Math.PI / 180); Object.assign(S, n); G.hero.restore(); G.hero.shake = G.hero.flash = 0; G.over = false; G.ended = false; G.wheel = false; G.t = 0; qMelee.fill(-99); qRanged.fill(-99); G.stats = {kills: 0, shots: 0, dmg: 0, hurt: 0, orbs: 0, time: 0, by: {}}; G.score = G.style = G.combo = 0; G.feed.length = 0; G.hero.hurtT = 0; G.setAim(S.yaw, 0, add(S.p, [0, 1, 0], K.EYE)); G.waves.reset(from);
   };
   const enemyNear = () => { for (const e of G.enemies){ if (e.dead) continue; const dx = e.p[0] - S.p[0], dz = e.p[2] - S.p[2], r = e.radius + 1.6; if (dx * dx + dz * dz < r * r && S.p[1] < e.p[1] + e.lift + e.height + 0.6 && S.p[1] + K.H > e.p[1] + e.lift - 0.3) return true; } return false; };
   function separate(dt){                                          // враги не налезают друг на друга и расталкивают героя
@@ -45,7 +45,7 @@ export function createGame(data, ui = {}){
   }
   /** Один кадр. I: {mx, mz, yaw, jump, dash, slide, fire, firePress, alt, altPress, rel, chain, chainPress}; look(S, dt) ставит глаз и прицел после шага героя. */
   G.tick = (real, I, look) => {
-    G.frame++; let ts = 1; if (G.guns.slow > 0) ts = 0.28; if (G.hitstop > 0){ G.hitstop -= real; ts = Math.min(ts, 0.12); } if (G.hero.dead) ts = Math.min(ts, 0.35); G.scale += (ts - G.scale) * Math.min(1, real * (ts < G.scale ? 30 : 9)); const dt = real * G.scale; G.dt = dt; G.rdt = real; G.t += dt; if (!G.ended) G.stats.time += real;
+    G.frame++; let ts = 1; if (G.guns.slow > 0) ts = 0.28; if (G.wheel) ts = 0.1; if (G.hitstop > 0){ G.hitstop -= real; ts = Math.min(ts, 0.12); } if (G.hero.dead) ts = Math.min(ts, 0.35); G.scale += (ts - G.scale) * Math.min(1, real * (ts < G.scale ? 30 : 9)); const dt = real * G.scale; G.dt = dt; G.rdt = real; G.t += dt; if (!G.ended) G.stats.time += real;
     const a = G.hero.alive; step(S, a ? {mx: I.mx, mz: I.mz, yaw: I.yaw, jump: I.jump, dash: I.dash, slide: I.slide, enemyNear: I.jump && !S.grounded && enemyNear()} : {mx: 0, mz: 0, yaw: I.yaw, jump: false, dash: false, slide: false}, dt, W);
     if (S.dead){ S.dead = false; const p = G.safe || [at[0], at[1], at[2]]; Object.assign(S, newState(p[0], p[1] + 0.3, p[2], I.yaw), {stamina: S.stamina}); G.hero.damage(20, null, 0); } else if (S.grounded && S.p[1] > -9) G.safe = S.p.slice();
     look(S, dt); G.hero.tick(dt); if (a){ G.chain.tick(dt, I.chain, I.chainPress); G.guns.tick(dt, I); slam(); } else G.guns.tick(dt, {});

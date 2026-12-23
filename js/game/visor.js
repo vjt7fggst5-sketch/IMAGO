@@ -19,5 +19,5 @@ export function makeVisor(scene){
         float w = uB.x * (0.10 + 0.32 * v); o = o * (1.0 - w) + vec4(0.22, 0.10, 0.02, 1.0) * w; float x = uB.y; o = o * (1.0 - x) + vec4(0.10 * (1.0 - x * 0.6), 0.004, 0.004, 1.0) * x; gl_FragColor = o;
       }`})); m.frustumCulled = false; m.renderOrder = 50; m.visible = false; scene.add(m); const U = m.material.uniforms;
   return {mesh: m, splat(x, y, r){ S[k].set(x, y, r, U.uT.value); k = (k + 1) % N; }, clear(){ for (const s of S) s.w = -1; },
-    update(G, dt, aspect){ const h = G.hero; U.uT.value += dt; U.uAsp.value = aspect; U.uA.value.set(h.flash, h.healFlash, h.psyFlash, h.alive ? Math.max(0, 1 - h.hp / 35) : 0); const q = U.uB.value; q.x += ((G.guns.slow ? 1 : 0) - q.x) * Math.min(1, dt * 10); q.y = h.dead ? Math.min(0.72, h.deadT * 0.5) : 0; }};
+    update(G, dt, aspect){ const h = G.hero; U.uT.value += dt; U.uAsp.value = aspect; U.uA.value.set(h.flash, h.healFlash, h.psyFlash, h.alive ? Math.max(0, 1 - h.hp / 35) : 0); const q = U.uB.value; q.x += ((G.guns.slow || G.wheel ? 1 : 0) - q.x) * Math.min(1, dt * 10); q.y = h.dead ? Math.min(0.72, h.deadT * 0.5) : 0; }};
 }

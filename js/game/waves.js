@@ -1,4 +1,5 @@
-// Волны из рунных кругов по всей карте, потом Пастырь (перенос WaveDirector.cs) и лечилки: синие шарики с плюсом.
+// Бой раз в неделю: статуи выходят из рунных кругов по всей карте; перебил всех — выходят другие, в конце Пастырь (перенос WaveDirector.cs). И лечилки: синие шарики с плюсом.
+// В коде группа зовётся wave — игроку это слово не показываем: по сюжету волн нет.
 import {Pawn, Agnec, Mage, Archer} from './enemies.js';
 import {Hive} from './hive.js';
 import {E, PAL} from './fx.js';
@@ -6,7 +7,7 @@ import {add, sub, len, flat, range, clamp01, smooth} from './combat.js';
 const UP = [0, 1, 0];
 //                         Послушники, Агнцы, Исполины, Маги, Лучники
 export const WAVES = [[24, 2, 0, 0, 0], [32, 3, 0, 0, 3], [40, 4, 0, 2, 4], [48, 5, 1, 3, 5], [56, 6, 2, 3, 6]], BOSS_CROWD = [20, 2, 0, 0, 2];
-const HIVE_AT = [0, 0, 60], BREAK = 5;
+const HIVE_AT = [0, 0, 60], BREAK = 2.6;
 const INFO = {pawn: [1.0, 2, PAL.blood, 1], agnec: [1.4, 3, PAL.ember, 2], giant: [2.2, 4.5, PAL.ember, 4], mage: [1.7, 4, PAL.storm, 4], archer: [1.4, 3, PAL.ice, 8], hive: [4.5, 6, PAL.psy, 0]};
 
 export function parsePoints(txt){ const out = []; for (const l of txt.split('\n')){ if (l.length < 5 || l[0] === '#') continue; const a = l.trim().split(' '); out.push({p: [+a[0], +a[1], +a[2]], bits: +a[3]}); } return out; }
@@ -17,7 +18,7 @@ export function makeWaves(G, points, crowd = 1, maxAlive = 70){
     reset(from = 0){ w.st = 'wait'; w.wave = from - 1; w.t = 0; w.clock = 0; w.orders.length = 0; w.boss = null; w.fallen = []; w.start = G.hero.feet.slice(); },
     tick(dt){
       w.t += dt; w.clock += dt; const h = G.hero;
-      if (w.st === 'wait'){ if (w.t > 8 || (w.t > 1.2 && flat(sub(h.feet, w.start)) > 5)) w.next(); }
+      if (w.st === 'wait'){ if (w.t > 3.5 || (w.t > 1.2 && flat(sub(h.feet, w.start)) > 5)) w.next(); }
       else if (w.st === 'break'){ if (w.t > BREAK) w.next(); }
       else if (w.st === 'fight'){ open(); born(); strays(dt); if (w.isBoss && w.boss && w.boss.dead){ w.st = 'fall'; w.t = 0; w.fallT = 1.1; w.orders.length = 0; w.fallen = G.enemies.filter(e => !e.dead).sort((a, b) => len(sub(b.p, HIVE_AT)) - len(sub(a.p, HIVE_AT))); return; } if (!w.orders.length && !G.enemies.length && w.t > 1) cleared(); }
       else if (w.st === 'fall'){ w.fallT -= dt; if (w.fallT <= 0){ w.fallT = 0.07; while (w.fallen.length){ const e = w.fallen.pop(); if (!e.dead){ e.kill(); break; } } if (!w.fallen.length && !G.enemies.length){ w.st = 'won'; w.t = 0; G.onWin(); } } }
@@ -60,7 +61,8 @@ export function makeWaves(G, points, crowd = 1, maxAlive = 70){
       const p = e.p.slice(), sd = Math.random() * 90, I = INFO[kind]; G.fx.play(E.PORTAL_T, (b, t) => E.portal(b, p, t, I[0], I[1], sd, I[2])); w.orders.push({kind, p: points[k].p, at: 0, hp: e.hp, rage: e.enraged}); e.remove(false);
     }
   }
-  function make(o){ const h = G.hero.feet, yaw = Math.atan2(h[0] - o.p[0], h[2] - o.p[2]); let e; if (o.kind === 'pawn'){ e = new Pawn(G, o.p, yaw); e.emerge(2.2, 0.5); } else if (o.kind === 'agnec' || o.kind === 'giant'){ const g = o.kind === 'giant'; e = new Agnec(G, o.p, yaw, g); e.emerge((g ? 4.5 : 3) + 0.3, g ? 0.95 : 0.7); } else if (o.kind === 'mage'){ e = new Mage(G, o.p, yaw); e.emerge(4.3, 0.75); } else if (o.kind === 'archer'){ e = new Archer(G, add(o.p, UP, range(3.5, 6)), yaw); e.emerge(11, 0.85); } else { e = w.boss = new Hive(G, o.p, yaw); e.emerge(7, 1.6); G.onBoss(e); } if (o.hp){ e.hp = o.hp; if (o.rage && e.enrage) e.enrage(); } return e; }
+  // лучник появляется в воздухе: не в стене и не в козырьке
+  function make(o){ const h = G.hero.feet, yaw = Math.atan2(h[0] - o.p[0], h[2] - o.p[2]); let e; if (o.kind === 'pawn'){ e = new Pawn(G, o.p, yaw); e.emerge(2.2, 0.5); } else if (o.kind === 'agnec' || o.kind === 'giant'){ const g = o.kind === 'giant'; e = new Agnec(G, o.p, yaw, g); e.emerge((g ? 4.5 : 3) + 0.3, g ? 0.95 : 0.7); } else if (o.kind === 'mage'){ e = new Mage(G, o.p, yaw); e.emerge(4.3, 0.75); } else if (o.kind === 'archer'){ e = new Archer(G, add(o.p, UP, range(3.5, 6)), yaw); for (let i = 0; i < 16 && G.rays.check(e.center, 1); i++) e.p = add(o.p, [range(-2, 2), range(1, 8), range(-2, 2)]); e.emerge(11, 0.85); } else { e = w.boss = new Hive(G, o.p, yaw); e.emerge(7, 1.6); G.onBoss(e); } if (o.hp){ e.hp = o.hp; if (o.rage && e.enrage) e.enrage(); } return e; }
   w.make = make; return w;
 }
 

@@ -415,7 +415,7 @@ export async function createMap(root, onProgress){
     if (e.pointerType === 'mouse' && canvas.requestPointerLock && document.pointerLockElement !== canvas){ try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_){} }
     if (look.id === -1){ look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.t0 = performance.now(); look.moved = 0; try { canvas.setPointerCapture(e.pointerId); } catch (_){} }
   });
-  function turn(dx, dy, k){ if (fight && fight.on){ if (fight.paused) return; k *= fight.sens; } yaw += dx * k; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k)); }
+  function turn(dx, dy, k){ if (fight && fight.on){ if (fight.paused) return; if (fight.wheel){ fight.wheelMove(dx, dy); return; } k *= fight.sens; } yaw += dx * k; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k)); }
   canvas.addEventListener('pointermove', e => {
     if (!playing && !(fight && fight.on)) return;
     if (document.pointerLockElement === canvas){ turn(e.movementX || 0, e.movementY || 0, 0.0023); return; }

@@ -19,7 +19,7 @@ export function makeGore(rays, big = true){
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
   const puffs = new Ring(big ? 420 : 260, 16);
   const gibs = [], MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
-  const g = {drops, marks, puffs, gibs, splats: [], time: 0, count: 0,
+  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0,
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
     mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.put(p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind); },
     /** Одна капля: летит, шлёпается пятном. */
@@ -74,7 +74,7 @@ export function makeGore(rays, big = true){
   function next(q){ q.hit = arc(q.p0, q.v0, G, 3); }
   function bounce(q){
     const h = q.hit, v = h.v, n = h.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2], e = q.kind === 0 ? 0.22 : 0.36, f = q.kind === 0 ? 0.55 : 0.72; q.a0 += q.w * h.t; q.a = q.a0;
-    if (q.kind === 0 && q.n < 3 && -vn > 1) g.mark(h.p, n, q.size * (1.9 + rnd() * 1.4), 0, g.time, 1 + 0.4 * rnd());
+    if (g.slap && q.n < 2 && -vn > 2) g.slap(h.p, q.kind, q.size, -vn); if (q.kind === 0 && q.n < 3 && -vn > 1) g.mark(h.p, n, q.size * (1.9 + rnd() * 1.4), 0, g.time, 1 + 0.4 * rnd());
     const nv = [(v[0] - n[0] * vn) * f - n[0] * vn * e, (v[1] - n[1] * vn) * f - n[1] * vn * e, (v[2] - n[2] * vn) * f - n[2] * vn * e]; q.n++;
     q.p0 = [h.p[0] + n[0] * (0.03 + q.size * 0.25), h.p[1] + n[1] * (0.03 + q.size * 0.25), h.p[2] + n[2] * (0.03 + q.size * 0.25)]; q.p = q.p0.slice(); q.t0 += h.t; q.w *= 0.5;
     if (n[1] > 0.6 && Math.hypot(...nv) < 1.6 || q.n > 6){ q.rest = true; q.hit = null; return; } q.v0 = nv; next(q); if (!q.hit) return; if (q.hit.t < 0.02){ q.rest = true; q.hit = null; }
