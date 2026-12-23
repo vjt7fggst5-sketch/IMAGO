@@ -1,5 +1,6 @@
 // Скелеты врагов без three.js: разбор GLB, «выпечка» клипов из тех же формул поз, что в бестиарии, и проигрыватель с плавными переходами.
 // Поза врага — по матрице 3×4 на кость (уже умножена на обратную матрицу покоя): точка модели в покое → точка модели сейчас. Модель смотрит на +Z, лево +X.
+import {Life} from './life.js';
 const D2R = Math.PI / 180;
 
 export function parseGlb(buf){
@@ -56,38 +57,48 @@ export function makeSkel(glb){
 const _q = [0, 0, 0];
 export function apply34(M, o, p, out = _q){ const x = p[0], y = p[1], z = p[2]; out[0] = M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3]; out[1] = M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7]; out[2] = M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11]; return out; }
 
+const eul = (o, i, e) => {                                    // углы XYZ в градусах → кватернион (как в three.js)
+  const x = e[0] * D2R / 2, y = e[1] * D2R / 2, z = e[2] * D2R / 2, a = Math.cos(x), b = Math.cos(y), c = Math.cos(z), d = Math.sin(x), f = Math.sin(y), g = Math.sin(z);
+  o[i] = d * b * c + a * f * g; o[i + 1] = a * f * c - d * b * g; o[i + 2] = a * b * g + d * f * c; o[i + 3] = a * b * c - d * f * g;
+};
+/** Поза {кость: [x, y, z]°} → местные повороты всех костей. */
+export function poseQuats(S, P, o, oi = 0){ for (let b = 0; b < S.nb; b++){ const e = P[S.names[b]], k = oi + b * 4; if (e) eul(o, k, e); else { o[k] = o[k + 1] = o[k + 2] = 0; o[k + 3] = 1; } } }
+
 // Клип: fn(t) → {P, off: [x, y, z] к тазу, root: путь вперёд, lift: добавка к высоте, aux}. sole — таблица подошв: стопа ставится на пол.
+// Хранится: q — местные повороты костей по кадрам, o — сдвиг таза. mask — {кость: вес}: клип только для части тела (рёв поверх ходьбы).
 export function bakeClip(S, def, fps = 30){
   const loop = !!def.loop, n = loop ? Math.max(2, Math.round(def.T * fps)) : Math.round(def.T * fps) + 1, st = loop ? def.T / n : 1 / fps, nb = S.nb;
-  const data = new Float32Array(n * nb * 12), root = new Float32Array(n + 1), aux = [], soles = [];
+  const q = new Float32Array(n * nb * 4), o = new Float32Array(n * 3), root = new Float32Array(n + 1), aux = [], soles = [], tmp = new Float32Array(nb * 12);
   if (def.sole) for (const s of ['R', 'L']) for (const [b, p] of def.sole[s]) soles.push(S.pt(b, p));
   let prev = null;
   for (let f = 0; f <= (loop ? n : n - 1); f++){
-    const r = def.fn(f * st), off = (r.off || [0, 0, 0]).slice(), F = f < n ? f : 0, tmp = f < n ? data : new Float32Array(nb * 12), o = f < n ? f * nb * 12 : 0;
-    S.solve(r.P, off, tmp, o);
+    const r = def.fn(f * st), off = (r.off || [0, 0, 0]).slice(), keep = f < n;
     if (soles.length){
-      let low = 1e9, key = 0; const z = soles.map((q, k) => { const v = apply34(tmp, o + q.b * 12, q.p, [0, 0, 0]); if (v[1] < low){ low = v[1]; key = k; } return v[2]; });
-      if (def.ground !== false){ const dy = -low + (r.lift || 0); for (let b = 0; b < nb; b++) tmp[o + b * 12 + 7] += dy; }
+      S.solve(r.P, off, tmp); let low = 1e9, key = 0; const z = soles.map((e, k) => { const v = apply34(tmp, e.b * 12, e.p, [0, 0, 0]); if (v[1] < low){ low = v[1]; key = k; } return v[2]; });
+      if (def.ground !== false) off[1] += -low + (r.lift || 0);
       if (def.walk && prev) root[f] = root[f - 1] + Math.max(0, prev[key] - z[key]);         // опорная стопа не скользит: тело идёт ровно на её ход назад
       prev = z;
     }
+    if (keep){ poseQuats(S, r.P, q, f * nb * 4); o.set(off, f * 3); if (f) for (let b = 0; b < nb; b++){ const i = (f * nb + b) * 4, j = i - nb * 4; if (q[i] * q[j] + q[i + 1] * q[j + 1] + q[i + 2] * q[j + 2] + q[i + 3] * q[j + 3] < 0) for (let e = 0; e < 4; e++) q[i + e] = -q[i + e]; } }
     if (r.root !== undefined) root[f] = r.root;
-    if (r.aux && f < n) aux.push(r.aux);
+    if (r.aux && keep) aux.push(r.aux);
   }
-  return {name: def.name, n, nb, fps: 1 / st, T: loop ? n * st : (n - 1) * st, loop, data, root, aux, events: def.events || [], path: loop ? root[n] : root[n - 1]};
+  let mask = null; if (def.mask){ mask = new Float32Array(nb); for (const k in def.mask) if (k in S.idx) for (const b of S.kids(k)) mask[b] = def.mask[k]; }
+  return {name: def.name, n, nb, fps: 1 / st, T: loop ? n * st : (n - 1) * st, loop, q, o, root, aux, mask, events: def.events || [], path: loop ? root[n] : root[n - 1]};
 }
 
-export class Poser {                                         // проигрыватель: дорожки с весами, события, шаг корня вперёд
-  constructor(skel){ this.S = skel; this.M = new Float32Array(skel.nb * 12); this.tr = []; this.step = 0; this.on = null; }
-  track(c){ for (const t of this.tr) if (t.c === c) return t; return null; }
-  play(c, fade = 0.15, speed = 1, restart = false){          // этот — главный, остальные (кроме ручных) уходят
-    let t = this.track(c); if (!t){ t = {c, t: 0, w: 0, goal: 1, rate: 1, speed, manual: false}; this.tr.push(t); } else if (restart){ if (t.w > 0.25){ this.tr.splice(this.tr.indexOf(t), 1, {...t, ghost: true, goal: 0, rate: 1 / fade}); t = {c, t: 0, w: 0, goal: 1, rate: 1, speed, manual: false}; this.tr.push(t); } else t.t = 0; }
-    t.goal = 1; t.speed = speed; t.manual = false; t.rate = fade > 0 ? 1 / fade : 1e3; if (fade <= 0) t.w = 1;
-    for (const q of this.tr) if (q !== t && !q.manual){ q.goal = 0; q.rate = t.rate; if (fade <= 0) q.w = 0; }
+const ease = w => w * w * (3 - 2 * w);
+export class Poser {                                         // проигрыватель: дорожки с весами, события, шаг корня вперёд; поверх — жизнь (life.js)
+  constructor(skel, life = null){ this.S = skel; this.M = new Float32Array(skel.nb * 12); this.tr = []; this.step = 0; this.on = null; this.life = life; this.q = new Float32Array(skel.nb * 4); this.off = [0, 0, 0]; }
+  track(c){ for (const t of this.tr) if (t.c === c && !t.ghost) return t; return null; }
+  play(c, fade = 0.15, speed = 1, restart = false){          // этот — главный, остальные (кроме ручных и накладных) уходят
+    let t = this.track(c); if (!t){ t = {c, t: 0, w: 0, goal: 1, rate: 1, speed, manual: false}; this.tr.push(t); } else if (restart){ if (t.w > 0.25){ t.ghost = true; t.goal = 0; t.rate = 1 / Math.max(fade, 1e-3); t = {c, t: 0, w: 0, goal: 1, rate: 1, speed, manual: false}; this.tr.push(t); } else t.t = 0; }
+    t.goal = 1; t.speed = speed; t.manual = false; t.rate = fade > 0 ? 1 / fade : 1e3; if (fade <= 0) t.w = 1; if (c.mask) return t;
+    for (const q of this.tr) if (q !== t && !q.manual && !q.c.mask){ q.goal = 0; q.rate = t.rate; if (fade <= 0) q.w = 0; }
     return t;
   }
   hold(c, time, w){ let t = this.track(c); if (!t){ t = {c, t: 0, w: 0, goal: 0, rate: 0, speed: 0, manual: true}; this.tr.push(t); } t.manual = true; t.t = time; t.w = w; }
-  time(c){ const t = this.track(c); return t && !t.ghost ? t.t : -1; }
+  time(c){ const t = this.track(c); return t ? t.t : -1; }
   weight(c){ const t = this.track(c); return t ? t.w : 0; }
   playing(c){ const t = this.track(c); return !!t && t.goal > 0; }
   stop(fade = 0.1){ for (const q of this.tr) if (!q.manual){ q.goal = 0; q.rate = 1 / fade; } }
@@ -96,7 +107,7 @@ export class Poser {                                         // проигрыв
     for (let i = T.length - 1; i >= 0; i--){
       const q = T[i]; if (q.manual) continue;
       q.w += Math.max(-q.rate * dt, Math.min(q.rate * dt, q.goal - q.w)); if (q.w <= 0 && q.goal <= 0){ T.splice(i, 1); continue; }
-      const c = q.c, a = q.t; let b = a + dt * q.speed; const end = c.T;
+      const c = q.c, a = q.t; let b = a + dt * q.speed; const end = c.T; if (c.mask && !c.loop && q.goal > 0 && b > end - 0.2){ q.goal = 0; q.rate = 5; }
       if (!c.loop && b > end) b = end;
       if (!q.ghost && this.on) for (const [te, nm] of c.events) if (te > a && te <= b || (a === 0 && te === 0 && b > 0)) this.on(c, nm);
       const P = x => { const f = Math.min(c.n, x * c.fps), i0 = Math.floor(f), k = f - i0, i1 = Math.min(c.loop ? c.n : c.n - 1, i0 + 1); return c.root[Math.min(i0, c.root.length - 1)] * (1 - k) + c.root[i1] * k; };
@@ -104,14 +115,22 @@ export class Poser {                                         // проигрыв
       q.t = c.loop && b >= end ? b - end : b;
     }
   }
-  /** Собрать позу из дорожек в this.M. */
-  pose(){
-    const M = this.M, T = this.tr; let sum = 0; for (const q of T) sum += q.w; if (sum <= 1e-4) return M; let first = true;
-    for (const q of T){
-      if (q.w <= 1e-3) continue; const c = q.c, D = c.data, L = c.nb * 12, f = Math.max(0, q.t * c.fps); let a = Math.floor(f), k = f - a, b; if (c.loop){ a %= c.n; b = (a + 1) % c.n; } else { a = Math.min(a, c.n - 1); b = Math.min(a + 1, c.n - 1); }
-      const wa = q.w / sum * (1 - k), wb = q.w / sum * k, oa = a * L, ob = b * L;
-      if (first){ for (let i = 0; i < L; i++) M[i] = D[oa + i] * wa + D[ob + i] * wb; first = false; } else for (let i = 0; i < L; i++) M[i] += D[oa + i] * wa + D[ob + i] * wb;
+  /** Собрать позу из дорожек в this.M. dt — сколько прошло (0 — без пружин). */
+  pose(dt = 0){
+    const M = this.M, T = this.tr, Q = this.q, nb = this.S.nb; let sum = 0; for (const q of T) if (!q.c.mask) sum += ease(Math.min(1, q.w)); if (sum <= 1e-4) return M; let first = true; const O = this.off; O[0] = O[1] = O[2] = 0;
+    for (const over of [false, true]) for (const t of T){
+      const c = t.c; if (!!c.mask !== over || t.w <= 1e-3) continue; const D = c.q, L = nb * 4, f = Math.max(0, t.t * c.fps); let a = Math.floor(f), k = f - a, b; if (c.loop){ a %= c.n; b = (a + 1) % c.n; } else { a = Math.min(a, c.n - 1); b = Math.min(a + 1, c.n - 1); }
+      const w = ease(Math.min(1, t.w)) / (over ? 1 : sum), oa = a * L, ob = b * L; if (!over) for (let j = 0; j < 3; j++) O[j] += (c.o[a * 3 + j] * (1 - k) + c.o[b * 3 + j] * k) * w;
+      for (let i = 0; i < L; i += 4){
+        const g = over ? c.mask[i / 4] * w : w; if (g <= 0) continue; const s = D[oa + i] * D[ob + i] + D[oa + i + 1] * D[ob + i + 1] + D[oa + i + 2] * D[ob + i + 2] + D[oa + i + 3] * D[ob + i + 3] < 0 ? -k : k, x = D[oa + i] * (1 - k) + D[ob + i] * s, y = D[oa + i + 1] * (1 - k) + D[ob + i + 1] * s, z = D[oa + i + 2] * (1 - k) + D[ob + i + 2] * s, v = D[oa + i + 3] * (1 - k) + D[ob + i + 3] * s;
+        if (first){ Q[i] = x * g; Q[i + 1] = y * g; Q[i + 2] = z * g; Q[i + 3] = v * g; continue; } const h = Q[i] * x + Q[i + 1] * y + Q[i + 2] * z + Q[i + 3] * v < 0 ? -g : g, r = over ? 1 - g : 1; Q[i] = Q[i] * r + x * h; Q[i + 1] = Q[i + 1] * r + y * h; Q[i + 2] = Q[i + 2] * r + z * h; Q[i + 3] = Q[i + 3] * r + v * h;
+      }
+      first = false; if (over) this.unit();
     }
-    return M;
+    this.unit(); this.finish(dt); return M;
   }
+  unit(){ const Q = this.q; for (let i = 0; i < Q.length; i += 4){ const l = 1 / (Math.hypot(Q[i], Q[i + 1], Q[i + 2], Q[i + 3]) || 1); Q[i] *= l; Q[i + 1] *= l; Q[i + 2] *= l; Q[i + 3] *= l; } }
+  finish(dt){ if (!this.life) this.life = new Life(this.S, {look: 0, lean: 0, hit: 0, noise: 0, s: []}); this.life.dt = dt; this.life.solve(this.q, this.off, this.M); }
+  /** Поза углами, без клипов (Пастырь): {кость: [x, y, z]°} и сдвиг таза. */
+  set(P, off, dt){ poseQuats(this.S, P, this.q); this.off[0] = off[0]; this.off[1] = off[1]; this.off[2] = off[2]; this.finish(dt); }
 }

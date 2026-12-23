@@ -2,6 +2,8 @@
 // Атаки: молния (шаг назад, сжаться, рывок левой стороной — палец на цель), мраморная стена (руки снизу вверх — стена
 // встаёт в такт), лечащая аура с плюсиками; во второй фазе (меньше половины здоровья) — магический кулак: увеличенная
 // голубая полупрозрачная копия его кулака; лечить больше не может.
+import {makeLive} from './live.js';
+import {Vector3} from 'three';
 import * as THREE from 'three';
 import {A, BONES, stance, walk, lightning, wall, heal, fist} from '../anim/mage-anim.js';
 import {loadModel, fetchBuffer, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
@@ -63,6 +65,7 @@ function fistShape(buf){
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('mage', onProgress);
   const REST = restDirs(A.REST);
+  const live = makeLive(B, BONES, 'mage'), eyeAt = new Vector3(), lookAt = () => { if (!ctx.camera) return null; eyeAt.copy(ctx.camera.position); model.worldToLocal(eyeAt); return [eyeAt.x, eyeAt.y, eyeAt.z]; };
   const hipsRest = B.Hips.position.clone();
   const tip = {L: new THREE.Vector3(...A.TIPS.Index_L), R: new THREE.Vector3(...A.TIPS.Index_R)};
 
@@ -123,7 +126,7 @@ export async function create(ctx, onProgress){
         const f = {lightning, wall, heal, fist}[act.type];
         Pa = f(act.u, tStand);
       }
-      applyPoses(B, BONES, [[Pa, 1 - ww], [Pw, ww]]);
+      applyPoses(B, BONES, [[Pa, 1 - ww], [Pw, ww]]); live(dt, lookAt());
       jointOpen(B, REST, uOpen);
       B.Hips.position.set(hipsRest.x + sxs * (1 - ww) + sxw * ww, hipsRest.y, hipsRest.z);   // стопы стоят, пока он покачивается
       // самая низкая точка подошвы на полу; в ходьбе пол едет вместе с опорной стопой — ноги не скользят

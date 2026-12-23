@@ -38,10 +38,9 @@ export class Hive extends Enemy {
     this.t += dt; const t = this.t; let P, off; if (this.trans >= 0) [P, off] = transition(this.trans, t); else { const [P1, o1] = hover1(t), [P2, o2] = hover2(t); P = blend(P1, P2, this.w2); off = [0, 1, 2].map(i => o1[i] + (o2[i] - o1[i]) * this.w2); }
     let k = 0; if (this.atk){ const u = this.atk.t / this.atk.dur, up = this.atk.type === 'up' ? 0.16 : 0.2; k = u < up ? smooth(u / up) : u > 0.7 ? smooth((1 - u) / 0.3) : 1; P = blend(P, this.atk.type === 'temples' ? temples(this.w2) : armUp(this.w2, this.atk.side), k); } this.glow = this.atk ? clamp01((k - 0.6) / 0.4) : 0;
     if (this.trans < 0){ P = addP({...P}, hit(this.hitT)); if (this.phase === 2){ const C = Math.cos(this.yaw), S = Math.sin(this.yaw), v = this.v; let l = [-C * v[0] + S * v[2], v[1], S * v[0] + C * v[2]]; const m = len(l); if (m > 4) l = l.map(x => x * 4 / m); addP(P, lean(l[0], l[1], l[2])); } }
-    const j = this.jolt; if (Math.abs(j[0]) + Math.abs(j[2]) > 0.3){ const C = Math.cos(this.yaw), S = Math.sin(this.yaw), ax = -C * j[0] + S * j[2], az = S * j[0] + C * j[2]; P = addP({...P}, {Spine: [-ax * 0.3, 0, -az * 0.3], Chest: [-ax * 0.3, 0, -az * 0.3]}); }
-    if (!this.M) this.poser = {M: this.M = new Float32Array(this.K.S.nb * 12)}; this.K.S.solve(P, off, this.M);
+    this.poser.set(P, off, dt); this.M = this.poser.M;
   }
-  animate(dt){ const j = this.jolt, v = this.joltV; for (let i = 0; i < 3; i += 2){ v[i] += (-j[i] * 160 - v[i] * 14) * dt; j[i] = Math.max(-22, Math.min(22, j[i] + v[i] * dt)); } this.poseNow(dt); }
+  animate(dt){ this.feel(dt); this.poseNow(dt); }
   tick(dt){
     for (let i = this.debris.length - 1; i >= 0; i--) this.fly1(this.debris[i], dt, i); if (!this.base(dt)){ this.animate(dt); return; } const G = this.G, h = G.hero, to = sub(h.feet, this.p), dist = flat(to); this.hitT += dt;
     if (!this.alerted && h.alive){ this.seen = this.sees(55) ? this.seen + dt : 0; if (this.seen > 0.4 || dist < 20) this.alert(); }

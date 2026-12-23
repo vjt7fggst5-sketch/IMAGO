@@ -1,5 +1,14 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.8.0', date: '24 December 2026', items: [
+    'All enemy animations were redone: every strike has a wind-up, a burst and a recoil, and the body moves in a wave — hips, shoulders, arms, hands',
+    'Enemies feel alive: they look at you, lean when running and turning, their bodies sway on their own, and no two move the same',
+    'Bodies react to hits from the side you hit. A heavy blow knocks an Acolyte off his stride',
+    'Acolytes run in three different ways, climb out of the ground on their hands, and flail in the air when thrown',
+    'The Lamb roars when he notices you and when he goes berserk. His steps raise dust, and he shuffles his feet instead of spinning in place',
+    'The Mage points exactly where the lightning will strike',
+    'New bestiary buttons for the Acolyte: "Climbs out" and "Staggers"',
+  ]},
   {v: '2.7.0', date: '24 December 2026', items: [
     'Every special effect is rebuilt. Fire, smoke and dust are volumetric: they billow, catch the sunset and settle softly against floors and walls.',
     'Enemy spawns: a rune circle races across the ground, it caves in to a burning shaft, and a red-hot statue rises from the fire and cools before your eyes.',

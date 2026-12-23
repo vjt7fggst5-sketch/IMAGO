@@ -3,6 +3,7 @@
 // бедро/плечо вперёд — −pitch; колено +, локоть −; левое плечо назад — +yaw; крен вправо — +roll;
 // пальцы к ладони — roll = −sg·угол. Ноги — углы бедра и стопы от вертикали мира: Thigh = th − hips, Foot = fg − th − kn.
 export const A = {"SOLE":{"R":[["Foot_R",[-0.04448,-0.47547,0.14548]],["Foot_R",[-0.06689,-0.47547,0.2188]],["Toe_R",[-0.0426,-0.08564,0.13933]]],"L":[["Foot_L",[0.0446,-0.47171,0.14588]],["Foot_L",[0.06689,-0.47171,0.2188]],["Toe_L",[0.04258,-0.08187,0.13927]]]},"REST":{"UpperArm_R":[-0.23021,-0.97163,-0.05417],"UpperArm_L":[0.26733,-0.95905,-0.09357],"Thigh_R":[-0.05602,-0.99785,-0.03395],"Thigh_L":[0.05602,-0.99785,-0.03395]},"TIPS":{"Index_L":[-0.032,-0.2318,0.0261],"Index_R":[0.0192,-0.231,0.0414]},"WALK_T":1.9,"THIGH":[[0.0,-26],[0.1,-22],[0.25,-9],[0.4,9],[0.5,17],[0.6,12],[0.7,-6],[0.8,-22],[0.88,-30],[0.95,-29]],"KNEE":[[0.0,16],[0.08,30],[0.2,25],[0.35,19],[0.45,22],[0.55,46],[0.65,78],[0.74,86],[0.83,58],[0.92,20]],"FOOTG":[[0.0,-12],[0.08,0],[0.28,0],[0.4,12],[0.5,28],[0.6,34],[0.68,22],[0.8,2],[0.92,-10]],"TOE":[[0.0,-6],[0.08,0],[0.32,0],[0.42,-9],[0.5,-20],[0.58,-30],[0.64,-14],[0.72,0],[0.9,-6]],"LIGHTNING_T":2.4,"LIGHTNING_HIT":0.97,"WALL_T":2.5,"WALL_HIT":0.72,"HEAL_T":3.2,"FIST_T":1.95,"FIST_HIT":0.93,"SWAY_T":5.6,"NOD_T":3.7,"LOOK_T":8.3,"TH_W":2.33,"KNEE_W":-4.62,"SWAY_X":-0.057,"WALL_RISE":0.45,"FIST_CURL":[115.0,112.0,60.0]};
+import {flow, local} from './flow.js';
 export const BONES = ['Hips','Spine','Chest','Neck','Head','Clavicle_R','UpperArm_R','ForeArm_R','Hand_R','Clavicle_L','UpperArm_L','ForeArm_L','Hand_L',
   'Thigh_R','Shin_R','Foot_R','Toe_R','Thigh_L','Shin_L','Foot_L','Toe_L','Index_R','Fingers_R','Thumb_R','Index_L','Fingers_L','Thumb_L','Fingers2_R','Fingers2_L'];
 const TAU = Math.PI * 2;
@@ -75,23 +76,8 @@ export function walk(t){
   return [P, 0.03 * s];
 }
 
-function keyed(keys, u){
-  if (u <= keys[0][0]) return keys[0][1];
-  for (let i = 0; i < keys.length - 1; i++){
-    const [t0, Aa] = keys[i], [t1, Bb, mode] = keys[i + 1];
-    if (u <= t1){
-      const x = (u - t0) / (t1 - t0);
-      const k = mode === 'snap' ? 1 - Math.pow(1 - x, 3) : mode === 'whip' ? x * x * x * (x * (6 * x - 15) + 10) : smooth(x);  // whip: разгон и торможение
-      const out = {};
-      for (const n of new Set([...Object.keys(Aa), ...Object.keys(Bb)])){
-        const a = Aa[n] || [0, 0, 0], b = Bb[n] || [0, 0, 0];
-        out[n] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-      }
-      return out;
-    }
-  }
-  return keys[keys.length - 1][1];
-}
+// движение проходит сквозь позы без остановок, корпус опережает руки, пальцы — последними (flow.js); 'snap' — резкая остановка в цели
+const keyed = (keys, u) => flow(keys.map(([t, P, m]) => [t, P, m === 'snap' ? 'hit' : undefined]), u, 0.85);
 const merge = (P, D) => Object.assign({}, P, D);
 
 // замах молнии: правая нога назад, сильнее сгибается, торс назад-вправо — сжимается, будто хочет отвернуться
@@ -106,12 +92,14 @@ function coilPose(depth){
   legs(P, hp, 'R', 24 + 4 * depth, 34 + 6 * depth, 18, -24, -3);
   return P;
 }
+const point = (P, down, yaw) => local([P.Hips, P.Spine, P.Chest, P.Clavicle_L], [-90 + down, 0, yaw]);
 // удар: резко левую сторону торса вперёд и в тот же миг левую руку вперёд, указательный палец на цель
 function strikePose(){
   const hp = 16;
   const P = {Hips: [hp, -10, -2], Spine: [12, -14, -2], Chest: [8, -16, -1], Neck: [-6, 8, 0], Head: [-12, 14, 0],
              Clavicle_L: [0, -14, 10], UpperArm_L: [-112, 6, 4], ForeArm_L: [-4, 0, 0], Hand_L: [-6, 0, 0],
              Clavicle_R: [0, 8, -4], UpperArm_R: [28, 0, -14], ForeArm_R: [-30, 0, 0], Hand_R: [12, 0, -3]};
+  P.UpperArm_L = point(P, 3, -2);      // рука ровно на цель, как бы ни был развёрнут корпус
   fingers(P, 'L', 1, 90, 0, 15); fingers(P, 'R', -1, 30, 18, 8);
   legs(P, hp, 'L', -20, 32, 0, 0, 3);
   legs(P, hp, 'R', 26, 30, 20, -26, -3);
@@ -119,9 +107,9 @@ function strikePose(){
 }
 export function lightning(u, t){
   const [base] = stance(t), S = strikePose(), hold = Object.assign({}, S);
-  hold.Hips = [S.Hips[0] - 2, S.Hips[1], S.Hips[2]];
-  return keyed([[0, base, 'smooth'], [0.45, coilPose(0.6), 'smooth'], [0.85, coilPose(1.0), 'smooth'],
-                [0.97, S, 'snap'], [1.35, hold, 'smooth'], [A.LIGHTNING_T, base, 'smooth']], u);
+  hold.Hips = [S.Hips[0] - 2, S.Hips[1], S.Hips[2]]; const over = Object.assign({}, S, {Hips: [S.Hips[0] + 5, S.Hips[1] - 5, S.Hips[2]], Spine: [15, -18, -2], Chest: [11, -20, -1], Hand_L: [6, 0, 0], UpperArm_R: [40, 0, -18]}); over.UpperArm_L = point(over, 8, -4);
+  return keyed([[0, base, 'smooth'], [0.42, coilPose(0.8), 'smooth'], [0.86, coilPose(1.25), 'smooth'],
+                [0.97, S, 'snap'], [1.10, over, 'smooth'], [1.35, hold, 'smooth'], [A.LIGHTNING_T, base, 'smooth']], u);
 }
 // стена: низко наклоняется, руки к полу ладонями вверх — и тяжело ведёт их снизу вверх, выпрямляясь;
 // стена встаёт ровно в такт рукам (WALL_HIT … WALL_HIT + WALL_RISE, то же сглаживание)

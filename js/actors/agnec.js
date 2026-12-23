@@ -1,5 +1,7 @@
 // Агнец: игровая ходьба, стойка с дыханием, вытягивание рук; атаки — удар об пол (волна по полу), бросок куска мрамора,
 // таран (бег напролом). Переключатель «Исполин» — тот же Агнец в полтора раза больше.
+import {makeLive} from './live.js';
+import {Vector3} from 'three';
 import * as THREE from 'three';
 import {A, BONES, walkPose, idlePose, reachPose} from '../anim/agnec-anim.js';
 import {agnecSlam, agnecThrow, agnecCharge, agnecChargePath, AG_SLAM_T, AG_SLAM_HIT, AG_THROW_T, AG_THROW_GRAB, AG_THROW_HIT,
@@ -38,6 +40,7 @@ function chunkGeometry(seed){
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('agnec', onProgress);
   const REST = restDirs(A.REST);
+  const live = makeLive(B, BONES, 'agnec'), eyeAt = new Vector3(), lookAt = () => { if (!ctx.camera) return null; eyeAt.copy(ctx.camera.position); model.worldToLocal(eyeAt); return [eyeAt.x, eyeAt.y, eyeAt.z]; };
   const hipsRest = B.Hips.position.clone();
   const W = {walk: 1, idle: 0, reach: 0};
   let mode = 'walk', tWalk = 0, tIdle = 0, tReach = 0, giant = false, scale = 1;
@@ -115,7 +118,7 @@ export async function create(ctx, onProgress){
       const ps = [[walkPose(tWalk), W.walk / sum], [idlePose(tIdle), W.idle / sum], [reachPose(tReach, tIdle), W.reach / sum]];
       const poses = ps.map(([[P], w]) => [P, w * (1 - ws)]);
       if (atkPose && ws > 0) poses.push([atkPose, ws]);
-      applyPoses(B, BONES, poses);
+      applyPoses(B, BONES, poses); live(dt, lookAt());
       let sx = 0; for (const [[, s], w] of ps) sx += s * w;
       jointOpen(B, REST, uOpen);
       B.Hips.position.set(hipsRest.x + sx * (1 - ws), hipsRest.y, hipsRest.z);

@@ -29,34 +29,36 @@ export function look(t, per, seed, turn){
 }
 
 export function stancePose(time){
-  const b = Math.sin(time * TAU / 0.9), sw = Math.sin(time * TAU / 2.3);
+  const b = Math.sin(time * TAU / 0.9), b1 = Math.sin(time * TAU / 0.9 - 0.7), sw = Math.sin(time * TAU / 2.3), sl = Math.sin(time * TAU / 2.3 - 0.8);
   const ly = look(time, 1.05, 3, 0.16), lp = look(time, 1.6, 2, 0.35);
-  const hp = 16 + 1 * b, P = {};
-  P.Hips = [hp, 0, 0];
-  P.Spine = [9 + 1.5 * b, 5 * sw, 2 * sw];
-  P.Chest = [7 + 2 * b, -2 * sw, 0];
-  P.Neck = [-16 - 1 * b + 3 * lp, 7 * ly, 3];
-  P.Head = [-12 + 4 * lp, 16 * ly, 12 - 2 * sw];
+  const hp = 22 + 1.5 * b, hy = 6 * sw, hr = 4 * sw, P = {};
+  P.Hips = [hp, hy, hr];
+  P.Spine = [14 + 2 * b1, -2 * sl, -1.5 * sl];
+  P.Chest = [10 + 4 * b1, -5 * sl, -1 * sl];
+  P.Neck = [-22 - 2 * b + 3 * lp, 8 * ly, 3 - 2 * sl];
+  P.Head = [-19 - 1.5 * b1 + 5 * lp, 18 * ly, 9 + 5 * ly];
   for (const side of ['L', 'R']){
     const sg = side === 'L' ? 1 : -1;
     let [th, kn, fg, to] = A.STANCE[side];
     if (side === 'R') kn = A.STANCE_KNEE_R;
-    P['Thigh_' + side] = [th - hp, 0, sg * 7];
-    P['Shin_' + side] = [kn, 0, 0];
-    P['Foot_' + side] = [fg - th - kn, 0, 0];
+    const k = sg * sw * 5 + 6;                         // вес переходит: одна нога подседает, другая выпрямляется; стопы на месте
+    P['Thigh_' + side] = [th - k * 0.55 - hp, -hy, sg * 8 - hr];
+    P['Shin_' + side] = [kn + k * 1.1, 0, 0];
+    P['Foot_' + side] = [fg - (th - k * 0.55) - (kn + k * 1.1), 0, 0];
     P['Toe_' + side] = [to, 0, 0];
-    const ph = side === 'L' ? 0 : 1.7;
-    P['Clavicle_' + side] = [0, -sg * 7, sg * (10 + 1.5 * b)];
-    P['UpperArm_' + side] = [-24 + 3 * b + 4 * Math.sin(time * 1.9 + ph), -sg * 12, sg * (7 + 2 * b)];
-    P['ForeArm_' + side] = [-58 - 6 * Math.sin(time * 1.3 + ph), -sg * 10, 0];
-    P['Hand_' + side] = [-8 + 3 * Math.sin(time * 2.1 + ph), 0, -sg * 6];
+    const ph = side === 'L' ? 0 : 1.7, w = Math.sin(time * 1.9 + ph), w2 = Math.sin(time * 1.9 + ph - 0.9), w3 = Math.sin(time * 1.9 + ph - 1.7);
+    P['Clavicle_' + side] = [0, -sg * 9, sg * (12 + 4 * b1)];
+    P['UpperArm_' + side] = [-34 + 4 * b1 + 9 * w, -sg * 14, sg * (14 + 3 * b1)];
+    P['ForeArm_' + side] = [-62 - 13 * w2, -sg * 10, 0];
+    P['Hand_' + side] = [-6 + 16 * w3, 0, -sg * 8];
   }
   return [P, 0, null];   // null: таз ставится на пол по самой низкой точке подошвы
 }
 
 // собранный безумный спринт: всё работает вперёд-назад рядом с телом, без тряски
 // бешеный спринт на цель: корпус завален вперёд, голова держит цель, нога уходит далеко назад, руки тянутся вперёд
-export function runPose(time){
+// v — повадка: 0 — собранный спринт, 1 — стелется к земле и загребает руками, 2 — несётся, раскинув руки, голова набок. В толпе бегут вперемешку.
+export function runPose(time, v = 0){
   const p = pmod(time / A.RUN_T);
   const c = Math.cos(TAU * p), s = Math.sin(TAU * p), c2 = Math.cos(2 * TAU * p);
   const Ln = A.LEAN, Ar = A.ARM;
@@ -81,6 +83,13 @@ export function runPose(time){
     P['UpperArm_' + side] = [Ar[3] + Ar[4] * ca, 0, sg * 5];
     P['ForeArm_' + side] = [-(Ar[5] + Ar[6] * cf), -sg * 6, 0];                // впереди локоть раскрыт — тянется к цели
     P['Hand_' + side] = [-6 + 6 * Math.sin(TAU * (p - 0.15 + off)), 0, 0];
+  }
+  if (v === 1){
+    P.Spine = [P.Spine[0] + 12, 9 * c, -3 * s]; P.Chest = [P.Chest[0] + 8, 8 * c, -3 * s]; P.Neck = [P.Neck[0] - 10, -5 * c, 2 * s]; P.Head = [P.Head[0] - 9, -5 * c, 3 * s];
+    for (const [side, off] of [['L', 0], ['R', 0.5]]){ const sg = side === 'L' ? 1 : -1, ca = Math.cos(TAU * (p - 0.02 + off)), cf = Math.cos(TAU * (p - 0.16 + off)), ch = Math.cos(TAU * (p - 0.24 + off)); P['Clavicle_' + side] = [0, -sg * (6 + 10 * ca), sg * (6 + 6 * ca)]; P['UpperArm_' + side] = [-78 - 46 * ca, -sg * 6, sg * (12 + 8 * ca)]; P['ForeArm_' + side] = [-26 + 20 * cf, -sg * 4, 0]; P['Hand_' + side] = [-16 + 34 * ch, 0, 0]; }
+  } else if (v === 2){
+    P.Spine = [P.Spine[0] - 3, 12 * c, -5 * s]; P.Chest = [P.Chest[0] - 4, 11 * c, -4 * s]; P.Neck = [P.Neck[0] + 3, -8 * c, 7 + 3 * s]; P.Head = [P.Head[0] + 3, -8 * c, 10 + 5 * s];
+    for (const [side, off] of [['L', 0], ['R', 0.5]]){ const sg = side === 'L' ? 1 : -1, ca = Math.cos(TAU * (p - 0.05 + off)), cf = Math.cos(TAU * (p - 0.18 + off)), ch = Math.cos(TAU * (p - 0.28 + off)); P['Clavicle_' + side] = [0, sg * 6 * ca, sg * (14 + 5 * ca)]; P['UpperArm_' + side] = [-10 - 44 * ca, -sg * 8, sg * (48 - 14 * ca)]; P['ForeArm_' + side] = [-44 + 30 * cf, -sg * 6, 0]; P['Hand_' + side] = [8 + 26 * ch, 0, 0]; }
   }
   const dy = A.RUN_Y0 + A.RUN_A * Math.cos(4 * Math.PI * (p - A.RUN_PH));   // высота таза задана кривой, не «самой низкой точкой»
   return [P, 0.01 * s, dy];

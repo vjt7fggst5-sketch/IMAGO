@@ -16,26 +16,29 @@ function human(S, torso, head, limb, headMul){
   for (const s of ['L', 'R']){ L('UpperArm_' + s, 'ForeArm_' + s, limb); L('ForeArm_' + s, 'Hand_' + s, limb * 0.85); L('Thigh_' + s, 'Shin_' + s, limb * 1.2); L('Shin_' + s, 'Foot_' + s, limb); }
   return v;
 }
-const atkClip = (S, name, fn, T, hit, sole) => bakeClip(S, {name, T, sole, events: [[hit, 'hit']], fn: u => { const [P, fwd, lift] = fn(u); return {P, root: fwd, lift}; }});
+const atkClip = (S, name, fn, T, hit, sole) => bakeClip(S, {name, T, sole, events: [[hit, 'hit']], fn: u => { const [P, fwd, lift] = fn(u); return {P, root: fwd, lift}; }}, 60);
 
 export function makeKinds(glbs){
   const K = {}, sk = n => makeSkel(glbs[n]);
   { // ---- Послушник
     const S = sk('pawn'), sole = PA.A.SOLE, c = {};
     c.stance = bakeClip(S, {name: 'stance', T: 6.9, loop: true, sole, fn: t => ({P: PA.stancePose(t)[0]})});      // 6,9 с = 3 покачивания; дыхание почти в такт
-    c.run = bakeClip(S, {name: 'run', T: PA.A.RUN_T, loop: true, fn: t => { const [P, sx, dy] = PA.runPose(t); return {P, off: [sx, dy, 0]}; }}, 50);
+    for (const v of [0, 1, 2]) c[v ? 'run' + v : 'run'] = bakeClip(S, {name: v ? 'run' + v : 'run', T: PA.A.RUN_T, loop: true, fn: t => { const [P, sx, dy] = PA.runPose(t, v); return {P, off: [sx, dy, 0]}; }}, 50);
+    const strike = (name, fn) => bakeClip(S, {name, T: MV.PAWN_STRIKE_T, sole, walk: true, events: [[MV.PAWN_STRIKE_HIT, 'hit']], fn: u => { const [P, , lift] = fn(u); return {P, lift}; }}, 60);      // шаг — по опорной ноге, стопа не скользит
+    c.rise = bakeClip(S, {name: 'rise', T: MV.PAWN_RISE_T, sole, fn: u => ({P: MV.pawnRise(u)})}, 40); c.stagger = bakeClip(S, {name: 'stagger', T: MV.PAWN_STAG_T, sole, fn: u => ({P: MV.pawnStagger(u)})}, 40); c.air = bakeClip(S, {name: 'air', T: MV.PAWN_AIR_T, loop: true, sole, fn: u => ({P: MV.pawnAir(u)})}, 40);
     c.leap = atkClip(S, 'leap', MV.pawnAttack, MV.PAWN_ATTACK_T, MV.PAWN_ATTACK_HIT, sole);
-    c.swipeR = atkClip(S, 'swipeR', MV.pawnSwipeR, MV.PAWN_STRIKE_T, MV.PAWN_STRIKE_HIT, sole); c.swipeL = atkClip(S, 'swipeL', MV.pawnSwipeL, MV.PAWN_STRIKE_T, MV.PAWN_STRIKE_HIT, sole); c.overhead = atkClip(S, 'overhead', MV.pawnOverhead, MV.PAWN_STRIKE_T, MV.PAWN_STRIKE_HIT, sole);
+c.swipeR = strike('swipeR', MV.pawnSwipeR); c.swipeL = strike('swipeL', MV.pawnSwipeL); c.overhead = strike('overhead', MV.pawnOverhead);
     const vols = human(S, 0.34, 0.2, 0.09, 2); K.pawn = {S, clips: c, vols, bound: 1.35, runV: PA.A.RUN_V, bend: ['Spine', 'Chest', 'Head']};
   }
   { // ---- Агнец и Исполин
     const S = sk('agnec'), sole = AA.A.SOLE, c = {};
     c.idle = bakeClip(S, {name: 'idle', T: 12.6, loop: true, sole, fn: t => { const [P, sx] = AA.idlePose(t * (9 * 1.4) / 12.6); return {P, off: [sx, 0, 0]}; }}, 15);
     c.walk = bakeClip(S, {name: 'walk', T: AA.A.WALK_T, loop: true, sole, walk: true, fn: t => { const [P, sx] = AA.walkPose(t); return {P, off: [sx, 0, 0]}; }}, 40);
-    c.slam = bakeClip(S, {name: 'slam', T: MV.AG_SLAM_T, sole, events: [[MV.AG_SLAM_HIT, 'hit']], fn: u => ({P: MV.agnecSlam(u)})});
-    c.throw = bakeClip(S, {name: 'throw', T: MV.AG_THROW_T, sole, events: [[MV.AG_THROW_GRAB, 'grab'], [MV.AG_THROW_HIT, 'throw']], fn: u => ({P: MV.agnecThrow(u)})});
+    c.slam = bakeClip(S, {name: 'slam', T: MV.AG_SLAM_T, sole, events: [[MV.AG_SLAM_HIT, 'hit']], walk: true, fn: u => ({P: MV.agnecSlam(u)})}, 40); c.roar = bakeClip(S, {name: 'roar', T: MV.AG_ROAR_T, mask: {Spine: 0.9}, fn: u => ({P: MV.agnecRoar(u)})}, 40);
+    c.throw = bakeClip(S, {name: 'throw', T: MV.AG_THROW_T, sole, events: [[MV.AG_THROW_GRAB, 'grab'], [MV.AG_THROW_HIT, 'throw']], walk: true, fn: u => ({P: MV.agnecThrow(u)})}, 40);
     c.charge = bakeClip(S, {name: 'charge', T: MV.AG_CHARGE_T, sole, events: [[MV.AG_CHARGE_GO, 'go'], [MV.AG_CHARGE_STOP, 'stop']], fn: u => ({P: MV.agnecCharge(u), root: MV.agnecChargePath(u)})}, 50);
-    K.agnec = {S, clips: c, vols: human(S, 0.5, 0.25, 0.14, 2), bound: 2.2, handR: S.pt('Hand_R', [0, -0.2, 0.05]), handL: S.pt('Hand_L', [0, -0.2, 0.05]), bend: ['Spine', 'Chest', 'Head']};
+    c.rise = bakeClip(S, {name: 'rise', T: MV.PAWN_RISE_T, sole, fn: u => ({P: MV.agnecRise(u)})}, 40);
+    K.agnec = {S, foot: [S.pt('Foot_L', [0, -0.25, 0.1]), S.pt('Foot_R', [0, -0.25, 0.1])], clips: c, vols: human(S, 0.5, 0.25, 0.14, 2), bound: 2.2, handR: S.pt('Hand_R', [0, -0.2, 0.05]), handL: S.pt('Hand_L', [0, -0.2, 0.05]), bend: ['Spine', 'Chest', 'Head']};
   }
   { // ---- Маг
     const S = sk('mage'), A = MA.A, sole = A.SOLE, c = {}, foot = sole.L.map(([b, p]) => S.pt(b, p)), M = new Float32Array(S.nb * 12);
@@ -44,6 +47,7 @@ export function makeKinds(glbs){
     c.walk = bakeClip(S, {name: 'walk', T: A.WALK_T, loop: true, sole, walk: true, fn: t => { const [P, sx] = MA.walk(t); return {P, off: [sx, 0, 0]}; }});
     const act = (name, fn, T, events) => { let ref = null; c[name] = bakeClip(S, {name, T, sole, events, fn: u => { const P = fn(u, u), f = footAt(P); ref = ref || f; return {P, off: [ref[0] - f[0], 0, ref[1] - f[1]]}; }}); };
     act('lightning', MA.lightning, A.LIGHTNING_T, [[A.LIGHTNING_HIT, 'hit']]); act('wall', MA.wall, A.WALL_T, [[A.WALL_HIT, 'hit']]); act('heal', MA.heal, A.HEAL_T, [[0.55, 'on'], [2.6, 'off']]); act('fist', MA.fist, A.FIST_T, [[A.FIST_HIT, 'hit']]);
+    { const u0 = A.WALL_HIT - 0.1; act('rise', u => MA.wall(Math.min(A.WALL_T, u0 + u), u), A.WALL_T - u0, []); }      // встаёт из провала, поднимая себя руками
     K.mage = {S, clips: c, vols: human(S, 0.3, 0.22, 0.1, 2), bound: 2.6, tipL: S.pt('Index_L', A.TIPS.Index_L), handL: S.pt('Hand_L'), handR: S.pt('Hand_R'), head: S.pt('Head', [0, 0.1, 0]), bend: ['Spine', 'Chest', 'Head']};
   }
   { // ---- Лучник

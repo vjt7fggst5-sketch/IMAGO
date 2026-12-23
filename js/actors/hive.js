@@ -1,5 +1,7 @@
 // Пастырь (Hive Mind): фаза 1 — висит за шкирку и управляет Пешками; три куска мрамора откалываются от головы,
 // под ними пульсирует мясо; на третьем — рывок назад, слетает вся скорлупа, фаза 2 — летает и спамит атаками.
+import {makeLive} from './live.js';
+import {Vector3} from 'three';
 import * as THREE from 'three';
 import {A, BONES, hover1, hover2, temples, armUp, hit, transition, lean} from '../anim/hive-anim.js';
 import * as E from '../fx/energy.js';
@@ -13,6 +15,7 @@ const SPAM = [['temples'], ['up', 'R'], ['up', 'L'], ['temples'], ['up', 'L'], [
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('hive', onProgress);
   const REST = restDirs(A.REST);
+  const live = makeLive(B, BONES, 'hive'), eyeAt = new Vector3(), lookAt = () => { if (!ctx.camera) return null; eyeAt.copy(ctx.camera.position); model.worldToLocal(eyeAt); return [eyeAt.x, eyeAt.y, eyeAt.z]; };
   const hipsRest = B.Hips.position.clone();
 
   // ---- скорлупа головы и мясо под ней
@@ -196,7 +199,7 @@ export async function create(ctx, onProgress){
       if (atk){ k = atkK(atk); P = blendPose(P, atk.type === 'temples' ? temples(w2) : armUp(w2, atk.side), k); }
       if (trans < 0) addPose(P, hit(hitT));
       if (phase === 2 && trans < 0) addPose(P, lean(vel.x, vel.y, vel.z));
-      applyPoses(B, BONES, [[P, 1]]);
+      applyPoses(B, BONES, [[P, 1]]); live(dt, lookAt());
       jointOpen(B, REST, uOpen);
       B.Hips.position.set(hipsRest.x + off[0], hipsRest.y + off[1], hipsRest.z + off[2]);
       model.updateMatrixWorld(true);

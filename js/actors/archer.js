@@ -1,6 +1,8 @@
 // Лучник: большой Агнец с двумя гранёными мраморными крыльями и красной повязкой на глазах. Всё время в воздухе:
 // парит, летает с креном, стреляет из невидимого лука энергетическими стрелами (одиночный выстрел и залп из трёх),
 // уходит рывком вбок; сбитый — падает, жёстко приземляется и снова взлетает. Здоровья средне: сбивается прыжком или издалека.
+import {makeLive} from './live.js';
+import {Vector3} from 'three';
 import * as THREE from 'three';
 import {A, BONES, flapShape, hover, fly, shot, volley, dash, down, bob, smooth} from '../anim/archer-anim.js';
 import {loadModel, applyPoses, jointOpen, restDirs} from '../shared.js';
@@ -32,6 +34,7 @@ function facetShade(mat, amb){
 export async function create(ctx, onProgress){
   const {model, B, uOpen, gltf} = await loadModel('archer', onProgress);
   const REST = restDirs(A.REST);
+  const live = makeLive(B, BONES, 'archer'), eyeAt = new Vector3(), lookAt = () => { if (!ctx.camera) return null; eyeAt.copy(ctx.camera.position); model.worldToLocal(eyeAt); return [eyeAt.x, eyeAt.y, eyeAt.z]; };
   const hipsRest = B.Hips.position.clone();
   model.traverse(o => {
     if (!o.isMesh) return;
@@ -127,6 +130,7 @@ export async function create(ctx, onProgress){
         applyPoses(B, BONES, [[Ph, 1]]);
         off = oh;
       }
+      live(dt, lookAt());
       jointOpen(B, REST, uOpen);
       // ---- где он: парит у точки, летает восьмёркой, рывок — смещение; сбит — падает на пол и встаёт с него
       pathAt(tau, flyPos);

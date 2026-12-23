@@ -1,7 +1,9 @@
 // Послушник (пешка): бешеная стойка, спринт на цель, три удара вблизи (выбираются случайно) и прыжок-бросок.
 // Позы и тайминги — те же, что в игре.
+import {makeLive} from './live.js';
+import {Vector3} from 'three';
 import {A, BONES, stancePose, runPose} from '../anim/pawn-anim.js';
-import {pawnAttack, pawnSwipeR, pawnSwipeL, pawnOverhead, PAWN_ATTACK_T, PAWN_STRIKE_T, smooth} from '../anim/moves.js';
+import {pawnAttack, pawnSwipeR, pawnSwipeL, pawnOverhead, pawnRise, pawnStagger, PAWN_RISE_T, PAWN_STAG_T, PAWN_ATTACK_T, PAWN_STRIKE_T, smooth} from '../anim/moves.js';
 import {loadModel, applyPoses, jointOpen, restDirs, lowestSole} from '../shared.js';
 
 const BURST_STAND = 2.4, BURST_RUN = 2.6;
@@ -10,12 +12,15 @@ const ATTACKS = {
   swipe_l: {fn: pawnSwipeL, T: PAWN_STRIKE_T, label: 'Удар слева'},
   overhead: {fn: pawnOverhead, T: PAWN_STRIKE_T, label: 'Удар сверху'},
   leap: {fn: pawnAttack, T: PAWN_ATTACK_T, label: 'Прыжок-бросок'},
+  rise: {fn: u => [pawnRise(u), 0, 0], T: PAWN_RISE_T, label: 'Вылезает'},
+  stagger: {fn: u => [pawnStagger(u), 0, 0], T: PAWN_STAG_T, label: 'Пошатнулся'},
 };
 const STRIKES = ['swipe_r', 'swipe_l', 'overhead'];
 
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('pawn', onProgress);
   const REST = restDirs(A.REST);
+  const live = makeLive(B, BONES, 'pawn'), eyeAt = new Vector3(), lookAt = () => { if (!ctx.camera) return null; eyeAt.copy(ctx.camera.position); model.worldToLocal(eyeAt); return [eyeAt.x, eyeAt.y, eyeAt.z]; };
   const hipsRest = B.Hips.position.clone();
   const W = {stance: 1, run: 0};
   let mode = 'stance', tStance = 0, tRun = 0, tBurst = 0, floorFix = 0;
@@ -87,7 +92,7 @@ export async function create(ctx, onProgress){
       const ws = smooth(wAtk);
       const poses = [[sp[0], (1 - wRun) * (1 - ws)], [rp[0], wRun * (1 - ws)]];
       if (atkPose && ws > 0) poses.push([atkPose, ws]);
-      applyPoses(B, BONES, poses);
+      applyPoses(B, BONES, poses); live(dt, lookAt());
       jointOpen(B, REST, uOpen);
       B.Hips.position.set(hipsRest.x + rp[1] * wRun * (1 - ws), hipsRest.y, hipsRest.z);
       // стоя и в ударе — самая низкая точка подошвы на полу; в беге таз идёт по гладкой кривой
