@@ -45,8 +45,9 @@ export async function makeCockpit(renderer, touch, neon = []){
   const geo = new THREE.BufferGeometry(), mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide})), scene = new THREE.Scene(), cam = new THREE.Camera(); mesh.frustumCulled = false; scene.add(mesh);
   const s = {sun: 1, sky: 1, t: 0, low: 0, hurt: 0, boot: 9}, tmp = {F: [0, 0, 0], L: [0, 0, 0], R: [0, 0, 0]}, sm = {F: [0, 0, 0], L: [0, 0, 0], R: [0, 0, 0]};
   const side = (o, col, k, f, r) => { const F = Math.max(0, f), a = F * F * k, b = Math.max(0, -r) * k, c = Math.max(0, r) * k; for (let j = 0; j < 3; j++){ o.F[j] += col[j] * a; o.L[j] += col[j] * b; o.R[j] += col[j] * c; } };
+  const pw = q => { const t = s.boot - q; return t < 0 ? 0 : t > 0.42 ? 1 : Math.sin(t * 95) > -0.2 ? 0.35 + t * 1.4 : 0.06; };
   return {
-    visible: true, U, boot(){ s.boot = 0; },
+    visible: true, U, boot(){ s.boot = 0; }, power: q => pw(q),
     fit(L){
       const n = L.Q.length, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), am = new Float32Array(n * 4), idx = new Uint16Array(n * 6);
       L.Q.forEach((q, i) => { const [x0, y0, x1, y1] = q.r, [sx, sy, sw, sh] = q.s, a = (sx + 0.25) / D.w, b = (sx + sw - 0.25) / D.w, v0 = sy / D.h, v1 = (sy + sh) / D.h; pos.set([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0], i * 12); uv.set(q.m ? [b, v0, a, v0, a, v1, b, v1] : [a, v0, b, v0, b, v1, a, v1], i * 8); am.fill(q.m, i * 4, i * 4 + 4); idx.set([0, 1, 2, 0, 2, 3].map(k => k + i * 4), i * 6); });
@@ -63,7 +64,7 @@ export async function makeCockpit(renderer, touch, neon = []){
       for (const q of ['F', 'L', 'R']) for (let j = 0; j < 3; j++) tmp[q][j] = sm[q][j];
       for (let i = 0; i < nl; i++){ const l = lamps[i], x = l.x - e[0], y = l.y - e[1], z = l.z - e[2], d2 = x * x + y * y + z * z, w = 1 - d2 / (l.r * l.r); if (w <= 0) continue; const d = Math.sqrt(d2) || 1; side(tmp, l.c, l.k * w * w * 3.2, (x * sy + z * cy) / d + (d < 1.6 ? 0.5 : 0), (x * cy - z * sy) / d); }      // вспышки боя
       const cap = q => { const m = Math.max(q[0], q[1], q[2]), c = m > 2.2 ? (2.2 + (m - 2.2) * 0.25) / m : 1; return q.map(x => x * c); }; U.uFront.value.set(...cap(tmp.F)); U.uLeft.value.set(...cap(tmp.L)); U.uRight.value.set(...cap(tmp.R)); const a = 0.34 + 0.46 * s.sky; U.uSky.value.set(0.80 * a, 0.86 * a, 1.05 * a);
-      s.boot += dt; const pw = q => { const t = s.boot - q; return t < 0 ? 0 : t > 0.42 ? 1 : Math.sin(t * 95) > -0.2 ? 0.35 + t * 1.4 : 0.06; }, on = pw(0.1);      // включение приборов: моргнули и загорелись
+      s.boot += dt; const on = pw(0.1);      // включение приборов: моргнули и загорелись
       const low = h.alive && h.hp < 35 ? 1 : 0; s.low += (low - s.low) * Math.min(1, dt * 8); s.hurt = Math.max(s.hurt - dt * 2.4, h.flash || 0); const p = 0.55 + 0.45 * Math.sin(T0 * 9), red = Math.max(s.low, Math.min(1, s.hurt)), fl = h.alive ? s.hurt > 0.3 && Math.sin(T0 * 71) > 0.55 ? 0.35 : 1 : 0.25 + 0.2 * (Math.sin(T0 * 37) > 0.7);
       const mix = (a, b, q) => a + (b - a) * q, lk = mix(0.62, 0.35 + 1.0 * p, s.low) * fl * on; U.uLed.value.set(mix(1.0, 1.25, red) * lk, mix(0.46, 0.10, red) * lk, mix(0.20, 0.05, red) * lk); const so = fl * on; U.uScr.value.set(0.16 * so, mix(0.058, 0.022, red) * so, mix(0.030, 0.012, red) * so);
       const L = U.uLamp.value, g = (v, r1, g1, b1, q) => v.set(r1 * q * fl, g1 * q * fl, b1 * q * fl), q1 = s.low > 0.5 ? 0.3 + 0.9 * p : 0.85; for (const i of [0, 1]){ if (low) g(L[i], 1.3, 0.12, 0.05, i ? 0.3 + 0.9 * (1 - p) : q1); else g(L[i], 0.22, 0.95, 0.30, 0.8 * pw(0.25 + i * 0.1)); const c = G.chain.arms[i], ok = (c.st === 'idle' || c.st === 'back') && c.charge >= 1; g(L[2 + i], 1.15, 0.52, 0.12, ok ? 0.95 * pw(0.45 + i * 0.1) : 0.07 + (c.st === 'self' || c.st === 'reel' || c.st === 'fly' ? 0.5 * p : 0)); }

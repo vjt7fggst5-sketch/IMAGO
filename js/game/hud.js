@@ -10,41 +10,45 @@ export const saveSet = () => { try { localStorage.setItem('imago-fight', JSON.st
 export const fromWave = () => SET.from ? WAVES.length : 0;
 
 export function makeHud(root, coarse){
-  const key = k => coarse ? '' : `<kbd>${k}</kbd>`;
   const H = el(`<div class="fh"><canvas class="fh-cross" aria-hidden="true"></canvas><div class="fh-marks"></div>
     <div class="fh-ck">
-      <div class="hs hp"><b class="n">100</b><div class="mv"><div class="st"><span>РЫВКИ</span><i></i><i></i><i></i></div><div class="jp"><span>ПРЫЖКИ</span><i></i><i></i><i></i></div></div><div class="bar"><i class="hard"></i><i class="lag"></i><i class="cur"></i></div></div>
-      <div class="hs gun"><div class="gn"><b></b><small></small></div><div class="bar g"><i class="cur"></i></div><div class="gx"><div class="ab">${key('E')}<b></b><i></i></div><div class="ch">${key('Q')}<b>ЦЕПЬ</b><span></span><span></span></div></div><div class="en"><b>0</b><span>ВРАГОВ</span></div></div>
-      <div class="hs top en"><span>ВРАГОВ</span><b>0</b></div><button class="fh-pause" aria-label="Пауза"><i></i><i></i></button></div>
+      <button class="fh-pause" aria-label="Пауза"><i></i><i></i></button></div>
     <div class="fh-boss"><b>ПАСТЫРЬ</b><div class="bar"><i class="lag"></i><i class="cur"></i><s></s><s></s><s></s></div></div>
     <div class="fh-style"><div class="fh-rank"><b></b><span></span><i></i></div><div class="fh-feed"></div></div>
     <div class="fh-wheel"><canvas></canvas><div class="wh-info"><b></b><i></i><p></p><p></p></div></div></div>`, root);
   const $ = s => H.querySelector(s), $$ = s => [...H.querySelectorAll(s)], cv = $('.fh-cross'), cx = cv.getContext('2d'), CS = 420, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = CS * dpr;
-  const ckEl = $('.fh-ck'), num = $('.hp .n'), hp = $('.hp .cur'), lag = $('.hp .lag'), hard = $('.hp .hard'), st = $$('.st i'), jp = $$('.jp i'), ch = $$('.ch span'), gb = $('.gn b'), gs = $('.gn small'), gg = $('.gun .cur'), gw = $('.gun .bar'), ab = $('.ab i'), abn = $('.ab b'), abw = $('.ab'), en = $$('.en b'), bs = $('.fh-boss'), bn = $('.fh-boss > b'), bc = $('.fh-boss .cur'), bl = $('.fh-boss .lag'), rk = $('.fh-rank'), fd = $('.fh-feed'), mk = $('.fh-marks'), pz = $('.fh-pause');
+  const ckEl = $('.fh-ck'), bs = $('.fh-boss'), bn = $('.fh-boss > b'), bc = $('.fh-boss .cur'), bl = $('.fh-boss .lag'), rk = $('.fh-rank'), fd = $('.fh-feed'), mk = $('.fh-marks'), pz = $('.fh-pause');
   let lagV = 100, bLag = 1, hitT = 9, hitK = 0, killT = 9, gunKey = -1, last = {}, spread = 0, marks = [], rankI = -1, L = null, size = '', sx = 0, sy = 0, py = null, pp = 0; const set = (o, k, v) => { if (last[k] !== v){ last[k] = v; o.textContent = v; } }, sty = (o, k, p, v) => { if (last[k] !== v){ last[k] = v; o.style.setProperty(p, v); } }, cls = (o, k, c, v) => { if (last[k] !== v){ last[k] = v; o.classList.toggle(c, v); } };
   const probe = el('<i style="position:absolute;visibility:hidden;width:var(--lft);height:var(--top);padding-right:var(--rgt)"></i>', H);
   // ---- кабина: рама рисуется видеокартой (cockpit.js), здесь — только приборы на её табло
   function fit(W, Hh){
-    const cs = getComputedStyle(probe), ins = coarse ? {t: Hh > W ? parseFloat(cs.height) || 0 : 0, l: parseFloat(cs.width) || 0, r: parseFloat(cs.paddingRight) || 0} : {t: 0, l: 0, r: 0}, k = [W, Hh, ins.t, ins.l, ins.r, !!hud.ck].join(); if (k === size) return; size = k; L = layout(W, Hh, coarse, ins); if (hud.ck) hud.ck.fit(L);
-    for (const id of ['hp', 'gun', 'top']){ const e = $('.hs.' + id), s = L.screens[id]; e.style.display = s ? '' : 'none'; if (s) e.style.cssText = `left:${s.x.toFixed(2)}px;top:${s.y.toFixed(2)}px;width:${s.w.toFixed(2)}px;height:${s.h.toFixed(2)}px`; }
+    const cs = getComputedStyle(probe), ins = coarse ? {t: Hh > W ? parseFloat(cs.height) || 0 : 0, l: parseFloat(cs.width) || 0, r: parseFloat(cs.paddingRight) || 0} : {t: 0, l: 0, r: 0}, k = [W, Hh, ins.t, ins.l, ins.r, !!hud.ck, !!hud.dials].join(); if (k === size) return; size = k; L = layout(W, Hh, coarse, ins); if (hud.ck) hud.ck.fit(L);
+    if (hud.dials){ hud.dials.fit(L); D.skip = 0; }
     const b = L.screens.btn; if (b){ const r = L.wide ? b.r : 17, y = L.wide ? b.y : L.brow + 26; pz.style.cssText = `left:${(b.x - r).toFixed(1)}px;top:${(y - r).toFixed(1)}px;width:${(r * 2).toFixed(1)}px;height:${(r * 2).toFixed(1)}px`; }
     H.classList.toggle('wide', L.wide); H.classList.toggle('mob', coarse); for (const [n, v] of [['--brow', L.brow], ['--low', L.low], ['--u', L.u]]) H.style.setProperty(n, v.toFixed(3) + 'px'); wheel.fit(W, Hh);
   }
-  const hud = {el: H, pics: {}, ck: null, mv: [0, 0],
+  // состояние приборов: кровь — пружинка (плещется от поворотов, прыжков и ударов), вспышки «готово», пульс
+  const D = {t: 0, hp0: 100, hp: 100, lag: 100, hard: 0, st: [1, 1, 1], sf: [0, 0, 0], jumps: [1, 1, 1], jf: [0, 0, 0], low: false, red: 0, gun: {w: '', n: '', slot: 0, v: 0, k: 1, hot: 0, shot: 0}, ab: {t: '', k: 1, f: 0}, arms: [{k: 1, on: 0}, {k: 1, on: 0}], left: 0, tilt: 0, tv: 0, wave: 0, beat: 0, refl: 0, on: [1, 1, 1], vy: 0, skip: 0};
+  const hud = {el: H, pics: {}, ck: null, dials: null, D, mv: [0, 0],
     marker(weak, kill){ hitT = 0; hitK = kill ? 2 : weak ? 1 : 0; if (kill) killT = 0; },
     show(on){ H.classList.toggle('on', on); },
     /** Приборы включаются: лента, лампы и табло моргают и загораются. */
     boot(){ if (hud.ck) hud.ck.boot(); H.classList.remove('boot'); void H.offsetWidth; H.classList.add('boot'); clearTimeout(hud.bt); hud.bt = setTimeout(() => H.classList.remove('boot'), 1500); },
+    /** После рамы: приборы на её табло. На телефоне — через кадр, этого хватает. */
+    dial(){ if (!hud.dials || !hud.ck || coarse && performance.now() - D.skip < 24) return; D.skip = performance.now(); const p = hud.ck.power; D.on[0] = p(0.30); D.on[1] = p(0.45); D.on[2] = p(0.60); hud.dials.draw(D, hud.ck.U); },
     boss(t){ bn.textContent = t; },
     gunChanged(){ gunKey = -1; },
     update(G, dt, cam, W, Hh){
-      fit(W, Hh); const h = G.hero, S = h.S, g = G.guns; hitT += dt; killT += dt; lagV += (h.hp - lagV) * Math.min(1, dt * (h.hp > lagV ? 12 : 3)); set(num, 'hp', String(Math.ceil(h.hp))); sty(hp, 'hw', '--f', (h.hp / 100).toFixed(3)); sty(lag, 'lw', '--f', (lagV / 100).toFixed(3)); sty(hard, 'dw', 'width', h.hard.toFixed(1) + '%'); const low = h.hp < 35 && h.alive; cls(H, 'low', 'low', low);
+      fit(W, Hh); const h = G.hero, S = h.S, g = G.guns; hitT += dt; killT += dt; lagV += (h.hp - lagV) * Math.min(1, dt * (h.hp > lagV ? 12 : 3)); const dhp = h.hp - D.hp0; D.hp0 = h.hp; if (dhp < -0.5){ D.red = 1; D.wave = Math.min(1.6, D.wave + 0.5 - dhp * 0.03); D.tv -= dhp * 0.12; } else if (dhp > 0.5) D.wave = Math.min(1.6, D.wave + 0.35);
+      D.hp += (h.hp - D.hp) * Math.min(1, dt * 18); if (Math.abs(D.hp - h.hp) < 0.6) D.hp = h.hp; D.lag = Math.max(lagV, D.hp); D.hard = h.hard; D.low = h.hp < 35 && h.alive; D.red = Math.max(0, D.red - dt * 2.6); D.t += dt; D.beat = (D.beat + dt * (D.low ? 2.3 : 1.15)) % 1;
       // рама чуть отстаёт от поворота головы и вздрагивает; когда стоишь — лежит ровно по точкам, чтобы цифры были чёткими
       if (py === null){ py = h.yaw; pp = h.pitch; } let dy = h.yaw - py; if (Math.abs(dy) > 2) dy = 0; const dp = h.pitch - pp; py = h.yaw; pp = h.pitch; const q0 = Math.min(1, dt * 9), T0 = performance.now() / 1000, q1 = L.u / 7, lim = L.u * 2.2; sx += (clamp(-dy / Math.max(dt, 1e-3) * 2.0, -9, 9) * q1 - sx) * q0; sy += (clamp(dp / Math.max(dt, 1e-3) * 2.0 + clamp(S.v[1] * 0.16, -4, 4), -6, 6) * q1 - sy) * q0; const j = Math.min(1, h.shake) * 4 * q1; let mx = clamp(sx + Math.sin(T0 * 61) * j, -lim, lim), my = clamp(sy + Math.sin(T0 * 47 + 2) * j * 0.7, -lim, lim); if (Math.abs(mx) < 0.06) mx = 0; if (Math.abs(my) < 0.06) my = 0; hud.mv[0] = mx; hud.mv[1] = my; sty(ckEl, 'mv', 'transform', mx || my ? `translate3d(${mx.toFixed(2)}px,${my.toFixed(2)}px,0)` : 'none');
-      for (let i = 0; i < 3; i++){ sty(st[i], 's' + i, '--f', clamp01(S.stamina - i).toFixed(2)); cls(jp[i], 'j' + i, 'on', i < (S.grounded ? 1 : 0) + S.airJumps); } G.chain.arms.forEach((a, i) => { const f = a.st === 'idle' || a.st === 'back' ? a.charge : 0; sty(ch[i], 'c' + i, '--f', f.toFixed(2)); cls(ch[i], 'co' + i, 'on', a.st === 'self' || a.st === 'reel' || a.st === 'fly'); });
-      if (gunKey !== g.kind){ gunKey = g.kind; const v = g.gun.v[g.v]; gb.textContent = v.w; gs.textContent = v.n; abn.textContent = v.a; if (hud.onGun) hud.onGun(v); }
-      const q = g.gauge, ar = g.altReady; sty(gg, 'gw', '--f', q.k.toFixed(3)); cls(gw, 'hot', 'hot', q.hot); sty(ab, 'ab', '--f', clamp01(ar).toFixed(2)); cls(abw, 'abo', 'on', ar >= 1); if (hud.onReady) hud.onReady(clamp01(ar), G.chain.arms);
-      const w = G.waves, ec = w.st === 'fight' ? String(w.left) : '0'; set(en[0], 'en', ec); set(en[1], 'en1', ec);
+      const vy = S.v[1]; D.tv += (clamp(dy / Math.max(dt, 1e-3), -9, 9) * 7 - 70 * D.tilt - 5.5 * D.tv) * Math.min(dt, 0.04); D.tilt = clamp(D.tilt + D.tv * Math.min(dt, 0.04), -1.5, 1.5); if (Math.abs(vy - D.vy) > 5) D.wave = Math.min(1.6, D.wave + Math.abs(vy - D.vy) * 0.035); D.vy = vy; D.wave *= Math.exp(-dt * 2.6); D.refl = Math.sin(h.yaw) * 5 + Math.sin(h.yaw * 2.3 + 1) * 2;
+      const nj = (S.grounded ? 1 : 0) + S.airJumps, fd1 = Math.exp(-dt * 5.5); for (let i = 0; i < 3; i++){ const f = clamp01(S.stamina - i), j = i < nj ? 1 : 0; D.sf[i] *= fd1; D.jf[i] *= fd1; if (f >= 1 && D.st[i] < 1) D.sf[i] = 1; D.st[i] = f; if (!j && D.jo && D.jo[i]) D.jf[i] = 1; D.jumps[i] += (j - D.jumps[i]) * Math.min(1, dt * 14); (D.jo = D.jo || [1, 1, 1])[i] = j; }
+      G.chain.arms.forEach((a, i) => { D.arms[i].k = a.st === 'idle' || a.st === 'back' ? a.charge : 0; D.arms[i].on = a.st === 'self' || a.st === 'reel' || a.st === 'fly' ? 1 : 0; });
+      if (gunKey !== g.kind){ gunKey = g.kind; const v = g.gun.v[g.v]; D.gun.w = v.w.toUpperCase(); D.gun.n = v.n.toUpperCase(); D.gun.slot = g.slot; D.gun.v = g.v; D.gun.k = g.gauge.k; D.ab.t = v.a.toUpperCase(); D.ab.k = g.altReady; if (hud.onGun) hud.onGun(v); }
+      const q = g.gauge, ar = g.altReady; D.gun.shot *= Math.exp(-dt * 7); if (g.slot === 2 ? q.k > D.gun.k + 1e-4 : q.k < D.gun.k - 0.08) D.gun.shot = g.slot === 2 ? 0.35 : 1; D.gun.k += (q.k - D.gun.k) * Math.min(1, dt * 26); if (Math.abs(q.k - D.gun.k) < 0.004) D.gun.k = q.k; D.gun.hot += ((q.hot ? 1 : 0) - D.gun.hot) * Math.min(1, dt * 9); D.ab.f *= Math.exp(-dt * 5); if (ar >= 1 && D.ab.k < 1) D.ab.f = 1; D.ab.k = clamp01(ar); if (hud.onReady) hud.onReady(clamp01(ar), G.chain.arms);
+      const w = G.waves; D.left = w.st === 'fight' ? w.left : 0;
       const b = w.boss, on = !!b && !b.dead && !b.rising; cls(bs, 'bs', 'on', on); if (on){ const k = b.hp / b.max; bLag += (k - bLag) * Math.min(1, dt * 2.5); sty(bc, 'bc', 'width', (k * 100).toFixed(2) + '%'); sty(bl, 'bl', 'width', (bLag * 100).toFixed(2) + '%'); } else bLag = 1;
       const r = G.rank(); if (r.i !== rankI){ if (r.i > rankI) { rk.classList.remove('up'); void rk.offsetWidth; rk.classList.add('up'); } rankI = r.i; rk.querySelector('b').textContent = r.l; rk.querySelector('span').textContent = r.n; rk.dataset.r = r.i; } sty(rk.querySelector('i'), 'rk', '--f', r.k.toFixed(2)); rk.classList.toggle('off', G.style < 5); const F = G.feed.slice(0, 3), f = F.map(x => x.txt).join('\n'); if (last.feed !== f){ last.feed = f; fd.textContent = ''; for (const x of F) el(`<p>+ ${x.txt}</p>`, fd); }
       // метки последних врагов и босса — сквозь стены
