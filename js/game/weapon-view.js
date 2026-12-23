@@ -116,7 +116,8 @@ export async function makeWeaponView(X, U, coarse){
       for (const q of g.discs){ const m = discs[q.kind]; if (!m || n[q.kind] >= 48) continue; if (!q.ax) q.ax = norm(cross(q.side || G.hero.right, norm(q.v))); let ax = q.ax; if (q.st === 'loose'){ q.ax = ax = norm(add(ax, [Math.sin(q.seed), Math.cos(q.seed * 2), Math.sin(q.seed * 3)], dt * 3)); } else if ((q.st === 'plant' || q.st === 'wall') && Math.abs(dot(ax, q.n)) > 0.3){ const t = sub(ax, q.n.map(x => x * dot(ax, q.n))); q.ax = ax = len(t) > 0.1 ? norm(t) : norm(cross(q.n, G.hero.right)); }
         const k = q.size * 1.0 * (q.st === 'loose' ? clamp01((1.6 - q.t) * 3) : 1), u0 = Math.abs(ax[1]) < 0.9 ? norm(cross([0, 1, 0], ax)) : norm(cross([1, 0, 0], ax)), w0 = cross(ax, u0), c = Math.cos(q.a), s = Math.sin(q.a); xa.set(ax[0], ax[1], -ax[2]).multiplyScalar(k); const y = [0, 1, 2].map(i => u0[i] * c + w0[i] * s), z = cross(ax, y); ya.set(y[0], y[1], -y[2]).multiplyScalar(k); za.set(z[0], z[1], -z[2]).multiplyScalar(k); M.makeBasis(xa, ya, za).setPosition(q.p[0], q.p[1], -q.p[2]); m.setMatrixAt(n[q.kind]++, M); }
       discs.forEach((m, i) => { if (!m) return; m.count = n[i]; m.visible = on && n[i] > 0; if (n[i]) m.instanceMatrix.needsUpdate = true; m.material.uniforms.uT.value = T; m.material.uniforms.uChg.value = 0.6; m.material.side = THREE.DoubleSide; });
-    },
+      if (view.warm){ for (const k in items) for (const m of items[k].m) if (!m.visible){ m.material.uniforms.uW.value.fill(0); m.visible = true; } for (const m of discs) if (m && !m.count){ M.makeScale(0, 0, 0); m.setMatrixAt(0, M); m.instanceMatrix.needsUpdate = true; m.count = 1; m.visible = true; } }
+    }, warm: false,
     draw(b, t){},
     /** Картинка оружия сбоку: рисуется один раз настоящей моделью. */
     picture(kind, w = 352, h = 176){

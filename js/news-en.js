@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.7.0', date: '24 December 2026', items: [
+    'Every special effect is rebuilt. Fire, smoke and dust are volumetric: they billow, catch the sunset and settle softly against floors and walls.',
+    'Enemy spawns: a rune circle races across the ground, it caves in to a burning shaft, and a red-hot statue rises from the fire and cools before your eyes.',
+    'Explosions: a fireball, a shock sphere, debris with trails of fire, a column of smoke. The mage’s lightning branches and crawls over the asphalt, the Shepherd’s scream bends the air.',
+    'Weapons: flames from the barrel, glowing bullet trails, smoke after the shot. Plasma is a boiling sphere, and the well is a real black hole with a disc and a lens.',
+    'Air bends from blast waves, heat and the black hole. The graphics settings have a new section: Magic and gunfire.',
+    'The graphics chip warms up before the first fight, so the first meeting with an enemy no longer stutters.']},
   {v: '2.6.0', date: '24 December 2026', items: [
     'A full English version. It is the default on a computer; phones stay in Russian. Switch the language on the home screen or in the combat settings.',
     'Everything is in English: menus, instruments, weapons, bestiary, news, and the city itself: signs, flags, road boards, graffiti and the lettering on the guns.']},

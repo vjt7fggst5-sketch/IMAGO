@@ -24,6 +24,9 @@ export const TUNE = tr([
     ['rays', 'Лучи солнца', 'Закат пробивается сквозь дымку между домами', 'B', [['Выкл', 0], ['Есть', 1], ['Чёткие', 2]]],
     ['mirror', 'Отражения в лужах', '', 'B', [['Выкл', 0], ['Простые', 1], ['Полные', 2], ['Предел', 3]]],
     ['bloom', 'Свечение', '', 'S', 0, 1.6, 0.05, pct]]],
+  ['Магия и выстрелы', [
+    ['fx', 'Чёткость эффектов', 'Огонь, дым, молнии, взрывы', 'S', 0.4, 1, 0.1, pct],
+    ['warp', 'Искажение воздуха', 'Волны от взрывов, жар, линза чёрной дыры', 'B', ON]]],
   ['Город', [
     ['far', 'Мелочи видны на', 'Болты, решётки, карнизы. Дальше — упрощённые', 'S', 24, 240, 6, v => v >= 240 ? T('весь город') : Math.round(v) + T(' м')],
     ['grain', 'Зерно поверхностей', 'Царапины и поры вблизи', 'B', ON],
@@ -40,9 +43,9 @@ export const TUNE = tr([
   ['Цвет', [
     ['bright', 'Яркость', '', 'S', 0.7, 1.5, 0.05, pct], ['contrast', 'Контраст', '', 'S', 0.8, 1.3, 0.05, pct], ['color', 'Сочность', '', 'S', 0, 1.6, 0.05, pct]]],
 ]);
-const BASE = {hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
+const BASE = {fx: 1, warp: 1, hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
 export const PRESETS = PHONE ? [
-  {...BASE, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
+  {...BASE, fx: 0.7, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
   {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shq: 4096, shfar: 56, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [
   {...BASE, scale: 1, aa: 4, aniso: 16, shq: 4096, shfar: 60, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 120},
   {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shq: 4096, shfar: 90, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 3600}];

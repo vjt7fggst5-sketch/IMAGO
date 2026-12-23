@@ -33,8 +33,17 @@ export function makeLive(max = LAMPS){
 }
 
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const BRIGHT = `uniform sampler2D tA; uniform vec2 uPx; varying vec2 vUv;
-  vec3 f(vec2 o){ vec3 c = min(texture2D(tA, vUv + o * uPx).rgb, vec3(6.0)); if (!(c.r + c.g + c.b < 20.0)) return vec3(0.0); float m = max(c.r, max(c.g, c.b)), s = m - min(c.r, min(c.g, c.b)); return c * smoothstep(1.0, 1.7, m + s * 0.42); }      // светится то, что ярче белого, и сочный неон
+// Эффекты боя нарисованы в свою картинку F (rgb — свет, a — сколько закрыто); здесь она ложится на сцену
+const SRC = `
+  #ifdef FX
+  uniform sampler2D tF; vec4 fx(vec2 u){ vec4 f = texture2D(tF, u); float m = max(f.r, max(f.g, f.b)); if (!(m < 9999.0)) return vec4(0.0); if (m > 0.7) f.rgb *= (0.7 + (m - 0.7) / (1.0 + (m - 0.7) * 0.62)) / m; return f; }      // где огня много, цвет не выгорает в белое
+  vec3 src(vec2 u){ vec4 f = fx(u); return texture2D(tA, u).rgb * (1.0 - f.a) + f.rgb; }
+  #else
+  vec3 src(vec2 u){ return texture2D(tA, u).rgb; }
+  #endif
+`;
+const BRIGHT = `uniform sampler2D tA; uniform vec2 uPx; varying vec2 vUv; ${SRC}
+  vec3 f(vec2 o){ vec3 c = min(src(vUv + o * uPx), vec3(6.0)); if (!(c.r + c.g + c.b < 20.0)) return vec3(0.0); float m = max(c.r, max(c.g, c.b)), s = m - min(c.r, min(c.g, c.b)); return c * smoothstep(1.0, 1.7, m + s * 0.42); }      // светится то, что ярче белого, и сочный неон
   void main(){ vec3 c = f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)); gl_FragColor = vec4(c * 0.25, 1.0); }`;
 const DOWN = `uniform sampler2D tA; uniform vec2 uPx; varying vec2 vUv;
   void main(){ vec3 c = texture2D(tA, vUv).rgb * 4.0; c += texture2D(tA, vUv + uPx).rgb + texture2D(tA, vUv - uPx).rgb + texture2D(tA, vUv + vec2(uPx.x, -uPx.y)).rgb + texture2D(tA, vUv - vec2(uPx.x, -uPx.y)).rgb; gl_FragColor = vec4(c / 8.0, 1.0); }`;
@@ -65,6 +74,10 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   #ifdef AO
   uniform sampler2D tO;
   #endif
+  #ifdef WARP
+  uniform sampler2D tW;
+  #endif
+  ${SRC}
   #ifdef RAYS
   uniform sampler2D tR; uniform vec3 uRayC;
   #endif
@@ -91,24 +104,34 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
       dt *= GROW; t += dt;
     }
     vec2 e = smoothstep(vec2(0.0), vec2(0.10, 0.12), uv) * smoothstep(vec2(0.0), vec2(0.10, 0.06), 1.0 - uv); float in_ = hit > 0.0 ? e.x * e.y : 0.0; float s = 0.006 + 0.012 * min(t / 20.0, 1.0);
-    vec3 c = (texture2D(tA, uv).rgb * 2.0 + texture2D(tA, uv + vec2(0.0, s)).rgb + texture2D(tA, uv - vec2(0.0, s)).rgb) * 0.25; c = mix(dusk(r) * 0.8, min(c, vec3(2.5)), in_); return mix(base, c, k);
+    vec3 c = (src(uv) * 2.0 + src(uv + vec2(0.0, s)) + src(uv - vec2(0.0, s))) * 0.25; c = mix(dusk(r) * 0.8, min(c, vec3(2.5)), in_); return mix(base, c, k);
   }
   #endif
   void main(){
-    vec4 s = texture2D(tA, vUv); vec3 c = s.rgb; if (!(c.r + c.g + c.b < 9999.0)) c = vec3(0.0);
+    vec2 uv = vUv;
+    #ifdef WARP
+    vec2 bend = texture2D(tW, vUv).xy; vec2 bq = min(vUv, 1.0 - vUv); bend *= smoothstep(0.0, 0.07, bq.x) * smoothstep(0.0, 0.07, bq.y); float bl = length(bend); if (bl > 0.045) bend *= 0.045 / bl; uv = clamp(uv + bend, vec2(0.001), vec2(0.999));      // воздух искажён волной или жаром
+    #endif
+    vec4 s = texture2D(tA, uv); vec3 c = s.rgb; if (!(c.r + c.g + c.b < 9999.0)) c = vec3(0.0);
+    #ifdef WARP
+    if (bl > 0.0015){ c.r = texture2D(tA, clamp(uv + bend * 0.07, vec2(0.001), vec2(0.999))).r; c.b = texture2D(tA, clamp(uv - bend * 0.07, vec2(0.001), vec2(0.999))).b; }      // сильный излом чуть расслаивает цвет
+    #endif
     #ifdef SHARP
-    vec3 nb = min(texture2D(tA, vUv + vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, vUv - vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, vUv + vec2(0.0, uPx.y)).rgb, 2.0) + min(texture2D(tA, vUv - vec2(0.0, uPx.y)).rgb, 2.0); if (nb.r + nb.g + nb.b < 99.0) c = max(c + clamp((min(c, 2.0) - nb * 0.25) * uTone.w, -0.10, 0.10), 0.0);
+    vec3 nb = min(texture2D(tA, uv + vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, uv - vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, uv + vec2(0.0, uPx.y)).rgb, 2.0) + min(texture2D(tA, uv - vec2(0.0, uPx.y)).rgb, 2.0); if (nb.r + nb.g + nb.b < 99.0) c = max(c + clamp((min(c, 2.0) - nb * 0.25) * uTone.w, -0.10, 0.10), 0.0);
     #endif
     #ifdef AO
-    float o = texture2D(tO, vUv).r; c *= mix(mix(vec3(0.80, 0.86, 1.0) * o, vec3(1.0), o), vec3(1.0), smoothstep(0.85, 1.4, max(c.r, max(c.g, c.b))));
+    float o = texture2D(tO, uv).r; c *= mix(mix(vec3(0.80, 0.86, 1.0) * o, vec3(1.0), o), vec3(1.0), smoothstep(0.85, 1.4, max(c.r, max(c.g, c.b))));
     #endif
     #ifdef MIRROR
     float k = (1.0 - s.a) * 1.25; if (k > 0.02) c = mirror(c, min(k, 0.92));
     #else
     c = mix(c, vec3(0.36, 0.31, 0.32), clamp((1.0 - s.a) * 0.42, 0.0, 0.5));      // простой вид: лужа просто светлее от неба
     #endif
+    #ifdef FX
+    { vec4 f = fx(uv); c = c * (1.0 - f.a) + f.rgb; }
+    #endif
     #ifdef RAYS
-    { float ry = texture2D(tR, vUv).r; c = max(c + uRayC * ry * (ry > 0.0 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.9) : 0.55), c * 0.80); }
+    { float ry = texture2D(tR, uv).r; c = max(c + uRayC * ry * (ry > 0.0 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.9) : 0.55), c * 0.80); }
     #endif
     c += texture2D(tB, vUv).rgb * uBloom;
     float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), smoothstep(1.0, 3.6, m) * 0.75);      // слишком яркое белеет, а не сереет
@@ -119,9 +142,10 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   }`;
 
 /** Чего не хватает в наборе настроек кадра — берётся отсюда. */
-export const LOOK = {scale: 1, aa: 4, mirror: 2, ao: 0, rays: 0, bloom: 1, blur: 0, sharp: 0, bright: 1, contrast: 1, color: 1};
+export const LOOK = {scale: 1, aa: 4, mirror: 2, ao: 0, rays: 0, bloom: 1, blur: 0, sharp: 0, bright: 1, contrast: 1, color: 1, fx: 1, warp: 1};
 /** Кадр: сцена рисуется в картинку, потом обрабатывается. sh — GLSL городской карты солнца (sunshade.js). set({...LOOK}) — настройки: scale — размер картинки к экрану, aa — сглаживание 0/2/4/8,
- *  mirror — лужи 0–3, ao — затенение углов 0–2, rays — лучи 0–2, bloom, blur, sharp, bright, contrast, color. */
+ *  mirror — лужи 0–3, ao — затенение углов 0–2, rays — лучи 0–2, bloom, blur, sharp, bright, contrast, color, fx — чёткость эффектов боя (доля экрана), warp — искажение воздуха.
+ *  render(сцена, камера, время, fx): fx — {scene, bends, soft, warp()} — эффекты боя (js/game/play.js). */
 export function makePost(renderer, world, uSmog, sh){
   const gl = renderer.getContext(), hdr0 = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); let hdr = hdr0, aaOk = true, type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -129,7 +153,8 @@ export function makePost(renderer, world, uSmog, sh){
   const mat = (fs, u, defines = {}) => new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending});
   const V = v => ({value: v}), T = () => V(null), P2 = () => V(new THREE.Vector2()), bright = mat(BRIGHT, {tA: T(), uPx: P2()}), down = mat(DOWN, {tA: T(), uPx: P2()}), up = mat(UP, {tA: T(), tB: T(), uPx: P2(), uK: V(1)});
   let Q = {...LOOK}, key = '', rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uInv: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
-  const mode = () => ({m: Q.mirror | 0, ao: hdr0 ? Q.ao | 0 : 0, rays: hdr0 && world.uShK && world.uShK.value.x > 0.5 ? Q.rays | 0 : 0, blur: Q.blur > 0.01}), needD = q => !!(q.m || q.ao || q.rays || q.blur);
+  const CC = new THREE.Color(); let fxOn = false;
+  const mode = () => ({fx: hdr0 && hdr && fxOn, warp: hdr0 && hdr && fxOn && Q.warp > 0, m: Q.mirror | 0, ao: hdr0 ? Q.ao | 0 : 0, rays: hdr0 && world.uShK && world.uShK.value.x > 0.5 ? Q.rays | 0 : 0, blur: Q.blur > 0.01}), needD = q => !!(q.m || q.ao || q.rays || q.blur || q.fx);
   const small = (k, t = type) => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type: t, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(r); return r; };
   function build(){
     drop(); W = Math.max(8, Math.round(cw * Q.scale)); H = Math.max(8, Math.round(ch * Q.scale)); const q = mode(), dep = needD(q) ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null, n = Math.min(aaOk ? Q.aa : 0, renderer.capabilities.maxSamples || 4);
@@ -139,21 +164,28 @@ export function makePost(renderer, world, uSmog, sh){
     if (q.ao){ def.AO = 1; M.ao = mat(AO, {...depthU, uPx: V(new THREE.Vector2(2 / W, 2 / H))}, {TAPS: q.ao > 1 ? 16 : 8}); M.a = [small(2), small(2)]; }
     if (q.rays){ def.RAYS = 1; const z = q.rays > 1 ? 2 : 4; M.rays = mat(RAYS(sh), {...depthU, uSun: world.uSun, uShS: world.uShS, uShD: world.uShD, uShSm: world.uShSm, uShDm: world.uShDm, uShK: world.uShK, uShN: world.uShN}, {TAPS: q.rays > 1 ? 28 : 14}); M.r = [small(z), small(z)]; }
     if (q.ao || q.rays) M.soft = mat(SOFTEN, {...depthU, tA: T(), uDir: P2()}, {REACH: 3}); if (q.blur){ M.smear = mat(SMEAR, {...depthU, tA: T(), uWas: V(was), uK: V(0.5)}); outT = new THREE.WebGLRenderTarget(cw, ch, {type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(outT); wasOk = false; }
-    if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
+    if (q.fx){ def.FX = 1; M.f = small(1 / Math.min(1, Math.max(0.35, Q.fx))); if (q.warp){ def.WARP = 1; M.w = small(2); } }
+    bright.defines = q.fx ? {FX: 1} : {}; bright.uniforms.tF = V(q.fx ? M.f.texture : null); bright.needsUpdate = true; if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...(q.fx ? {tF: V(M.f.texture)} : {}), ...(q.warp ? {tW: V(M.w.texture)} : {}), ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
   }
   function drop(){ if (rt){ if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); } for (const t of X) t.dispose(); for (const k of ['ao', 'rays', 'soft', 'smear']) if (M[k]) M[k].dispose(); if (fin) fin.dispose(); X = []; D = []; S = []; M = {}; rt = fin = outT = null; }
   const pass = (m, to) => { mesh.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, soften = R => { const u = M.soft.uniforms; u.tA.value = R[0].texture; u.uDir.value.set(1 / R[0].width, 0); pass(M.soft, R[1]); u.tA.value = R[1].texture; u.uDir.value.set(0, 1 / R[0].height); pass(M.soft, R[0]); };
   return {
     get q(){ return Q; }, get hdr(){ return hdr; }, off: false, get size(){ return [W, H]; }, tone,
     set(q){ Q = {...Q, ...q}; uBloom.value = 0.62 * Q.bloom; tone.value.set(Q.bright, Q.contrast, Q.color, Q.sharp * 0.55); },
-    render(scene, camera, time){
-      if (this.off){ renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
-      renderer.getDrawingBufferSize(size); const q = mode(), k = [size.x, size.y, Q.scale.toFixed(3), Q.aa, q.m, q.ao, q.rays, q.blur, Q.sharp > 0.01].join(); if (!rt || k !== key){
+    render(scene, camera, time, fx = null){
+      const plain = to => { if (!fx) return; const a = renderer.autoClear; renderer.autoClear = false; fx.soft.uSoft.value.x = 0; renderer.setRenderTarget(to); renderer.render(fx.scene, camera); renderer.autoClear = a; };      // без глубины: прямо поверх сцены
+      if (this.off){ renderer.setRenderTarget(null); renderer.render(scene, camera); plain(null); return; } fxOn = !!fx;
+      renderer.getDrawingBufferSize(size); const q = mode(), k = [size.x, size.y, Q.scale.toFixed(3), Q.aa, q.m, q.ao, q.rays, q.blur, Q.sharp > 0.01, q.fx && Q.fx, q.warp].join(); if (!rt || k !== key){
         key = k; cw = size.x; ch = size.y; build();                   // не каждый телефон умеет такой кадр: не вышло — берём проще, а в крайнем случае рисуем как раньше
-        for (;;){ renderer.setRenderTarget(rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break; if (aaOk && Q.aa) aaOk = false; else if (hdr){ hdr = false; aaOk = true; type = THREE.UnsignedByteType; } else if (Q.mirror || Q.ao || Q.rays || Q.blur) Q = {...Q, mirror: 0, ao: 0, rays: 0, blur: 0}; else { this.off = true; world.uWet.value = 0; this.render(scene, camera, time); return; } build(); }
+        for (;;){ renderer.setRenderTarget(rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break; if (aaOk && Q.aa) aaOk = false; else if (hdr){ hdr = false; aaOk = true; type = THREE.UnsignedByteType; } else if (Q.mirror || Q.ao || Q.rays || Q.blur) Q = {...Q, mirror: 0, ao: 0, rays: 0, blur: 0}; else { this.off = true; world.uWet.value = 0; this.render(scene, camera, time, fx); return; } build(); }
       }
       const ac = renderer.autoClear; depthU.uInv.value = camera.projectionMatrixInverse; depthU.uProj.value = camera.projectionMatrix; depthU.uCam.value = camera.matrixWorld;
-      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.autoClear = false; const big = q.m >= 2;
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); if (fx && !q.fx) plain(rt); renderer.autoClear = false; const big = q.m >= 2;
+      if (q.fx){                                                      // эффекты: своя картинка, края мягко входят в стены и пол
+        const S = fx.soft, n = camera.near, f = camera.far, e = camera.projectionMatrix.elements, ca = renderer.getClearAlpha(); renderer.getClearColor(CC); renderer.setClearColor(0x000000, 0); S.uDepth.value = rt.depthTexture;
+        S.uSoft.value.set(1, n * f / (f - n), f / (f - n), 2 / (e[5] * M.f.height)); S.uPix.value.set(1 / M.f.width, 1 / M.f.height); renderer.setRenderTarget(M.f); renderer.clear(true, false, false); renderer.render(fx.scene, camera);
+        if (q.warp){ S.uPix.value.set(1 / M.w.width, 1 / M.w.height); renderer.setRenderTarget(M.w); renderer.clear(true, false, false); if (fx.warp()) renderer.render(fx.bends, camera); } renderer.setClearColor(CC, ca);
+      }
       if (q.ao){ pass(M.ao, M.a[0]); soften(M.a); } if (q.rays){ pass(M.rays, M.r[0]); soften(M.r); }
       bright.uniforms.tA.value = rt.texture; bright.uniforms.uPx.value.set(big ? 0.5 / W : 1 / W, big ? 0.5 / H : 1 / H); pass(bright, D[0]);
       for (let i = 1; i < D.length; i++){ const a = D[i - 1]; down.uniforms.tA.value = a.texture; down.uniforms.uPx.value.set(1 / a.width, 1 / a.height); pass(down, D[i]); }

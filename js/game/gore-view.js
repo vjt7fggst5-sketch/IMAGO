@@ -1,8 +1,8 @@
 // Картинка крови, пятен, дыма и кусков. Записи делает gore.js, а летит и растекается всё в шейдере по времени — поэтому крови может быть очень много.
 // Здесь же камни Агнцев, стена мага и общий слой энергии (игровые координаты, z переворачивает шейдер).
 import * as THREE from 'three';
-import {FRAG as ENERGY, STRIDE} from '../fx/energy.js';
 import * as E from '../fx/energy.js';
+import {makeEnergy, makeSoft, noiseTex, SOFT} from '../fx/layer.js';
 import {add, sub, dot, len, norm, WALL} from './combat.js';
 import {imgTex} from './enemy-view.js';
 import {LIVE_GLSL} from '../map/glow.js';
@@ -44,6 +44,9 @@ export const quatMul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2]
 
 export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
   const uT = {value: 0}, UU = {...U, uT}, group = new THREE.Group(); group.name = 'gore'; scene.add(group);
+  const soft = makeSoft(), fx = {scene: new THREE.Scene(), bends: new THREE.Scene(), soft, warp: () => B.nb > 0};
+  // эффекты и клубы — отдельные сцены: их рисует glow.js поверх кадра, зная его глубину
+  const B = new E.Batch(G.coarse ? 48000 : 90000, G.coarse ? 60 : 120), EN = makeEnergy(B, uT, soft, U.uSun.value, U.uSunC.value); fx.scene.add(EN.mesh); fx.bends.add(EN.warp);
   // ---- капли: штрих вдоль полёта
   const drops = ringMesh(G.gore.drops, ['a', 'b', 'c'], `attribute vec4 a, b, c; uniform float uT; varying vec2 vP; varying float vD; varying float vK;
     void main(){ float t = uT - a.w; vP = position.xy; vK = c.z; if (t < 0.0 || uT > b.w || c.x <= 0.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -66,10 +69,14 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
         float dry = 1.0 - exp(-vT * 0.05), th = smoothstep(0.0, 0.4, m) * (0.6 + 0.4 * gn(vP * 7.0 + sd)); float hh = gn(vP * 3.1 + sd) * 0.6 + gn(vP * 7.3 + sd * 1.3) * 0.4, hx = gn((vP + vec2(0.05, 0.0)) * 3.1 + sd) * 0.6 + gn((vP + vec2(0.05, 0.0)) * 7.3 + sd * 1.3) * 0.4, lip = smoothstep(0.02, 0.55, m) * (1.0 - smoothstep(0.55, 1.0, m)); c = mix(mix(vec3(0.27, 0.007, 0.006), vec3(0.15, 0.004, 0.004), smoothstep(0.3, 0.75, hh)), vec3(0.075, 0.008, 0.007), dry); c *= 0.82 + 0.35 * th - 0.25 * lip; float g1 = gn(vP * 9.0 + sd * 2.1), g2 = gn(vP * 9.0 + sd * 2.1 + vec2(0.35, 0.22)); c += vec3(0.50, 0.30, 0.25) * smoothstep(0.17, 0.42, (g1 - g2) + (hh - hx) * 1.5) * (1.0 - 0.9 * dry) * 0.42 * m; m *= 0.94; }
       if (m < 0.02) discard; gl_FragColor = vec4(haze(c, vD) * m, m); }`, UU, 1, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
   // ---- клубы
-  const puffs = ringMesh(G.gore.puffs, ['a', 'b', 'c', 'd'], `attribute vec4 a, b, c, d; uniform float uT; varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD;
-    void main(){ float t = uT - a.w, k = t / max(b.w, 0.001); vP = position.xy; vC = c; vK = k; vS = d.z; if (t < 0.0 || k > 1.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = a.xyz + b.xyz * t * (1.0 - 0.4 * k); p.z = -p.z; float s = mix(d.x, d.y, 1.0 - pow(1.0 - k, 2.0)) * 0.5, an = d.z + t * 0.4; vec4 v = viewMatrix * vec4(p, 1.0); vec2 q = vec2(position.x * cos(an) - position.y * sin(an), position.x * sin(an) + position.y * cos(an)); v.xy += q * s; vD = -v.z; gl_Position = projectionMatrix * v; }`,
-    `varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD; ${FOG} ${NOISE} void main(){ float r = length(vP), n = gn(vP * 2.2 + vS) * 0.6 + gn(vP * 5.0 + vS * 1.7) * 0.4, m = smoothstep(1.0, 0.25, r) * smoothstep(vK * 0.95 - 0.12, vK * 0.95 + 0.20, n) * vC.a * smoothstep(0.25, 1.2, vD); if (m < 0.01) discard; vec3 c = vC.rgb * (0.75 + 0.5 * n); gl_FragColor = vec4(haze(c, vD) * m, m); }`, UU, 4);
-  const marble = await imgTex('models/mage-wall.jpg'); marble.wrapS = marble.wrapT = THREE.RepeatWrapping; marble.magFilter = THREE.LinearFilter; marble.needsUpdate = true; const uTex = {value: marble}, meat = chunks(0, 200, U, uTex), stone = chunks(1, 260, U, uTex), bone = chunks(2, 60, U, uTex); const organs = makeOrgans(parseOrgans(await inflate(await fetchBuffer('models/organs.bin'))), U, uTex, 90, sunMap); group.add(marks, drops, puffs, meat.mesh, stone.mesh, bone.mesh, organs.group);
+  const puffs = ringMesh(G.gore.puffs, ['a', 'b', 'c', 'd'], `attribute vec4 a, b, c, d; uniform float uT; varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD; varying float vR;
+    void main(){ float t = uT - a.w, k = t / max(b.w, 0.001); vP = position.xy; vC = c; vK = k; vS = d.z; if (t < 0.0 || k > 1.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = a.xyz + b.xyz * t * (1.0 - 0.4 * k); p.z = -p.z; float s = mix(d.x, d.y, 1.0 - pow(1.0 - k, 2.0)) * 0.5, an = d.z + t * 0.4; vec4 v = viewMatrix * vec4(p, 1.0); vec2 q = vec2(position.x * cos(an) - position.y * sin(an), position.x * sin(an) + position.y * cos(an)); v.xy += q * s; vD = -v.z; vR = min(s, 1.2); gl_Position = projectionMatrix * v; }`,
+    `uniform sampler2D uN; uniform vec3 uS; uniform vec3 uSunC; varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD; varying float vR; ${FOG} ${SOFT} float ef(vec2 p){ return texture2D(uN, p / 16.0).r; }
+      void main(){ float r = length(vP), k = vK * 0.85; if (r > 1.0) discard; vec2 o = vec2(vS * 0.37, vS * 0.71 - vK * 0.35), w = vec2(ef(vP * 0.8 + o), ef(vP * 0.8 - o + 3.7)) - 0.5, p = vP * 1.15 + o + w * 0.55; float n = ef(p) * 0.66 + ef(p * 2.7 + 4.0) * 0.34, n2 = ef(p + uS.xy * 0.34) * 0.66 + ef(p * 2.7 + 4.0 + uS.xy * 0.45) * 0.34;
+        float den = (1.0 - r * r) * 1.15 + (n - 0.5) * 1.25 - 0.02 - k * 1.15, s = clamp((behind() + vR * 0.45) / (vR * 0.60 + 0.01), 0.0, 1.0), m = smoothstep(0.0, 0.70, den) * smoothstep(1.0, 0.65, r) * vC.a * smoothstep(0.25, 1.2, vD) * s; if (m < 0.006) discard;
+        float z = sqrt(1.0 - r * r), dif = clamp((n - n2) * 1.9 + dot(vec3(vP * 0.9, z * 0.7), uS) * 0.55 + 0.38, 0.0, 1.2), thin = (1.0 - smoothstep(0.1, 0.9, den)) * max(-uS.z, 0.0); vec3 c = vC.rgb * (vec3(0.66, 0.68, 0.76) + uSunC * (dif * 0.75 + thin * 0.6)); gl_FragColor = vec4(haze(c, vD) * m, m); }`, {...UU, ...soft, uN: {value: noiseTex()}, uS: EN.mesh.material.uniforms.uS}, 4);
+  fx.scene.add(puffs);
+  const marble = await imgTex('models/mage-wall.jpg'); marble.wrapS = marble.wrapT = THREE.RepeatWrapping; marble.magFilter = THREE.LinearFilter; marble.needsUpdate = true; const uTex = {value: marble}, meat = chunks(0, 200, U, uTex), stone = chunks(1, 260, U, uTex), bone = chunks(2, 60, U, uTex); const organs = makeOrgans(parseOrgans(await inflate(await fetchBuffer('models/organs.bin'))), U, uTex, 90, sunMap); group.add(marks, drops, meat.mesh, stone.mesh, bone.mesh, organs.group);
 
   // ---- стена мага: гранёная плита с той же текстурой
   const wg = new THREE.BoxGeometry(WALL.W, WALL.H, WALL.D, 6, 4, 1), wp = wg.getAttribute('position'), wn = wg.getAttribute('normal'), wu = wg.getAttribute('uv'); for (let i = 0; i < wp.count; i++){ const x = wp.getX(i), y = wp.getY(i), h = Math.sin(x * 7.1 + y * 3.3) * 0.5 + Math.sin(x * 2.3 - y * 5.9) * 0.5; if (Math.abs(wn.getZ(i)) > 0.5) wp.setZ(i, wp.getZ(i) + h * 0.09); if (y > WALL.H / 2 - 0.01) wp.setY(i, y - 0.22 * Math.abs(h) - 0.12 * Math.abs(x / WALL.W * 2)); wu.setXY(i, x / WALL.W * 0.96 + 0.5 + wp.getZ(i) * 0.3, y / WALL.H * 0.96 + 0.5); }
@@ -82,10 +89,6 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
       vec2 q = vP * (1.0 + 0.10 * sin(t)) + n.xy * 0.10; float s = sin(t * 0.6) * 0.22; q = vec2(q.x * cos(s) - q.y * sin(s), q.x * sin(s) + q.y * cos(s)); vec2 u = abs(q); u = u.x > u.y ? u : u.yx; float d = max(u.x - 0.58, u.y - 0.185), p = smoothstep(0.035, -0.02, d), gl = exp(-max(d, 0.0) * 7.0); c += vec3(0.20, 0.55, 1.0) * gl * 0.55; c = mix(c, vec3(0.94, 0.99, 1.0), p); c += vec3(1.0) * smoothstep(0.24, 0.06, length(vP - vec2(-0.38, 0.46))) * 0.75 + vec3(0.5, 0.7, 1.0) * smoothstep(0.34, 0.20, abs(length(vP - vec2(0.05, -0.02)) - 0.80)) * smoothstep(0.1, -0.7, n.y) * 0.22;
       float e = smoothstep(1.0, 0.93, r) * vA; gl_FragColor = vec4(c * e, e * 0.93); }`})); om.frustumCulled = false; om.renderOrder = 5; group.add(om);
   // ---- слой энергии
-  const B = new E.Batch(G.coarse ? 30000 : 48000), ib = new THREE.InterleavedBuffer(B.data, STRIDE); ib.setUsage(THREE.DynamicDrawUsage); const eg = new THREE.BufferGeometry(); for (const [n, s, o] of [['position', 3, 0], ['uv', 2, 3], ['prm', 4, 5], ['cA', 3, 9], ['cB', 4, 12]]) eg.setAttribute(n, new THREE.InterleavedBufferAttribute(ib, s, o)); eg.setDrawRange(0, 0);
-  const em = new THREE.Mesh(eg, new THREE.ShaderMaterial({uniforms: {uT}, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: 'attribute vec4 prm; attribute vec3 cA; attribute vec4 cB; varying vec2 vUv; varying vec4 vP; varying vec3 vA; varying vec4 vB; void main(){ vUv = uv; vP = prm; vA = cA; vB = cB; gl_Position = projectionMatrix * viewMatrix * vec4(position.xy, -position.z, 1.0); }',
-    fragmentShader: `uniform float uT; varying vec2 vUv; varying vec4 vP; varying vec3 vA; varying vec4 vB; ${ENERGY} void main(){ gl_FragColor = energy(vUv, vP, vA, vB.rgb, vB.a, uT); }`})); em.frustumCulled = false; em.renderOrder = 6; group.add(em);
   const F = (() => { const P = new Float32Array(fistBuf.slice(0)), n3 = P.length / 3, c = [0, 0, 0]; let r = 0; for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n3; for (let i = 0; i < P.length; i++) P[i] -= c[i % 3]; for (let i = 0; i < P.length; i += 3) r = Math.max(r, Math.hypot(P[i], P[i + 1], P[i + 2])); return {tris: P, r}; })();
   function drawShot(b, s, T){                                    // снаряды врагов
     const d = norm(s.v), far = len(sub(s.p, b.cam)); s.hist = s.hist || []; s.hist.unshift(s.p.slice()); if (s.hist.length > 12) s.hist.pop();
@@ -98,18 +101,20 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
   }
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), one = [1, 0, 0], two = [0, 1, 0];
   return {
-    group, batch: B, uT, show(on){ group.visible = on; }, stone, meat, organs,
+    group, batch: B, uT, fx, warm: false, show(on){ group.visible = on; }, stone, meat, organs,
     /** extra(b, T) — оружие и всё, что рисует своё свечение. */
     update(cam, dt, extra){
-      const T = uT.value = G.gore.time, gore = G.gore; drops.sync(); marks.sync(); puffs.sync(); meat.begin(); stone.begin(); bone.begin(); organs.begin();
+      const T = uT.value = G.gore.time, gore = G.gore, warm = this.warm; if (warm){ gore.puff([0, -99, 0], 0.01, 0.01, [0, 0, 0], 0.01, 9); gore.mark([0, -99, 0], UP, 0.01, 1); gore.drops.put(0, -99, 0, T, 0, 0, 0, T + 9, 0.001, 1, 0, 0); } drops.sync(); marks.sync(); puffs.sync(); meat.begin(); stone.begin(); bone.begin(); organs.begin();
       for (const q of gore.gibs){ if (q.o){ organs.put(q.o, q.p, q.size * Math.min(1, (q.end - T) * 2), q.Q, q.seed, q.soft ? 1 : 0.85, q.sq); continue; } const s = q.size * Math.min(1, (q.end - T) * 2) * (q.kind === 0 ? 0.62 : q.kind === 1 ? 0.62 : 0.8); (q.kind === 0 ? meat : q.kind === 1 ? stone : bone).put(q.p, s, quatAxis(q.ax, q.a), q.shape * 1.7 + q.a0, 1); }
+      if (warm){ const o = [0, -99, 0], q = [0, 0, 0, 1]; for (const c of [meat, stone, bone]) c.put(o, 0, q, 1); for (const n of organs.names) organs.put(n, o, 0, q, 1); }
       for (const s of G.shots) if (s.kind === 'rock'){ const q = quatMul(quatAxis(one, s.t * s.spin[0]), quatAxis(two, s.t * s.spin[1])); stone.put(s.p, s.size * 0.95, q, s.shape * 1.7, 0); }
       for (const e of G.enemies) if (e.held && e.world){ const p = e.world(e.K.handR); stone.put(p, e.held.size * 0.95, quatMul(quatAxis(one, e.held.rot[0]), quatAxis(two, e.held.rot[1])), e.held.shape * 1.7, 0); }
-      walls.forEach((m, i) => { const w = G.walls[i]; m.visible = !!w; if (w){ const k = w.shake > 0 ? Math.sin(w.t * 90) * 0.03 : 0; m.position.set(w.base[0] + k, w.base[1] + WALL.H * (w.up - 0.5) - 0.02, -w.base[2]); m.rotation.y = Math.PI - w.yaw; } });
+      walls.forEach((m, i) => { const w = G.walls[i]; m.visible = !!w; if (w){ const k = w.shake > 0 ? Math.sin(w.t * 90) * 0.03 : 0; m.position.set(w.base[0] + k, w.base[1] + WALL.H * (w.up - 0.5) - 0.02, -w.base[2]); m.rotation.y = Math.PI - w.yaw; } else if (warm && !i){ m.visible = true; m.position.set(0, -99, 0); } });
       cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(X, Y, Z); const e = cam.matrixWorld.elements; B.begin([e[12], e[13], -e[14]], [X.x, X.y, -X.z], [Y.x, Y.y, -Y.z]);
+      if (warm){ B.sprite([0, -99, 0], 0.001, E.K.FIRE, 0, 0, 0, UP, UP); B.bend([0, -99, 0], 0.001, 0, 0, 0.01); }
       G.fx.draw(B); for (const s of G.shots) drawShot(B, s, T); G.orbs.draw(B, T); if (extra) extra(B, T);
-      let on = 0; for (const q of G.orbs.list) if (q.at && on < 64){ oa.array.set([q.at[0], q.at[1], q.at[2], Math.floor(q.seed) + Math.min(0.98, q.show * 0.98)], on * 4); on++; } og.instanceCount = on; om.visible = on > 0; if (on) oa.needsUpdate = true;
-      for (const c of [meat, stone, bone, organs]) c.end(); eg.setDrawRange(0, B.n); em.visible = B.n > 0; if (B.n){ if (ib.clearUpdateRanges){ ib.clearUpdateRanges(); ib.addUpdateRange(0, B.n * STRIDE); } ib.needsUpdate = true; }
+      let on = 0; for (const q of G.orbs.list) if (q.at && on < 64){ oa.array.set([q.at[0], q.at[1], q.at[2], Math.floor(q.seed) + Math.min(0.98, q.show * 0.98)], on * 4); on++; } og.instanceCount = on; if (warm && !on){ oa.array.set([0, -99, 0, 0], 0); on = og.instanceCount = 1; } om.visible = on > 0; if (on) oa.needsUpdate = true;
+      for (const c of [meat, stone, bone, organs]) c.end(); EN.sync(cam);
     },
   };
 }

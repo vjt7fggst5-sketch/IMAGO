@@ -515,7 +515,7 @@ export async function createMap(root, onProgress){
   let look0 = {}, screenK = 1, capT = 0, fovK = 88, shakeK = 1; const gl = renderer.getContext(), aniExt = gl.getExtension('EXT_texture_filter_anisotropic'), aniMax = aniExt ? gl.getParameter(aniExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
   function aniso(n){ for (const t of [atlas, emis]){ t.anisotropy = Math.min(n, aniMax); const w = renderer.properties.get(t).__webglTexture; if (w && aniExt){ renderer.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, aniExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(n, aniMax))); } } }
   const hold = makeHold((scale, trim, cap) => {
-    const q = lighten(GFX.now, trim), was = look0; look0 = q; capT = cap || q.fps ? 1000 / (cap || q.fps) : 0; const k = Math.max(0.5, Math.min(1, scale * 1.25)); if (k !== screenK){ screenK = k; resize(); } post.set({scale: scale / screenK, aa: q.aa, mirror: q.mirror, ao: q.ao, rays: q.rays, bloom: q.bloom, blur: q.blur, sharp: q.sharp + (scale < 0.75 ? 0.15 : 0), bright: q.bright, contrast: q.contrast, color: q.color});
+    const q = lighten(GFX.now, trim), was = look0; look0 = q; capT = cap || q.fps ? 1000 / (cap || q.fps) : 0; const k = Math.max(0.5, Math.min(1, scale * 1.25)); if (k !== screenK){ screenK = k; resize(); } post.set({scale: scale / screenK, aa: q.aa, mirror: q.mirror, ao: q.ao, rays: q.rays, bloom: q.bloom, blur: q.blur, sharp: q.sharp + (scale < 0.75 ? 0.15 : 0), bright: q.bright, contrast: q.contrast, color: q.color, fx: q.fx, warp: q.warp});
     live.max = q.lamps; nearD = q.far; uGrainK.value = q.grain; fovK = q.fov; shakeK = q.shake; ash.geometry.setDrawRange(0, Math.round(ash.geometry.index.count / 6 * Math.min(1, q.ash / 2)) * 6); if (was.aniso !== q.aniso) aniso(q.aniso);
     if (started){ const c = q.shadow > 1 || q.rays ? slow ? 3072 : 4096 : 0; sunMap.setCity(c); sunMap.setLive(q.shadow > 1 ? q.shq : 0, q.shsoft, q.shdark, q.shfar); if (fight && fight.look) fight.look(q); }
   });
@@ -559,7 +559,7 @@ export async function createMap(root, onProgress){
     if (mapOn) mapDot();
     lod();
     if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
-    if (!window.__skipRender) { post.render(scene, camera, time); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
+    if (!window.__skipRender) { post.render(scene, camera, time, fight && fight.on ? fight.fx : null); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
   }
   // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
@@ -572,6 +572,7 @@ export async function createMap(root, onProgress){
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
+      paint(){ camera.updateMatrixWorld(); sunMap.update(camera, true); post.render(scene, camera, time, fight && fight.fx); },
       get size(){ return [stage.clientWidth, stage.clientHeight]; }})).then(f => { fight = f; return f; });
     return fightP.then(f => f.open()).catch(e => { fightP = null; throw e; });
   }

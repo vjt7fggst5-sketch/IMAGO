@@ -70,7 +70,9 @@ export class Enemy {
   pullStep(to, stop, dt){ const c = this.center, d = sub(to, c), l = len(d); if (l <= stop) return true; const u = d.map(x => x / l), s = Math.min(26 * dt, l - stop); if (this.G.rays.ray(c, u, s + 0.1, 0.25)) return true; this.p = add(this.p, u, s); return l - s <= stop + 0.02; }
 
   // ---------------------------------------------------------------- появление, тревога
-  emerge(depth, dur){ this.riseTo = this.p.slice(); this.depth = depth; this.riseDur = Math.max(0.05, dur); this.riseT = 0; this.p = add(this.p, UP, -depth); }
+  /** Раскалён после выхода из провала: 1 — только вышел, 0 — остыл. */
+  get born(){ return this.bornAt === undefined ? 0 : this.rising ? 1 : Math.max(0, 1 - (this.G.t - this.bornAt - this.riseDur) / 1.5); }
+  emerge(depth, dur){ this.bornAt = this.G.t; this.riseTo = this.p.slice(); this.depth = depth; this.riseDur = Math.max(0.05, dur); this.riseT = 0; this.p = add(this.p, UP, -depth); }
   alert(){ if (this.alerted) return; this.alerted = true; this.alertIn = -1; this.onAlert(); for (const e of this.G.enemies){ if (e === this || e.alerted || e.dead) continue; const d = len(sub(e.p, this.p)); if (d < 18 && (e.alertIn < 0 || e.alertIn > 0.25 + d * 0.03)) e.alertIn = 0.25 + d * 0.03; } }
   onAlert(){}
   onClip(){}

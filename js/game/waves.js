@@ -8,7 +8,7 @@ const UP = [0, 1, 0];
 //                         Послушники, Агнцы, Исполины, Маги, Лучники
 export const WAVES = [[24, 2, 0, 0, 0], [32, 3, 0, 0, 3], [40, 4, 0, 2, 4], [48, 5, 1, 3, 5], [56, 6, 2, 3, 6]], BOSS_CROWD = [20, 2, 0, 0, 2];
 const HIVE_AT = [0, 0, 60], BREAK = 2.6;
-const INFO = {pawn: [1.0, 2, PAL.blood, 1], agnec: [1.4, 3, PAL.ember, 2], giant: [2.2, 4.5, PAL.ember, 4], mage: [1.7, 4, PAL.storm, 4], archer: [1.4, 3, PAL.ice, 8], hive: [4.5, 6, PAL.psy, 0]};
+const INFO = {pawn: [1.0, 2, PAL.blood, 1], agnec: [1.4, 3, PAL.hell, 2], giant: [2.2, 4.5, PAL.hell, 4], mage: [1.7, 4, PAL.storm, 4], archer: [1.4, 3, PAL.ice, 8], hive: [4.5, 6, PAL.psy, 0]};
 
 export function parsePoints(txt){ const out = []; for (const l of txt.split('\n')){ if (l.length < 5 || l[0] === '#') continue; const a = l.trim().split(' '); out.push({p: [+a[0], +a[1], +a[2]], bits: +a[3]}); } return out; }
 

@@ -39,7 +39,10 @@ const FRAG = tex => `
       c = mix(c, vec3(0.30, 0.014, 0.012) * vL * (0.85 + 0.5 * st), m * 0.9); float sp = pow(max(dot(normalize(normalize(-vW) + uSun), normalize(vN)), 0.0), 24.0); c += m * sp * vec3(0.5, 0.42, 0.4);
     }
     float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vW)))), 2.0); c = mix(c, vec3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, vec3(0.33))), vFx.y * 0.42); c += vec3(1.0, 0.08, 0.03) * rim * vFx.y * 0.7;
-    c = mix(c, vec3(1.0, 0.86, 0.80), vFx.x * 0.55); c += vec3(0.62, 0.20, 0.95) * rim * vFx.z;
+    c = mix(c, vec3(1.0, 0.86, 0.80), vFx.x * 0.55); c += vec3(0.62, 0.20, 0.95) * rim * max(vFx.z, 0.0);
+    if (vFx.z < -0.004){                                       // только что из провала: мрамор раскалён докрасна и остывает пятнами
+      float b = -vFx.z, k = n3(vP * 6.0 + 2.0) * 0.62 + n3(vP * 15.0) * 0.38, h = smoothstep(1.05 - b * 1.15, 1.45 - b * 1.15, k + 0.12), e = smoothstep(0.10, 0.0, abs(k + 0.12 - (1.05 - b * 1.15))) * smoothstep(0.0, 0.2, b); vec3 g = mix(vec3(0.80, 0.045, 0.012), vec3(1.20, 0.46, 0.13), h * b); c = mix(c, g * (0.35 + 0.95 * dot(c, vec3(0.33)) + 0.5 * h * (0.4 + n3(vP * 9.0 + 7.0))), clamp(max(h, b * 0.55) * 1.1, 0.0, 1.0) * smoothstep(0.0, 0.25, b)) + vec3(1.2, 0.32, 0.08) * (e * 0.8 + rim * b * 0.9);
+    }
     gl_FragColor = vec4(throughAir(c, vW, length(vW)), 1.0);
   }`;
 
@@ -95,11 +98,14 @@ export async function makeEnemyView(scene, U, glbs, kinds, sun = null, fleshUrl 
         const q = Math.min(1, dt * 6); e.sun += (e.sunGo - e.sun) * q; e.sky += (e.skyGo - e.sky) * q; if (!e.seenNow || D.n >= D.H) continue; pose(e, D); } }
       function pose(e, D){
         const M = e.poser.M, o = D.n++ * D.W * 4; D.data.set(M, o); let k = o + D.nb * 12; const d = D.data; d[k++] = e.p[0]; d[k++] = e.p[1] + e.lift; d[k++] = e.p[2]; d[k++] = e.scale; d[k++] = Math.sin(e.yaw); d[k++] = Math.cos(e.yaw); d[k++] = e.flash; const rg = e.enraged || e.frenzy ? 1 : e.buff > 0 ? 0.5 : 0; e.ragV = (e.ragV || 0) + (rg - (e.ragV || 0)) * Math.min(1, dt * 5); d[k++] = e.ragV;
-        for (const j of D.joints) d[k++] = open(M, j); d[k++] = e.sun; d[k++] = e.sky; d[k++] = e.max > 60 ? Math.pow(clamp01(1 - e.hp / e.max), 0.8) : 0; d[k++] = e.stunned > 0 ? 1 : 0;
+        for (const j of D.joints) d[k++] = open(M, j); d[k++] = e.sun; d[k++] = e.sky; d[k++] = e.max > 60 ? Math.pow(clamp01(1 - e.hp / e.max), 0.8) : 0; d[k++] = e.stunned > 0 ? 1 : -e.born;
       }
       for (const k in draws){ const D = draws[k]; if (D.n) D.tex.needsUpdate = true; const see = far ? D.seen : D.n; for (const m of D.meshes){ m.geometry.instanceCount = see; m.visible = see > 0; } if (D.shadows) for (const m of D.shadows){ m.geometry.instanceCount = D.n; m.visible = D.n > 0; } }
       boss.update(G, dt);
-    },
+      if (this.warm){                                             // прогрев: каждую модель один раз показать видеокарте (точкой), чтобы в бою ничего не дёргалось
+        for (const k in draws){ const D = draws[k]; D.tex.needsUpdate = true; for (const m of D.meshes.concat(D.shadows || [])){ if (!m.visible){ m.geometry.instanceCount = 1; m.visible = true; } } } for (const m of boss.shells.concat(boss.flesh)) if (!m.visible){ m.matrix.makeScale(0, 0, 0); m.visible = true; }
+      }
+    }, warm: false,
   };
 }
 
