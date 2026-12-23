@@ -6,6 +6,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
 import {makeLive, makePost, LIVE_GLSL} from './glow.js';
+import {makeSun, SHADOW_GLSL} from './sunshade.js';
+import {GFX, makeHold, lighten} from '../game/gfx.js';
 import {makeBeams} from './beam.js';
 import {makeAsh} from './ash.js';
 import {K, makeWorld, newState, step} from './phys.js';
@@ -13,6 +15,7 @@ import {fetchBuffer, parseGLB} from '../shared.js';
 import {createHeroView} from './hero-view.js';
 import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
+import {makePads, noSelect} from './pads.js';
 
 // Зерно поверхности: мелкий шум, поры и царапины (R — крупнее, G — мельче). Бесшовное, рисуется при загрузке.
 function grainTex(n = 256){
@@ -83,9 +86,10 @@ export async function createMap(root, onProgress){
   const uSnap = {value: new THREE.Vector2(0, 0)}, uTime = {value: 0};
   const smog = new THREE.DataTexture(smogData(256), 256, 256, THREE.RGBAFormat); smog.colorSpace = THREE.NoColorSpace; smog.wrapS = smog.wrapT = THREE.RepeatWrapping; smog.magFilter = THREE.LinearFilter; smog.minFilter = THREE.LinearMipmapLinearFilter; smog.generateMipmaps = true; smog.needsUpdate = true;
   const uSmog = {value: smog};                                         // клубы смога (sky.js)
-  const slow = matchMedia('(pointer: coarse)').matches, live = makeLive(slow ? 5 : 8), uGrain = {value: grainTex()};      // свет боя (glow.js); зерно — мелкий рисунок поверхности вблизи
+  const slow = matchMedia('(pointer: coarse)').matches, live = makeLive(slow ? 5 : 8), uGrain = {value: grainTex()}, uGrainK = {value: 1}, city = [];      // свет боя (glow.js); зерно — мелкий рисунок поверхности вблизи
+  const sunMap = makeSun(renderer, new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]), city);      // тени врагов и лучи (sunshade.js)
   const worldMat = new THREE.ShaderMaterial({
-    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog, uGrain, uWet: {value: 1}, ...live.U,
+    uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog, uGrain, uGrainK, uWet: {value: 1}, ...live.U, ...sunMap.U,
                uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]).normalize()}, uSunC: {value: new THREE.Vector3(SKY.sun[0], SKY.sun[1], SKY.sun[2])}},
     vertexShader: `
       attribute vec4 light;
@@ -102,8 +106,8 @@ export async function createMap(root, onProgress){
       }`,
     fragmentShader: `
       uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC; uniform float uTime; uniform sampler2D uSmog;
-      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; uniform sampler2D uGrain; uniform float uWet;
-      ${FOG_GLSL} ${LIVE_GLSL}
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; uniform sampler2D uGrain; uniform float uGrainK; uniform float uWet;
+      ${FOG_GLSL} ${LIVE_GLSL} ${SHADOW_GLSL}
       void main(){
         vec3 t = texture2D(map, vUv).rgb, n = normalize(cross(dFdx(vW), dFdy(vW))), p = vW + cameraPosition; if (dot(n, vW) > 0.0) n = -n; float refl = 0.0;
         vec4 em = texture2D(emis, vUv); float e = em.r;
@@ -111,9 +115,11 @@ export async function createMap(root, onProgress){
         if (em.g > 0.62) discard;                                       // дыра в решётке; издали она сама закрывается
         #endif
         if (vD < 15.0 && e < 0.2){                                      // вблизи — зерно, царапины и поры: размер в метрах, а не в точках рисунка
-          vec3 a = abs(n); vec2 q = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy; float g = texture2D(uGrain, q * 0.83).r * 0.55 + texture2D(uGrain, q.yx * 2.9).g * 0.45; t *= 1.0 + (g - 0.5) * 0.85 * smoothstep(15.0, 2.5, vD);
+          vec3 a = abs(n); vec2 q = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy; float g = texture2D(uGrain, q * 0.83).r * 0.55 + texture2D(uGrain, q.yx * 2.9).g * 0.45; t *= 1.0 + (g - 0.5) * 0.85 * uGrainK * smoothstep(15.0, 2.5, vD);
         }
-        vec3 lv = live(vW, n) * 1.25, lt = vL + lv;
+        vec3 lv = live(vW, n) * 1.25, lt = vL + lv; float nl = dot(n, uSun);
+        if (uShK.y > 0.5 && nl > 0.02 && vD < 90.0){                      // тень живых — только там, куда солнце и правда светит; остаётся свет неба
+          float sh = shLive(vW, n); if (sh < 0.999){ float w = (1.0 - sh) * smoothstep(0.02, 0.14, nl) * shCity(vW + n * 0.14) * smoothstep(0.16, 0.42, max(vL.r, max(vL.g, vL.b))); lt = vL * mix(vec3(1.0), vec3(0.27, 0.32, 0.43), w) + lv; } }
         if (n.y > 0.94 && vUv.y > 0.9 && vUv.x < 0.375){                 // асфальт: сырой после дождя, в низинах лужи
           float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
           t *= 1.32 * mix(1.0, 0.80, damp) * mix(1.0, 0.62, k); refl = (k * (0.42 + 0.58 * f * f) + (1.0 - k) * damp * 0.22 * f * f * f) * smoothstep(75.0, 30.0, vD) * mix(0.30, 1.0, smoothstep(0.12, 0.36, max(vL.r, max(vL.g, vL.b))));      // под мостом неба не видно — отражать почти нечего
@@ -134,7 +140,7 @@ export async function createMap(root, onProgress){
     g.setIndex(index); g.setDrawRange(0, ch.nQuads * 6);
     const lo = new THREE.Vector3(...ch.min), hi = new THREE.Vector3(...ch.max), s = ch.scale;
     g.boundingSphere = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5).sub(new THREE.Vector3(...ch.origin)).divideScalar(s), lo.distanceTo(hi) / 2 / s);
-    const m = new THREE.Mesh(g, ch.flags & CUT ? cutMat : worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads;
+    const m = new THREE.Mesh(g, ch.flags & CUT ? cutMat : worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads; if (!(ch.flags & (CUT | 2 | (slow ? NEAR : FAR)))) city.push({geo: g, matrix: m.matrix, lo, hi});
     if (ch.flags & (NEAR | FAR)){
       let c = cells.get(ch.cell); if (!c) cells.set(ch.cell, c = {box: new THREE.Box3(), near: [], far: []});
       c.box.expandByPoint(lo).expandByPoint(hi); (ch.flags & NEAR ? c.near : c.far).push(m);
@@ -348,11 +354,11 @@ export async function createMap(root, onProgress){
     if (S.clinging){ const side = Math.cos(yaw) * S.wnx - Math.sin(yaw) * S.wnz; wantRoll = -side * 0.12; }
     if (S.sliding) wantRoll += 0.044;
     roll += (wantRoll - roll) * Math.min(1, dt * 9);
-    const wantFov = 88 + Math.min(14, Math.max(0, (Math.hypot(S.v[0], S.v[2]) - K.WALK) * 0.5)) + kick * 8;
+    const wantFov = fovK + Math.min(14, Math.max(0, (Math.hypot(S.v[0], S.v[2]) - K.WALK) * 0.5)) + kick * 8;
     fov += (wantFov - fov) * Math.min(1, dt * 10);
     if (Math.abs(camera.fov - fov) > 0.05){ camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip - fall * 1.15, -S.p[2]);
-    const q = Math.max(shake, more), sk = q * q * 0.035, jr = () => (Math.random() - 0.5) * sk;
+    const q = Math.max(shake, more), sk = q * q * 0.035 * shakeK, jr = () => (Math.random() - 0.5) * sk;
     camera.rotation.set(pitch + jr() + (gun ? gun.rise || 0 : 0), -yaw + jr(), roll + jr() * 0.5 + fall * 0.9);
     if (hero){ try { hero.update(dt, S, yaw, pitch, camera, gun); } catch (e) { console.warn(e); hero.show(false); hero = null; } }
   }
@@ -375,7 +381,7 @@ export async function createMap(root, onProgress){
     jumpDots.textContent = '●'.repeat(left) + '○'.repeat(Math.max(0, 3 - left));
     $('stat').textContent = Math.round(Math.hypot(S.v[0], S.v[2])) + ' м/с · высота ' + Math.round(S.p[1]) + ' м' +
       (S.sliding ? ' · подкат' : '') + (S.slam ? ' · удар вниз' : '') + (S.clinging ? ' · стена' : '') + (S.inLift ? ' · лифт' : '');
-    $('dash').classList.toggle('cd', S.stamina < 1);
+    if (touchy) pads.tick(S, dt);
   }
   // для проверки из консоли: где герой и что с ним
   window.IMAGO_HERO = () => S && {p: S.p.map(v => +v.toFixed(2)), v: S.v.map(v => +v.toFixed(2)), stamina: +S.stamina.toFixed(2), airJumps: S.airJumps, grounded: S.grounded, sliding: S.sliding, slam: S.slam, events: S.events.slice()};
@@ -390,11 +396,11 @@ export async function createMap(root, onProgress){
     const r = stickEl.getBoundingClientRect(), R = r.width / 2 - 20;
     let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
     const l = Math.hypot(dx, dy); if (l > R){ dx *= R / l; dy *= R / l; }
-    stick.x = dx / R; stick.y = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`;
+    stick.x = dx / R; stick.y = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; pads.aim(stick.x, stick.y); stickEl.classList.add('on');
   }
   stickEl.addEventListener('pointerdown', e => { stick.id = e.pointerId; try { stickEl.setPointerCapture(e.pointerId); } catch (_){} stickMove(e); e.preventDefault(); });
   stickEl.addEventListener('pointermove', e => { if (e.pointerId === stick.id) stickMove(e); });
-  const stickEnd = e => { if (e.pointerId === stick.id){ stick.id = -1; stick.x = stick.y = 0; knob.style.transform = ''; } };
+  const stickEnd = e => { if (e.pointerId === stick.id){ stick.id = -1; stick.x = stick.y = 0; knob.style.transform = ''; pads.aim(0, 0); stickEl.classList.remove('on'); } };
   stickEl.addEventListener('pointerup', stickEnd); stickEl.addEventListener('pointercancel', stickEnd);
   // кнопки действий: палец можно вести с кнопки на кнопку — с «Подката» на «Прыжок» = прыжок из подката
   // (подкат держится, пока палец на «Подкате» или пока он не отпущен после перехода с него)
@@ -406,6 +412,7 @@ export async function createMap(root, onProgress){
     }
     return null;
   }
+  const touchy = matchMedia('(hover:none),(pointer:coarse)').matches, pads = makePads(root, acts, stickEl); noSelect(root, () => playing || !!(fight && fight.on));
   function padPaint(){ for (const k in acts) acts[k].classList.toggle('on', padHeld(k)); }
   function padHeld(k){
     for (const v of pad.values()) if (v.at === k || (k === 'slide' && v.slide)) return true;
@@ -500,11 +507,19 @@ export async function createMap(root, onProgress){
     meEl.style.top = Math.max(0, Math.min(100, (mapHalf - z) / (2 * mapHalf) * 100)) + '%';
   }
 
-  const post = makePost(renderer, worldMat.uniforms, uSmog, slow); if (window.__post !== undefined) post.level = window.__post;
-  let prCap = 2, slowT = 0, slowN = 0, gfx = 0;                     // если телефон не тянет — сами убавляем чёткость
+  const post = makePost(renderer, worldMat.uniforms, uSmog, SHADOW_GLSL);
+  // ---- настройки графики (js/game/gfx.js): look — применить; hold — сам держит плавность, двигая чёткость картинки
+  let look0 = {}, screenK = 1, capT = 0, fovK = 88, shakeK = 1; const gl = renderer.getContext(), aniExt = gl.getExtension('EXT_texture_filter_anisotropic'), aniMax = aniExt ? gl.getParameter(aniExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+  function aniso(n){ for (const t of [atlas, emis]){ t.anisotropy = Math.min(n, aniMax); const w = renderer.properties.get(t).__webglTexture; if (w && aniExt){ renderer.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, aniExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(n, aniMax))); } } }
+  const hold = makeHold((scale, trim, cap) => {
+    const q = lighten(GFX.now, trim), was = look0; look0 = q; capT = cap || q.fps ? 1000 / (cap || q.fps) : 0; const k = Math.max(0.5, Math.min(1, scale * 1.25)); if (k !== screenK){ screenK = k; resize(); } post.set({scale: scale / screenK, aa: q.aa, mirror: q.mirror, ao: q.ao, rays: q.rays, bloom: q.bloom, blur: q.blur, sharp: q.sharp + (scale < 0.75 ? 0.15 : 0), bright: q.bright, contrast: q.contrast, color: q.color});
+    live.max = q.lamps; nearD = q.far; uGrainK.value = q.grain; fovK = q.fov; shakeK = q.shake; ash.geometry.setDrawRange(0, Math.round(ash.geometry.index.count / 6 * Math.min(1, q.ash / 2)) * 6); if (was.aniso !== q.aniso) aniso(q.aniso);
+    if (started){ const c = q.shadow > 1 || q.rays ? slow ? 3072 : 4096 : 0; sunMap.setCity(c); sunMap.setLive(q.shadow > 2 ? slow ? 2048 : 4096 : q.shadow > 1 ? 2048 : 0, q.shadow > 2 ? slow ? 30 : 42 : 26); if (fight && fight.look) fight.look(q); }
+  });
+  const applyLook = () => hold.set(GFX.now);
   function resize(){
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
-    const pr = retro ? Math.min(1, 300 / Math.min(w, h)) : Math.min(window.devicePixelRatio || 1, prCap);
+    const pr = retro ? Math.min(1, 300 / Math.min(w, h)) : (window.devicePixelRatio || 1) * screenK;
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     if (retro) uSnap.value.set(w * pr / 2, h * pr / 2); else uSnap.value.set(0, 0);
@@ -512,16 +527,14 @@ export async function createMap(root, onProgress){
   new ResizeObserver(resize).observe(stage); resize();
 
   chips(); goView(views[1] || views[0] || ['', 0, 30, -60, 0, 0, 0], true);
-  let last = performance.now();
+  applyLook(); let last = performance.now(), lit = false; const meter = {n: 0, t: 0, worst: 0, fps: 0, low: 0};
   function frame(now){
     rafId = running ? requestAnimationFrame(frame) : 0;
-    if (!running) return;
+    if (!running) return; if (capT && now - last < capT - 2.5) return;                                     // просили меньше кадров — лишние пропускаем
     const raw = (now - last) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, raw)); last = now; time += dt;
-    if (started && !retro && raw < 0.5 && gfx !== 1){
-      slowT += raw; slowN++;
-      if (slowN >= 90){ if (slowT / slowN > 0.030){ if (post.level > 0) post.level--; else if (nearD > 24) nearD = 24; else if (prCap > 1){ prCap = Math.max(1, prCap - 0.5); resize(); } } slowT = 0; slowN = 0; }
-    }
+    if (started && !lit){ lit = true; applyLook(); }                       // карта уже в видеопамяти — можно снять её со стороны солнца
+    if (started && !retro && !window.__skipHold) hold.tick(raw); if (raw < 0.5){ meter.n++; meter.t += raw; if (raw > meter.worst) meter.worst = raw; if (meter.t >= 0.5){ meter.fps = meter.n / meter.t; meter.low = 1 / meter.worst; meter.n = meter.t = meter.worst = 0; if (fight && fight.meter) fight.meter(meter.fps, meter.low, post.size); } }
     if (fight && fight.on) fight.frame(dt);
     else if (playing) play(dt);
     else {
@@ -542,19 +555,19 @@ export async function createMap(root, onProgress){
     if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
     lod();
-    if (!(fight && fight.on)) live.U.uLN.value = 0;
+    if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
     if (!window.__skipRender) { post.render(scene, camera, time); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
   }
   // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
-  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog, ...live.U, uAmb: live.uAmb};
+  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog, ...live.U, ...sunMap.U, uAmb: live.uAmb};
   let fightP = null;
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, live, post, quality(v){ gfx = v; slowT = slowN = 0; post.level = v === 2 ? 0 : slow ? 1 : 2; if (v !== 2){ nearD = slow ? 36 : 60; prCap = 2; } else prCap = 1.5; resize(); }, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
-      reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = 88; camera.near = 0.12; },
+      reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
       get size(){ return [stage.clientWidth, stage.clientHeight]; }})).then(f => { fight = f; return f; });
     return fightP.then(f => f.open()).catch(e => { fightP = null; throw e; });
@@ -565,7 +578,7 @@ export async function createMap(root, onProgress){
     start(){ if (running) return; running = true; last = performance.now(); resize(); rafId = requestAnimationFrame(frame); },
     stop(){
       running = false; if (rafId) cancelAnimationFrame(rafId); rafId = 0;
-      keys.clear(); stick.x = stick.y = 0; stick.id = -1; look.id = -1; pad.clear(); padPaint();
+      keys.clear(); stick.x = stick.y = 0; stick.id = -1; knob.style.transform = ''; pads.aim(0, 0); stickEl.classList.remove('on'); look.id = -1; pad.clear(); padPaint();
       if (playing) setPlay(false);
       if (fight && fight.on) fight.pause();
       setTour(false);

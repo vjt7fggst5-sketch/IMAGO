@@ -1,0 +1,11 @@
+// Из чего сделаны статуи внутри: какой орган откуда вылетает. Имена форм — в models/organs.bin (лепка — /home/claude/organs).
+// [форма, кость, мягкая]. Первые вылетают всегда, остальные — вразнобой, пока хватает кусков.
+export const INSIDE = [['guts', 'Hips', 1], ['heart', 'Chest', 1], ['lungL', 'Chest', 1], ['brain', 'Head', 1], ['liver', 'Spine', 1], ['lungR', 'Chest', 1], ['ribs', 'Chest', 0], ['muscleA', 'UpperArm_R', 1], ['muscleB', 'Thigh_L', 1], ['stomach', 'Spine', 1], ['spine', 'Spine', 0], ['steak', 'Thigh_R', 1],
+  ['eye', 'Head', 1], ['femur', 'Thigh_R', 0], ['kidney', 'Spine', 1], ['gut', 'Hips', 1], ['meat1', 'Thigh_L', 1], ['muscleA', 'Thigh_R', 1], ['meat2', 'UpperArm_L', 1], ['muscleB', 'Chest', 1], ['kidney', 'Spine', 1], ['meat3', 'Shin_R', 1], ['ribs', 'Chest', 0], ['eye', 'Head', 1], ['femur', 'Shin_L', 0], ['gut', 'Spine', 1], ['meat1', 'Chest', 1], ['meat2', 'Shin_L', 1]];
+export const SHELLS = ['shell1', 'shell2', 'shell3'], SIZE = {heart: 0.155, lungL: 0.25, lungR: 0.25, liver: 0.25, stomach: 0.215, guts: 0.33, gut: 0.3, kidney: 0.115, brain: 0.18, eye: 0.068, muscleA: 0.29, muscleB: 0.27, steak: 0.215, ribs: 0.29, spine: 0.28, femur: 0.36, meat1: 0.19, meat2: 0.165, meat3: 0.135, shell1: 0.23, shell2: 0.185, shell3: 0.14},
+  HALF = {heart: 0.40, lungL: 0.40, lungR: 0.40, liver: 0.28, stomach: 0.40, guts: 0.23, gut: 0.12, kidney: 0.31, brain: 0.43, eye: 0.51, muscleA: 0.27, muscleB: 0.25, steak: 0.30, ribs: 0.21, spine: 0.42, femur: 0.18, meat1: 0.34, meat2: 0.33, meat3: 0.29, shell1: 0.27, shell2: 0.24, shell3: 0.32};
+/** n кусков: что полетит. head — попали в голову: мозг и глаза обязательно. */
+export function carve(n, head = false, rnd = Math.random){
+  const ns = Math.round(n * 0.30), no = n - ns, first = INSIDE.slice(0, 4), rest = INSIDE.slice(4), out = head ? [INSIDE[3], ['eye', 'Head', 1], ['eye', 'Head', 1], INSIDE[0], INSIDE[1]] : first.slice(); for (let i = rest.length - 1; i > 0; i--){ const j = Math.floor(rnd() * Math.min(i + 1, i < 8 ? i + 1 : rest.length)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  while (out.length < no) out.push(...rest.slice(0, no - out.length)); out.length = Math.min(out.length, no); for (let i = 0; i < ns; i++) out.push([SHELLS[Math.floor(rnd() * 3)], null, 0]); return out;
+}

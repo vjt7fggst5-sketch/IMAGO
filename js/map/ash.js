@@ -37,11 +37,12 @@ export const ASH_FRAG = `
     float g = max(0.0, 1.0 - length(vC - 0.5) * 2.0); gl_FragColor = vec4(vec3(1.0, 0.74, 0.50) * g * g * (0.05 + 0.85 * vI.w) * vA, 0.0);      // пылинка в луче
   }`;
 
-export function ashArrays(ash = 560, sparks = 130, dust = 420){
+// виды перемешаны: рисуем первые столько-то — и доля пепла, искр и пыли не меняется
+export function ashArrays(ash = 1120, sparks = 260, dust = 840){
   const n = ash + sparks + dust, seed = new Float32Array(n * 16), cor = new Float32Array(n * 8), idx = new Uint16Array(n * 6); let a = 20261222;
   const r = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   for (let i = 0; i < n; i++){
-    const s = [r(), r(), r(), (i < ash ? 0 : i < ash + sparks ? 1 : 2) + r() * 0.999];
+    const u = (i * 0.61803399) % 1 * n, s = [r(), r(), r(), (u < ash ? 0 : u < ash + sparks ? 1 : 2) + r() * 0.999];
     for (let v = 0; v < 4; v++){ seed.set(s, i * 16 + v * 4); cor.set([v === 0 || v === 3 ? -1 : 1, v < 2 ? -1 : 1], i * 8 + v * 2); }
     idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
   }

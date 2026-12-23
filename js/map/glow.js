@@ -4,7 +4,7 @@
 // Тот же расчёт — в Unity (Resources/ImagoLive.hlsl, ImagoPost.shader, ImagoPuddle.shader). Меняешь здесь — поменяй и там.
 import * as THREE from 'three';
 
-export const LAMPS = 8;
+export const LAMPS = 16;                                         // мест под лампочки; сколько из них горит — настройка
 // w — точка относительно камеры, n — куда смотрит поверхность
 export const LIVE_GLSL = `
   uniform vec4 uLP[${LAMPS}]; uniform vec3 uLC[${LAMPS}]; uniform int uLN;
@@ -21,6 +21,7 @@ export const LIVE_GLSL = `
 export function makeLive(max = LAMPS){
   const P = [], C = [], U = {uLP: {value: P}, uLC: {value: C}, uLN: {value: 0}}, amb = [0, 0, 0], uAmb = {value: new THREE.Vector3()}; for (let i = 0; i < LAMPS; i++){ P.push(new THREE.Vector4()); C.push(new THREE.Vector3()); }
   return {
+    get max(){ return max; }, set max(v){ max = Math.max(0, Math.min(LAMPS, v)); },
     U, uAmb,                                                         // uAmb — сколько света падает на самого героя (руки, оружие)
     set(list, n, cam){                                              // координаты игровые: z переворачиваем здесь
       amb[0] = amb[1] = amb[2] = 0; const e = cam.matrixWorld.elements, x = e[12], y = e[13], z = -e[14], fx = -e[8], fy = -e[9], fz = e[10];
@@ -40,7 +41,33 @@ const DOWN = `uniform sampler2D tA; uniform vec2 uPx; varying vec2 vUv;
 const UP = `uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uPx; uniform float uK; varying vec2 vUv;
   void main(){ vec2 h = uPx; vec3 c = texture2D(tA, vUv + vec2(-2.0 * h.x, 0.0)).rgb + texture2D(tA, vUv + vec2(2.0 * h.x, 0.0)).rgb + texture2D(tA, vUv + vec2(0.0, -2.0 * h.y)).rgb + texture2D(tA, vUv + vec2(0.0, 2.0 * h.y)).rgb
       + (texture2D(tA, vUv + vec2(-h.x, h.y)).rgb + texture2D(tA, vUv + h).rgb + texture2D(tA, vUv + vec2(h.x, -h.y)).rgb + texture2D(tA, vUv - h).rgb) * 2.0; gl_FragColor = vec4(texture2D(tB, vUv).rgb + c / 12.0 * uK, 1.0); }`;
-const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom; uniform float uTime;
+// ---- то, что считается по глубине кадра: затенение в углах, лучи солнца в дымке, размытие
+const VIEW = `uniform highp sampler2D tD; uniform mat4 uInv; vec3 at(vec2 uv, float d){ vec4 p = uInv * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; } float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
+// затенение: сколько вокруг точки того, что её загораживает (радиус в метрах); руки и оружие сами в себе не темнеют
+const AO = `varying vec2 vUv; uniform vec2 uPx; uniform mat4 uProj; ${VIEW}
+  void main(){
+    float d = texture2D(tD, vUv).x; if (d >= 1.0){ gl_FragColor = vec4(1.0); return; } vec3 p = at(vUv, d); if (p.z > -0.65 || p.z < -90.0){ gl_FragColor = vec4(1.0); return; }
+    vec2 ex = vec2(uPx.x, 0.0), ey = vec2(0.0, uPx.y); vec3 r = at(vUv + ex, texture2D(tD, vUv + ex).x) - p, l = p - at(vUv - ex, texture2D(tD, vUv - ex).x), t = at(vUv + ey, texture2D(tD, vUv + ey).x) - p, b = p - at(vUv - ey, texture2D(tD, vUv - ey).x);
+    vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b)); float R = 0.85, rad = min(R * uProj[1][1] * 0.5 / -p.z, 0.16), a = ign(gl_FragCoord.xy) * 6.2832, o = 0.0; vec2 k = vec2(uPx.x / uPx.y, 1.0) * rad;
+    for (int i = 0; i < TAPS; i++){ float q = (float(i) + 0.5) / float(TAPS), h = a + float(i) * 2.39996; vec2 u = vUv + vec2(cos(h), sin(h)) * k * q; float e = texture2D(tD, u).x; if (e >= 1.0) continue; vec3 v = at(u, e); if (v.z > -0.65) continue; v -= p; float vv = dot(v, v); o += max(dot(v, n) - 0.030 + p.z * 0.0020, 0.0) / (vv + 0.030) * max(1.0 - vv / (R * R * 1.3), 0.0); }
+    gl_FragColor = vec4(pow(clamp(1.0 - o * 0.80 / float(TAPS), 0.0, 1.0), 2.4), 0.0, 0.0, 1.0); }`;
+// лучи: идём от глаза вглубь и спрашиваем у городской карты солнца, освещён ли там воздух
+const RAYS = sh => `varying vec2 vUv; uniform mat4 uCam; uniform vec3 uSun; ${VIEW} ${sh}
+  void main(){
+    float d = texture2D(tD, vUv).x; vec3 p = at(vUv, min(d, 0.99999)); float L = min(length(p), 110.0); vec3 w = mat3(uCam) * normalize(p); float j = ign(gl_FragCoord.xy), a = 0.0, m = 0.0, y0 = uCam[3].y;
+    for (int i = 0; i < TAPS; i++){ float u = (float(i) + j) / float(TAPS), t = L * u * u * 0.6 + L * u * 0.4, dt = L / float(TAPS) * (1.2 * u + 0.4), k = dt * exp(-t * 0.010) * mix(0.35, 1.0, exp(-max(y0 + w.y * t, 0.0) / 26.0)); m += k; a += k * shCity(w * t); }
+    float c = max(dot(w, uSun), 0.0), ph = 0.10 + 0.34 * c * c + 0.80 * pow(c, 9.0); gl_FragColor = vec4((a - 0.56 * m) * 0.0340 * ph * (d >= 1.0 ? 0.45 : 1.0), 0.0, 0.0, 1.0); }`;
+const SOFTEN = `varying vec2 vUv; uniform sampler2D tA; uniform vec2 uDir; ${VIEW}
+  void main(){ float z = at(vUv, texture2D(tD, vUv).x).z, w = 1.0, s = texture2D(tA, vUv).r; for (int i = -REACH; i <= REACH; i++){ if (i == 0) continue; vec2 u = vUv + uDir * float(i); float k = exp(-abs(at(u, texture2D(tD, u).x).z - z) / (0.12 - z * 0.03)) * (1.0 - abs(float(i)) / float(REACH + 1)); s += texture2D(tA, u).r * k; w += k; } gl_FragColor = vec4(s / w, 0.0, 0.0, 1.0); }`;
+const SMEAR = `varying vec2 vUv; uniform sampler2D tA; uniform mat4 uCam; uniform mat4 uWas; uniform float uK; ${VIEW}
+  void main(){ vec3 p = at(vUv, texture2D(tD, vUv).x), c = texture2D(tA, vUv).rgb; if (p.z < -0.7){ vec4 q = uWas * (uCam * vec4(p, 1.0)); vec2 v = (vUv - (q.xy / q.w * 0.5 + 0.5)) * uK; float l = length(v); if (l > 0.035) v *= 0.035 / l; if (l > 0.0006){ float j = ign(gl_FragCoord.xy) - 0.5; for (int i = 1; i < 8; i++) c += texture2D(tA, vUv - v * ((float(i) + j) / 8.0)).rgb; c /= 8.0; } } gl_FragColor = vec4(c, 1.0); }`;
+const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom; uniform float uTime; uniform vec4 uTone; uniform vec2 uPx;      // uTone: яркость, контраст, сочность, резкость
+  #ifdef AO
+  uniform sampler2D tO;
+  #endif
+  #ifdef RAYS
+  uniform sampler2D tR; uniform vec3 uRayC;
+  #endif
   #ifdef MIRROR
   uniform highp sampler2D tD; uniform mat4 uInv; uniform mat4 uProj; uniform mat4 uCam; uniform vec3 uSun; uniform vec3 uSunC; uniform sampler2D uSmog;
   #endif
@@ -54,11 +81,11 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
     float d = texture2D(tD, vUv).x; vec3 p = at(vUv, d), v = normalize(p), w = (uCam * vec4(p, 1.0)).xyz;
     vec2 rp = vec2(texture2D(uSmog, w.xz * 0.21 + uTime * 0.021).r, texture2D(uSmog, w.zx * 0.23 - uTime * 0.017).g) - 0.5;      // рябь
     vec3 n = normalize(vec3(rp.x * 0.075, 1.0, rp.y * 0.075)), r = normalize(reflect(normalize(mat3(uCam) * v), n)); vec3 rv = normalize((vec4(r, 0.0) * uCam).xyz); if (r.y < 0.01) return base;
-    float t = 0.12, dt = 0.16, hit = 0.0; vec2 uv = vUv; float j = h1(gl_FragCoord.xy); t += dt * j * 0.6;
+    float t = 0.12, dt = 0.16, hit = 0.0, was = 0.0; vec2 uv = vUv; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t += dt * j * 0.6;
     for (int i = 0; i < STEPS; i++){
       vec3 q = p + rv * t; if (q.z > -0.2) break; vec4 c = uProj * vec4(q, 1.0); vec2 u = c.xy / c.w * 0.5 + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
       float s = texture2D(tD, u).x; uv = u; if (s >= 1.0){ hit = 0.6; } else { hit = 0.0; float z = at(u, s).z, over = z > -0.5 ? 0.0 : z - q.z;      // руки и оружие в лужах не отражаем
-         if (over > 0.02) hit = 0.5; if (over > 0.02 && over < 0.35 + dt * 1.6){
+         if (over > 0.02) hit = 0.5; float in2 = over > 0.02 ? 1.0 : 0.0, th = was > 0.5 ? 0.35 + dt * 1.2 : 0.5 + dt * 3.2; was = in2; if (in2 > 0.5 && over < th){
         float a = t - dt, b = t; for (int k2 = 0; k2 < 4; k2++){ float m = (a + b) * 0.5; vec3 q2 = p + rv * m; vec4 c2 = uProj * vec4(q2, 1.0); vec2 u2 = c2.xy / c2.w * 0.5 + 0.5; if (at(u2, texture2D(tD, u2).x).z > q2.z){ b = m; uv = u2; } else a = m; }
         hit = 1.0; break; } }
       dt *= GROW; t += dt;
@@ -69,50 +96,71 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   #endif
   void main(){
     vec4 s = texture2D(tA, vUv); vec3 c = s.rgb; if (!(c.r + c.g + c.b < 9999.0)) c = vec3(0.0);
+    #ifdef SHARP
+    vec3 nb = min(texture2D(tA, vUv + vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, vUv - vec2(uPx.x, 0.0)).rgb, 2.0) + min(texture2D(tA, vUv + vec2(0.0, uPx.y)).rgb, 2.0) + min(texture2D(tA, vUv - vec2(0.0, uPx.y)).rgb, 2.0); if (nb.r + nb.g + nb.b < 99.0) c = max(c + clamp((min(c, 2.0) - nb * 0.25) * uTone.w, -0.10, 0.10), 0.0);
+    #endif
+    #ifdef AO
+    float o = texture2D(tO, vUv).r; c *= mix(mix(vec3(0.80, 0.86, 1.0) * o, vec3(1.0), o), vec3(1.0), smoothstep(0.85, 1.4, max(c.r, max(c.g, c.b))));
+    #endif
     #ifdef MIRROR
     float k = (1.0 - s.a) * 1.25; if (k > 0.02) c = mirror(c, min(k, 0.92));
     #else
     c = mix(c, vec3(0.36, 0.31, 0.32), clamp((1.0 - s.a) * 0.42, 0.0, 0.5));      // простой вид: лужа просто светлее от неба
     #endif
+    #ifdef RAYS
+    { float ry = texture2D(tR, vUv).r; c = max(c + uRayC * ry * (ry > 0.0 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.9) : 0.55), c * 0.80); }
+    #endif
     c += texture2D(tB, vUv).rgb * uBloom;
     float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), smoothstep(1.0, 3.6, m) * 0.75);      // слишком яркое белеет, а не сереет
-    float l = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(vec3(l), c, 1.13);                                          // цвет чуть сочнее
+    float l = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(vec3(l), c, 1.13 * uTone.z);                                          // цвет чуть сочнее
     c = max(c, 0.0); vec3 q = c * c * (3.0 - 2.0 * c); c = mix(c, q, 0.24); c = mix(c, c * vec3(0.93, 0.98, 1.09), (1.0 - smoothstep(0.0, 0.42, l)) * 0.7) * vec3(1.03, 1.0, 0.985);      // контраст, холодные тени, тёплый свет
+    c = max((c - 0.42) * uTone.y + 0.42, 0.0) * uTone.x;
     gl_FragColor = vec4(c + (h1(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 200.0, 1.0);
   }`;
 
-/** Кадр: сцена рисуется в картинку, потом обрабатывается. q: 2 — всё, 1 — проще (телефон), 0 — без отражений и сглаживания. */
-export function makePost(renderer, world, uSmog, coarse){
-  const gl = renderer.getContext(), hdr0 = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); let hdr = hdr0, aa = true, type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
+/** Чего не хватает в наборе настроек кадра — берётся отсюда. */
+export const LOOK = {scale: 1, aa: 4, mirror: 2, ao: 0, rays: 0, bloom: 1, blur: 0, sharp: 0, bright: 1, contrast: 1, color: 1};
+/** Кадр: сцена рисуется в картинку, потом обрабатывается. sh — GLSL городской карты солнца (sunshade.js). set({...LOOK}) — настройки: scale — размер картинки к экрану, aa — сглаживание 0/2/4/8,
+ *  mirror — лужи 0–3, ao — затенение углов 0–2, rays — лучи 0–2, bloom, blur, sharp, bright, contrast, color. */
+export function makePost(renderer, world, uSmog, sh){
+  const gl = renderer.getContext(), hdr0 = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); let hdr = hdr0, aaOk = true, type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; sc.add(mesh);
-  const mat = (fs, u, defines) => new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending});
-  const V = v => ({value: v}), T = () => V(null), bright = mat(BRIGHT, {tA: T(), uPx: V(new THREE.Vector2())}), down = mat(DOWN, {tA: T(), uPx: V(new THREE.Vector2())}), up = mat(UP, {tA: T(), tB: T(), uPx: V(new THREE.Vector2()), uK: V(1)});
-  let level = coarse ? 1 : 2, rt = null, D = [], S = [], W = 0, H = 0, fin = null; const size = new THREE.Vector2();
+  const mat = (fs, u, defines = {}) => new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending});
+  const V = v => ({value: v}), T = () => V(null), P2 = () => V(new THREE.Vector2()), bright = mat(BRIGHT, {tA: T(), uPx: P2()}), down = mat(DOWN, {tA: T(), uPx: P2()}), up = mat(UP, {tA: T(), tB: T(), uPx: P2(), uK: V(1)});
+  let Q = {...LOOK}, key = '', rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uInv: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
+  const mode = () => ({m: Q.mirror | 0, ao: hdr0 ? Q.ao | 0 : 0, rays: hdr0 && world.uShK && world.uShK.value.x > 0.5 ? Q.rays | 0 : 0, blur: Q.blur > 0.01}), needD = q => !!(q.m || q.ao || q.rays || q.blur);
+  const small = (k, t = type) => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type: t, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(r); return r; };
   function build(){
-    drop(); renderer.getDrawingBufferSize(size); W = Math.max(8, size.x); H = Math.max(8, size.y);
-    const depthTexture = level ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null; rt = new THREE.WebGLRenderTarget(W, H, {type, samples: level && aa ? 4 : 0, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, ...(depthTexture ? {depthTexture} : {})});
-    const n = level === 2 ? 5 : 4; let k = level === 2 ? 2 : 4; const make = () => new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter});
-    for (let i = 0; i < n; i++, k *= 2){ D.push(make()); if (i < n - 1) S.push(make()); }
-    fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom: V(0.62), uTime: V(0), ...(level ? {tD: V(depthTexture), uInv: T(), uProj: T(), uCam: T(), uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, level ? {MIRROR: 1, STEPS: level === 2 ? 30 : 15, GROW: level === 2 ? '1.17' : '1.42'} : {});
+    drop(); W = Math.max(8, Math.round(cw * Q.scale)); H = Math.max(8, Math.round(ch * Q.scale)); const q = mode(), dep = needD(q) ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null, n = Math.min(aaOk ? Q.aa : 0, renderer.capabilities.maxSamples || 4);
+    rt = new THREE.WebGLRenderTarget(W, H, {type, samples: n, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, ...(dep ? {depthTexture: dep} : {})}); depthU.tD.value = dep;
+    const big = q.m >= 2, L = big ? 5 : 4; let k = (big ? 2 : 4) * (Q.scale > 1.2 ? Q.scale : 1); for (let i = 0; i < L; i++, k *= 2){ D.push(small(k)); if (i < L - 1) S.push(small(k)); }
+    const def = {}; if (q.m) Object.assign(def, {MIRROR: 1, STEPS: [0, 15, 30, 64][q.m], GROW: ['1', '1.42', '1.17', '1.075'][q.m]}); M = {};
+    if (q.ao){ def.AO = 1; M.ao = mat(AO, {...depthU, uPx: V(new THREE.Vector2(2 / W, 2 / H))}, {TAPS: q.ao > 1 ? 16 : 8}); M.a = [small(2), small(2)]; }
+    if (q.rays){ def.RAYS = 1; const z = q.rays > 1 ? 2 : 4; M.rays = mat(RAYS(sh), {...depthU, uSun: world.uSun, uShS: world.uShS, uShD: world.uShD, uShSm: world.uShSm, uShDm: world.uShDm, uShK: world.uShK, uShN: world.uShN}, {TAPS: q.rays > 1 ? 28 : 14}); M.r = [small(z), small(z)]; }
+    if (q.ao || q.rays) M.soft = mat(SOFTEN, {...depthU, tA: T(), uDir: P2()}, {REACH: 3}); if (q.blur){ M.smear = mat(SMEAR, {...depthU, tA: T(), uWas: V(was), uK: V(0.5)}); outT = new THREE.WebGLRenderTarget(cw, ch, {type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(outT); wasOk = false; }
+    if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
   }
-  function drop(){ for (const t of [rt, ...D, ...S]) if (t){ if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } if (fin) fin.dispose(); D = []; S = []; rt = fin = null; }
-  const pass = (m, to) => { mesh.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); };
+  function drop(){ if (rt){ if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); } for (const t of X) t.dispose(); for (const k of ['ao', 'rays', 'soft', 'smear']) if (M[k]) M[k].dispose(); if (fin) fin.dispose(); X = []; D = []; S = []; M = {}; rt = fin = outT = null; }
+  const pass = (m, to) => { mesh.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, soften = R => { const u = M.soft.uniforms; u.tA.value = R[0].texture; u.uDir.value.set(1 / R[0].width, 0); pass(M.soft, R[1]); u.tA.value = R[1].texture; u.uDir.value.set(0, 1 / R[0].height); pass(M.soft, R[0]); };
   return {
-    get level(){ return level; }, set level(v){ if (v !== level){ level = v; if (rt) drop(); } }, get hdr(){ return hdr; }, off: false,
+    get q(){ return Q; }, get hdr(){ return hdr; }, off: false, get size(){ return [W, H]; }, tone,
+    set(q){ Q = {...Q, ...q}; uBloom.value = 0.62 * Q.bloom; tone.value.set(Q.bright, Q.contrast, Q.color, Q.sharp * 0.55); },
     render(scene, camera, time){
       if (this.off){ renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
-      renderer.getDrawingBufferSize(size); if (!rt || size.x !== W || size.y !== H){
-        build();                                                      // не каждый телефон умеет такой кадр: не вышло — берём проще, а в крайнем случае рисуем как раньше
-        for (;;){ renderer.setRenderTarget(rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break; if (aa) aa = false; else if (hdr){ hdr = false; aa = true; type = THREE.UnsignedByteType; } else if (level) level = 0; else { this.off = true; world.uWet.value = 0; this.render(scene, camera, time); return; } build(); }
+      renderer.getDrawingBufferSize(size); const q = mode(), k = [size.x, size.y, Q.scale.toFixed(3), Q.aa, q.m, q.ao, q.rays, q.blur, Q.sharp > 0.01].join(); if (!rt || k !== key){
+        key = k; cw = size.x; ch = size.y; build();                   // не каждый телефон умеет такой кадр: не вышло — берём проще, а в крайнем случае рисуем как раньше
+        for (;;){ renderer.setRenderTarget(rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break; if (aaOk && Q.aa) aaOk = false; else if (hdr){ hdr = false; aaOk = true; type = THREE.UnsignedByteType; } else if (Q.mirror || Q.ao || Q.rays || Q.blur) Q = {...Q, mirror: 0, ao: 0, rays: 0, blur: 0}; else { this.off = true; world.uWet.value = 0; this.render(scene, camera, time); return; } build(); }
       }
-      const ac = renderer.autoClear;
-      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.autoClear = false;
-      bright.uniforms.tA.value = rt.texture; bright.uniforms.uPx.value.set(level === 2 ? 0.5 / W : 1 / W, level === 2 ? 0.5 / H : 1 / H); pass(bright, D[0]);
+      const ac = renderer.autoClear; depthU.uInv.value = camera.projectionMatrixInverse; depthU.uProj.value = camera.projectionMatrix; depthU.uCam.value = camera.matrixWorld;
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.autoClear = false; const big = q.m >= 2;
+      if (q.ao){ pass(M.ao, M.a[0]); soften(M.a); } if (q.rays){ pass(M.rays, M.r[0]); soften(M.r); }
+      bright.uniforms.tA.value = rt.texture; bright.uniforms.uPx.value.set(big ? 0.5 / W : 1 / W, big ? 0.5 / H : 1 / H); pass(bright, D[0]);
       for (let i = 1; i < D.length; i++){ const a = D[i - 1]; down.uniforms.tA.value = a.texture; down.uniforms.uPx.value.set(1 / a.width, 1 / a.height); pass(down, D[i]); }
       let a = D[D.length - 1]; for (let i = S.length - 1; i >= 0; i--){ up.uniforms.tA.value = a.texture; up.uniforms.tB.value = D[i].texture; up.uniforms.uPx.value.set(0.5 / a.width, 0.5 / a.height); up.uniforms.uK.value = 0.85; pass(up, S[i]); a = S[i]; }
-      const u = fin.uniforms; u.uTime.value = time; if (level){ u.uInv.value = camera.projectionMatrixInverse; u.uProj.value = camera.projectionMatrix; u.uCam.value = camera.matrixWorld; } pass(fin, null); renderer.autoClear = ac;
+      fin.uniforms.uTime.value = time; if (q.blur && wasOk){ pass(fin, outT); const u = M.smear.uniforms; u.tA.value = outT.texture; u.uK.value = 0.75 * Q.blur; pass(M.smear, null); } else pass(fin, null);
+      if (q.blur){ was.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); wasOk = true; } renderer.autoClear = ac;
     },
-    drop, get rt(){ return rt; },
+    drop, get rt(){ return rt; }, get dbg(){ return M; },
   };
 }

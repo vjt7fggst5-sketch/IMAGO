@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {FOG_GLSL} from '../map/sky.js';
 import {LIVE_GLSL} from '../map/glow.js';
+import {SHADOW_GLSL, DEPTH_FRAG} from '../map/sunshade.js';
 import {norm, clamp01, smooth} from './combat.js';
 const D2R = Math.PI / 180, MAX = {pawn: 72, agnec: 14, mage: 6, archer: 12, hive: 1}, X = 4;     // X — точек на врага сверх костей
 
@@ -21,16 +22,16 @@ const VERT = (nb, skin) => `
     vW = w - cameraPosition; vec4 c = projectionMatrix * viewMatrix * vec4(w, 1.0); if (uSnap.x > 0.0 && c.w > 0.0) c.xy = floor(c.xy / c.w * uSnap + 0.5) / uSnap * c.w; gl_Position = c;
     vec3 lit = mix(vec3(0.22, 0.18, 0.16), vec3(0.36, 0.39, 0.48), n.y * 0.5 + 0.5) * 1.15 + uSunC * 1.25 * max(dot(n, uSun), 0.0) * l.x;
     vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, l.y) * aTint; vL += live(vW, n) * aTint * 0.9; vUv = uv; vP = position; vN = n;
-    ${skin ? 'float j = aSeam.y; vCrack = vec2(aSeam.x * (j < 0.5 ? o.x : j < 1.5 ? o.y : j < 2.5 ? o.z : o.w) * 0.3125, l.z);' : 'vCrack = vec2(0.0, l.z);'} vFx = vec4(e.z, e.w, l.w, 0.0);
+    ${skin ? 'float j = aSeam.y; vCrack = vec2(aSeam.x * (j < 0.5 ? o.x : j < 1.5 ? o.y : j < 2.5 ? o.z : o.w) * 0.3125, l.z);' : 'vCrack = vec2(0.0, l.z);'} vFx = vec4(e.z, e.w, l.w, l.x);
   }`;
 const FRAG = tex => `
   uniform sampler2D map; uniform sampler2D uFlesh; uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens; uniform float uTime; uniform sampler2D uSmog;
   varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN;
-  ${FOG_GLSL}
+  ${FOG_GLSL} ${SHADOW_GLSL}
   float h3(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   void main(){
-    vec3 c = ${tex ? 'texture2D(map, vUv).rgb' : 'vec3(1.0)'} * vL; float hurt = vCrack.y;
+    vec3 c = ${tex ? 'texture2D(map, vUv).rgb' : 'vec3(1.0)'} * vL; float hurt = vCrack.y; if (uShK.y > 0.5){ vec3 nn = normalize(vN); float nl = dot(nn, uSun); c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.76), (1.0 - shLive(vW, nn * 2.0)) * smoothstep(0.0, 0.2, nl) * vFx.w); }
     ${tex === 2 ? `float cw = vCrack.x; if (hurt > 0.01) cw = max(cw, smoothstep(0.62 - 0.5 * hurt, 0.9 - 0.45 * hurt, n3(vP * 5.0 + 3.0)) * (0.05 + 0.20 * hurt));
     if (cw > 0.03){ vec4 fl = texture2D(uFlesh, vUv); float fade = clamp((cw - 0.03) / 0.05, 0.0, 1.0), rim = 1.0 - fade * 0.45 * (1.0 - clamp((fl.a - cw) / 0.08, 0.0, 1.0)); c = fl.a < cw ? fl.rgb * vL * 1.05 : c * rim; }` : ''}
     if (hurt > 0.01){                                          // кровь на мраморе: потёки сверху вниз, чем сильнее ранен — тем больше
@@ -58,7 +59,7 @@ function weld(at){
 }
 
 /** glbs — разобранные модели (skel.js parseGlb), kinds — из makeKinds, U — общие значения карты {uSun, uSunC, uFogC, uDens, uSnap, uTime, uSmog}. */
-export async function makeEnemyView(scene, U, glbs, kinds, fleshUrl = 'models/flesh.png'){
+export async function makeEnemyView(scene, U, glbs, kinds, sunScene = null, fleshUrl = 'models/flesh.png'){
   const flesh = await imgTex(fleshUrl), draws = {}, group = new THREE.Group(); group.name = 'enemies'; scene.add(group); const white = new Float32Array(0);
   for (const kind of ['pawn', 'agnec', 'mage', 'archer', 'hive']){
     const g = glbs[kind], J = g.json, S = kinds[kind].S, nb = S.nb, W = nb * 3 + X, H = MAX[kind], data = new Float32Array(W * H * 4), tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace; tex.needsUpdate = true;
@@ -71,6 +72,7 @@ export async function makeEnemyView(scene, U, glbs, kinds, fleshUrl = 'models/fl
       else { const pi = J.nodes.findIndex(q => (q.children || []).includes(J.nodes.indexOf(nd))), bn = (J.nodes[pi].name || '').replace(/[.]/g, '_'), b = S.idx[bn], t = nd.translation || [0, 0, 0], pos = at.position[0] = at.position[0].slice(); for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] += t[j] + S.at[b * 3 + j]; seam = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) seam[i * 2] = b; }        // ветки мага висят на голове: в покое сдвинуты к ней
       at.aSeam = [seam, 2]; const w = weld(at), geo = new THREE.InstancedBufferGeometry(); for (const k in w.at) geo.setAttribute(k, new THREE.BufferAttribute(w.at[k][0], w.at[k][1])); geo.setIndex(new THREE.BufferAttribute(w.index, 1)); geo.setAttribute('aI', new THREE.InstancedBufferAttribute(inst, 1)); geo.instanceCount = 0;
       const mat = new THREE.ShaderMaterial({uniforms: {...U, uPose: {value: tex}, map: {value: ti ? maps[J.textures ? J.textures[ti.index].source : ti.index] : null}, uFlesh: {value: flesh}}, vertexShader: VERT(nb, ski), fragmentShader: FRAG(ti ? A._SEAM !== undefined ? 2 : 1 : 0), side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide}), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.name = nd.name; group.add(mesh); D.meshes.push(mesh);
+      if (sunScene){ const sm = new THREE.Mesh(geo, new THREE.ShaderMaterial({uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide})); sm.frustumCulled = false; sunScene.add(sm); D.shadows = D.shadows || []; D.shadows.push(sm); }
     }
   }
   const boss = await bossParts(group, U, glbs.hive, kinds.hive, draws.hive, flesh);
@@ -94,7 +96,7 @@ export async function makeEnemyView(scene, U, glbs, kinds, fleshUrl = 'models/fl
         const M = e.poser.M, o = D.n++ * D.W * 4; D.data.set(M, o); let k = o + D.nb * 12; const d = D.data; d[k++] = e.p[0]; d[k++] = e.p[1] + e.lift; d[k++] = e.p[2]; d[k++] = e.scale; d[k++] = Math.sin(e.yaw); d[k++] = Math.cos(e.yaw); d[k++] = e.flash; const rg = e.enraged || e.frenzy ? 1 : e.buff > 0 ? 0.5 : 0; e.ragV = (e.ragV || 0) + (rg - (e.ragV || 0)) * Math.min(1, dt * 5); d[k++] = e.ragV;
         for (const j of D.joints) d[k++] = open(M, j); d[k++] = e.sun; d[k++] = e.sky; d[k++] = e.max > 60 ? Math.pow(clamp01(1 - e.hp / e.max), 0.8) : 0; d[k++] = e.stunned > 0 ? 1 : 0;
       }
-      for (const k in draws){ const D = draws[k]; if (D.n) D.tex.needsUpdate = true; for (const m of D.meshes){ m.geometry.instanceCount = D.n; m.visible = D.n > 0; } }
+      for (const k in draws){ const D = draws[k]; if (D.n) D.tex.needsUpdate = true; for (const m of D.meshes){ m.geometry.instanceCount = D.n; m.visible = D.n > 0; } if (D.shadows) for (const m of D.shadows) m.visible = D.n > 0; }
       boss.update(G, dt);
     },
   };

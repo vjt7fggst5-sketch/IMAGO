@@ -10,7 +10,8 @@
 /* фон под страницей тёмный, как низ экранов: на iOS у приложения с экрана «Домой» бывает полоса внизу, куда страница не рисуется (ошибка iOS) */
 html{background:#0e0a09}
 html,body{height:100%;margin:0;color:var(--ink);overscroll-behavior:none}
-body{background:var(--bg)}
+body{background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:auto;user-select:auto}
 body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -158,23 +159,31 @@ button{font:inherit;color:inherit}
 .minimap.on{display:block}
 .minimap img{width:100%;height:100%;display:block}
 .me{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff5a2a;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
-.stick{position:absolute;z-index:6;left:calc(18px + var(--lft));bottom:calc(26px + var(--bot));width:136px;height:136px;border-radius:50%;
-  background:rgba(20,14,12,.38);border:1px solid rgba(255,255,255,.35);touch-action:none}
-.knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(241,235,230,.55);pointer-events:none}
-.act{position:absolute;z-index:6;border-radius:50%;padding:0;background:rgba(20,14,12,.45);border:1px solid rgba(255,255,255,.35);touch-action:none;
-  font-weight:600;font-size:14px;color:var(--ink)}
-.jump{right:calc(18px + var(--rgt));bottom:calc(30px + var(--bot));width:96px;height:96px;font-size:16px}
+.stick{position:absolute;z-index:6;left:calc(18px + var(--lft));bottom:calc(26px + var(--bot));width:136px;height:136px;border-radius:50%;touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;pointer-events:none}
+.act{position:absolute;z-index:6;border:0;border-radius:50%;padding:0;touch-action:none;color:var(--ink)}
+.jump{right:calc(18px + var(--rgt));bottom:calc(30px + var(--bot));width:96px;height:96px}
 .dash{right:calc(124px + var(--rgt));bottom:calc(22px + var(--bot));width:74px;height:74px}
-.dash.cd{opacity:.45}
-.slide{right:calc(110px + var(--rgt));bottom:calc(112px + var(--bot));width:74px;height:74px;font-size:13px}
-.act.on{background:rgba(255,90,42,.42);border-color:rgba(255,190,160,.8)}
+.slide{right:calc(110px + var(--rgt));bottom:calc(112px + var(--bot));width:74px;height:74px}
+/* кнопки на экране: дымчатое стекло, тонкое кольцо и чёрно-белый рисунок. Спокойные, пока не нажмёшь */
+.act,.stick{background:radial-gradient(circle at 50% 30%,rgba(66,62,68,.34),rgba(12,10,13,.46) 74%);box-shadow:inset 0 1px 1px rgba(255,255,255,.10),inset 0 -8px 16px rgba(0,0,0,.20),0 1px 6px rgba(0,0,0,.28)}
+.act{display:grid;place-items:center;transition:transform .09s ease-out}
+.act::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,226,204,.30),rgba(255,150,96,.16) 62%,rgba(255,120,70,0) 72%);opacity:0;transition:opacity .16s}
+.act.on{transform:scale(.93)}.act.on::before{opacity:1;transition-duration:.03s}
+.pr{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none}
+.pr .o{stroke:rgba(236,238,246,.20);stroke-width:.9}.pr .g{stroke:rgba(236,238,246,.17);stroke-width:2.3}.pr .g.thin{stroke-width:.8;stroke:rgba(236,238,246,.13)}
+.pr .f{stroke:rgba(255,238,224,.46);stroke-width:2.3;transition:stroke .2s}.pr .f.full{stroke:rgba(255,238,224,.86)}
+.pr .f.pop{animation:prpop .42s ease-out}@keyframes prpop{0%{stroke-width:4.8;stroke:#fff}100%{stroke-width:2.3}}.act.fast .f.pop{animation:none}
+.pr .ar{stroke:rgba(236,238,246,.42);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.pr .dir{stroke:rgba(255,238,224,.80);stroke-width:2.2;stroke-linecap:round;opacity:0;transition:opacity .15s}
+.act .ic{position:relative;width:74%;height:74%;opacity:.88;transition:opacity .14s;pointer-events:none}.act.on .ic{opacity:1}.act.off .ic{opacity:.34}.act .ic.in{animation:icin .17s ease-out}@keyframes icin{0%{transform:scale(.72);opacity:.2}100%{transform:none}}
+.knob{background:radial-gradient(circle at 42% 30%,rgba(236,234,238,.50),rgba(120,116,124,.40) 46%,rgba(46,43,49,.52) 100%);box-shadow:inset 0 1px 1px rgba(255,255,255,.42),inset 0 0 0 1px rgba(255,255,255,.16),0 3px 9px rgba(0,0,0,.42);opacity:.80}.knob::after{content:"";position:absolute;inset:13px;border-radius:50%;box-shadow:inset 0 2px 5px rgba(0,0,0,.42),0 1px 0 rgba(255,255,255,.18)}.stick.on .knob{opacity:1}
 .stam .jumps{margin-left:6px;font-weight:400;font-size:12px;letter-spacing:1px;vertical-align:1px}
 .stam i{display:inline-block;width:24px;height:6px;margin:0 4px 6px 0;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.5);
   background:linear-gradient(90deg,#ff5a2a calc(var(--f,1) * 100%),rgba(255,255,255,.22) 0)}
 #scr-map .play{display:none}
 #scr-map.playing .play{display:block}
 #scr-map.playing button.play{display:inline-flex}
-#scr-map.playing .act.play{display:block}
+#scr-map.playing .act.play{display:grid}
 #scr-map.playing .orbit{display:none}
 #scr-map.playing .labels{display:none}
 #scr-map.playing .map-bar{bottom:auto;top:calc(104px + var(--top));justify-content:flex-end;padding:0 12px}
@@ -211,7 +220,7 @@ button{font:inherit;color:inherit}
 .fh{position:absolute;inset:0;z-index:5;overflow:hidden;pointer-events:none;color:#ffe9dc;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
 #scr-map.fighting .fh.on{display:block}
 #scr-map.fighting .topbar,#scr-map.fighting .chips-row,#scr-map.fighting .map-bar,#scr-map.fighting .labels,#scr-map.fighting::after{display:none}
-#scr-map.fighting .stick,#scr-map.fighting .act{display:block}
+#scr-map.fighting .stick{display:block}#scr-map.fighting .act{display:grid}
 #scr-map.fighting.screen-on .stick,#scr-map.fighting.screen-on .act,#scr-map.fighting.screen-on .fh-cross,#scr-map.fighting.screen-on .fh-marks,#scr-map.fighting.screen-on .fh-pause{display:none}
 #scr-map.screen-on .fh-dl,#scr-map.screen-on .fh-style,#scr-map.screen-on .fh-boss{opacity:0}
 .fh-cross{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-210px 0 0 -210px}
@@ -228,8 +237,6 @@ button{font:inherit;color:inherit}
 .fh-marks{position:absolute;inset:0}.fh-mk{position:absolute;left:0;top:0;width:0;height:0}.fh-mk u{position:absolute;left:-7px;top:-18px;border:7px solid transparent;border-bottom:12px solid #ff5a36;filter:drop-shadow(0 0 2px #000)}.fh-mk.boss u{border-bottom-color:#ff86dc}
 .fh-pause{position:absolute;border:0;padding:0;border-radius:50%;background:none;pointer-events:auto;gap:4px;align-items:center;justify-content:center}.fh-pause::after{content:"";position:absolute;inset:-12px}.fh:not(.wide) .fh-pause{background:rgba(20,16,16,.72);border:1px solid var(--line)}.fh-pause i{width:4px;height:13px;background:#ffd9b8;border-radius:1px;box-shadow:0 0 6px rgba(255,140,70,.7)}
 #scr-map.fighting .fh-pause{display:flex}
-/* кнопки боя: тот же приборный шрифт и ободок, что у кабины */
-#scr-map.fighting .act{font-family:Pribor,system-ui,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.03em;font-size:13px;color:#ffe6d2;background:radial-gradient(circle at 50% 38%,rgba(58,54,60,.50),rgba(16,14,17,.58) 72%);border:1.5px solid rgba(214,220,232,.34);box-shadow:inset 0 0 0 3px rgba(10,9,12,.45),inset 0 0 0 4px rgba(214,220,232,.10),0 2px 8px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.8)}#scr-map.fighting .act.fire{font-size:17px;background:radial-gradient(circle at 50% 36%,rgba(214,62,34,.62),rgba(104,18,8,.62) 74%);border-color:rgba(255,176,142,.75)}
 /* колесо оружия */
 .fh-wheel{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .12s,visibility .12s;background:radial-gradient(70% 90% at 50% 50%,rgba(12,8,8,.30),rgba(12,8,8,.62))}.fh-wheel.on{opacity:1;visibility:visible;pointer-events:auto}.fh-wheel canvas{position:absolute}.wh-info{position:absolute;text-shadow:0 1px 3px #000}.wh-info b{display:block;font-size:24px;line-height:1.1;font-weight:800}.wh-info>i{display:block;font-style:normal;font-size:12px;font-weight:700;letter-spacing:.14em;color:#e9b7a2;margin-top:3px}.wh-info p{margin:10px 0 0;font-size:15px;line-height:1.35}.wh-info s{display:block;text-decoration:none;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#ffb98f}
 #scr-map.wheel-on .stick,#scr-map.wheel-on .act,#scr-map.wheel-on .fh-pause{opacity:.10}#scr-map.wheel-on .act.wpn{opacity:.85}#scr-map.wheel-on .fh-cross,#scr-map.wheel-on .fh-style{opacity:0}
@@ -240,12 +247,11 @@ button{font:inherit;color:inherit}
 .fs-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}.fs-b{flex:1 1 128px;min-height:50px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.07);font-weight:700;font-size:16px;cursor:pointer;touch-action:manipulation}.fs-b.main{flex-basis:200px;background:linear-gradient(180deg,#e85a3f,#b9321d);border-color:#ff8b70;color:#fff}
 .fs-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:18px}.fs-stats div{padding:12px 8px;border-radius:12px;background:rgba(255,255,255,.05);text-align:center}.fs-stats b{display:block;font-size:22px}.fs-stats span{font-size:12px;color:var(--dim)}
 .fs-sl{display:grid;grid-template-columns:140px 1fr 52px;gap:12px;align-items:center;margin:10px 0;font-size:15px}.fs-sl b{text-align:right;font-size:14px}.fs-sl input{width:100%;accent-color:#e85a3f;height:28px}.fs-load{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:18px;overflow:hidden}.fs-load i{display:block;height:100%;width:4%;background:var(--acc);transition:width .25s}
-/* кнопки на телефоне: слева ходьба, способность и оружие; справа огонь, цепь, прыжок, рывок, подкат */
-#scr-map.fighting .fight-btn{display:block}.fight-btn.fire{background:rgba(150,34,18,.5);border-color:rgba(255,160,130,.75);font-size:16px}
-.fight-btn.alt{line-height:1.1;font-size:12px;padding:0 6px}.fight-btn.alt i{position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(rgba(255,176,106,.95) calc(var(--f,0)*360deg),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(circle closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(circle closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}.fight-btn.alt:not(.ready){opacity:.62}.fight-btn.alt.ready{border-color:rgba(255,200,140,.9)}
-.fight-btn.chain s{display:flex;gap:5px;justify-content:center;text-decoration:none;margin-top:4px}.fight-btn.chain s i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.18)}.fight-btn.chain s i.on{background:#ffb04e;box-shadow:0 0 6px rgba(255,160,70,.8)}
+/* где стоят кнопки на телефоне: слева ходьба, способность и оружие; справа огонь, цепь, прыжок, рывок, подкат */
+/* огонь — главный: чуть теплее и с насечками, как у прицела */
+.act.fire{background:radial-gradient(circle at 50% 30%,rgba(120,58,42,.40),rgba(34,12,9,.52) 76%)}.act.fire .pr .g{stroke:rgba(255,214,196,.20)}.act.fire .pr .o{stroke:rgba(255,206,184,.30)}.act.fire.hot .pr .f{stroke:#ff5a34}
 #scr-map.fighting .act.fire{right:calc(110px + var(--rgt));bottom:calc(45px + var(--bot));width:100px;height:100px}#scr-map.fighting .act.jump{right:calc(13px + var(--rgt));bottom:calc(28px + var(--bot));width:88px;height:88px}#scr-map.fighting .act.dash{right:calc(18px + var(--rgt));bottom:calc(128px + var(--bot));width:68px;height:68px}#scr-map.fighting .act.slide{right:calc(211px + var(--rgt));bottom:calc(16px + var(--bot));width:68px;height:68px}#scr-map.fighting .act.chain{right:calc(98px + var(--rgt));bottom:calc(152px + var(--bot));width:74px;height:74px}
-#scr-map.fighting .act.alt{left:calc(26px + var(--lft));bottom:calc(172px + var(--bot));width:78px;height:78px}#scr-map.fighting .act.wpn{left:calc(122px + var(--lft));bottom:calc(156px + var(--bot));width:74px;height:74px;font-size:12.5px}
+#scr-map.fighting .act.alt{left:calc(26px + var(--lft));bottom:calc(172px + var(--bot));width:78px;height:78px}#scr-map.fighting .act.wpn{left:calc(122px + var(--lft));bottom:calc(156px + var(--bot));width:74px;height:74px}
 @media (hover:none),(pointer:coarse){
  .fh-boss{top:calc(var(--brow) + 8px);width:44vw}.fh-boss>b{font-size:11px;margin-bottom:3px}.fh-boss .bar{height:8px}.fh-style{right:calc(14px + var(--rgt));top:calc(var(--low) + 4px);width:130px}.fh-rank b{font-size:26px}.fh-feed p{font-size:11px;margin-top:2px}.wh-info b{font-size:19px}.wh-info p{font-size:13.5px;margin-top:7px}}
 @media (hover:none) and (max-width:560px),(pointer:coarse) and (max-width:560px){.fh-boss{width:60vw}.wh-info{padding:0 6px}
@@ -266,3 +272,14 @@ button{font:inherit;color:inherit}
 @media (max-width:430px){.fs-card.start .fs-row{flex-wrap:wrap}.fs-card.start .fs-b{flex:1 1 28%;font-size:14px}.fs-card.start .fs-b.main{flex:1 1 100%;font-size:17px}}.fs-keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;margin:14px 0 4px;font-size:15px;line-height:1.35}.fs-keys dt{font-weight:800;color:#ffb98f;white-space:nowrap}.fs-keys dd{margin:0;color:#eadfd6}
 @media (max-height:430px){.fs-col{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.fs-col .fs-b.main{grid-column:1/-1}.fs-keys{grid-template-columns:auto 1fr;font-size:14px;gap:6px 14px}}
 @media (max-height:430px){.fs-card.start .kicker,.fs-card.start .fs-p,.fs-card.start h2{display:none}.fs-card.start h4:first-of-type{margin-top:0}}
+/* экран графики: справа настройки, слева видно саму картинку */
+.fs.side{place-items:stretch end;background:linear-gradient(90deg,rgba(10,5,4,0) 30%,rgba(10,5,4,.55))}.fs-card.gfx{width:min(560px,60%);padding:18px 20px;background:linear-gradient(180deg,rgba(30,20,17,.90),rgba(16,11,10,.94))}.fs-card.gfx h2{font-size:26px}.fs-card.gfx h4{margin:20px 0 4px}
+.gx-m{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.gx-m button{min-width:0;padding:12px 10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);text-align:left;cursor:pointer;touch-action:manipulation}.gx-m b{display:block;font-size:15px;line-height:1.15}.gx-m small{display:block;margin-top:5px;font-size:12px;line-height:1.3;color:var(--dim)}.gx-m button[aria-pressed=true]{border-color:#ff8b70;background:linear-gradient(180deg,rgba(232,90,63,.42),rgba(150,40,24,.30));box-shadow:inset 0 0 0 1px #ff8b70}.gx-m button[aria-pressed=true] small{color:#ffd9c9}
+.gx-now{display:flex;align-items:center;gap:10px;margin-top:10px;padding:8px 8px 8px 12px;border-radius:12px;background:rgba(0,0,0,.28);font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}.gx-now b{color:#ffe2cf;font-size:15px;white-space:nowrap}.gx-now span{flex:1;min-width:0}.gx-now button{padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:12.5px;font-weight:600;white-space:nowrap}.gx-now button[aria-pressed=true]{background:var(--marble);color:#1c1411}
+.gx-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) 58px;gap:12px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,220,200,.07);font-size:14.5px}.gx-r.seg{grid-template-columns:minmax(0,1fr) minmax(0,1.32fr)}.gx-r span small{display:block;margin-top:2px;font-size:11.5px;line-height:1.3;color:var(--dim)}.gx-r b{text-align:right;font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}.gx-r input{width:100%;height:28px;accent-color:#e85a3f}.gx-r .fs-seg{flex-wrap:nowrap;gap:4px}.gx-r .fs-seg button{flex:1 1 0;min-width:0;min-height:36px;padding:0 3px;font-size:12.5px;border-radius:9px;white-space:nowrap}.gx-n{font-size:13px}
+.fs-go{display:flex;align-items:center;width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);text-align:left;cursor:pointer}.fs-go span{flex:1}.fs-go b{display:block;font-size:16px}.fs-go small{display:block;margin-top:3px;font-size:13px;color:var(--dim)}.fs-go i{font-style:normal;font-size:24px;color:var(--dim)}
+.fh-fps{position:absolute;left:50%;top:calc(var(--brow) + 2px);transform:translateX(-50%);font:12px Pribor,system-ui,sans-serif;color:#ffe2cf;text-shadow:0 1px 2px #000;opacity:.8;white-space:nowrap}
+@media (max-width:760px),(max-height:470px){.fs-card.gfx{width:min(560px,66%);padding:14px 16px}.gx-m b{font-size:13.5px}.gx-m small{font-size:11.5px}.gx-m button{padding:9px 9px}}@media (orientation:portrait) and (max-width:760px){.fs.side{place-items:end stretch}.fs-card.gfx{width:100%;max-height:68vh}.gx-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 52px}.gx-r.seg{grid-template-columns:1fr}}
+
+/* «Управление» на телефоне: те же рисунки, что на кнопках */
+.fs-ico{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:9px 16px;margin-top:14px}.fs-ico div{display:flex;gap:12px;align-items:center}.fs-ico i{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,rgba(76,70,74,.55),rgba(12,10,12,.75) 74%);box-shadow:inset 0 0 0 1px rgba(236,238,246,.20)}.fs-ico canvas{width:46px;height:46px}.fs-ico p{margin:0;font-size:13.5px;line-height:1.3;color:#dccabd}.fs-ico b{display:block;font-size:15.5px;color:var(--ink)}

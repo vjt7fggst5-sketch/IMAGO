@@ -2,6 +2,7 @@
 import {Poser, apply34, mul34} from './skel.js';
 import {SMALL, BIG, HUGE} from './nav.js';
 import {E, PAL} from './fx.js';
+import {carve} from './anatomy.js';
 import {add, sub, dot, len, norm, flat, clamp, clamp01, toward, range, smooth, lead, Shot, Shockwave, MageWall} from './combat.js';
 
 const UP = [0, 1, 0], D2R = Math.PI / 180, _p = [0, 0, 0];
@@ -33,7 +34,7 @@ export class Enemy {
     this.flash = Math.min(1, this.flash + (H.kind === 'saw' ? 0.18 : 0.6)); if (H.kind !== 'saw') G.marker(weak, this.hp <= 0);
     this.bleed(H, dmg, weak); const h = G.hero; if (len(sub(h.chest, H.point)) < 4.5) h.heal(dmg * (H.precise ? 0.25 : 0.12));
     this.kick(H.dir, clamp(dmg * (H.kind === 'heavy' ? 0.6 : 0.35), 2, 22) * (H.kind === 'saw' ? 0.35 : 1)); this.onHurt(H, dmg, weak);
-    if (this.hp <= 0 && !this.dead){ this.hp = 0; this.dead = true; G.stat('kill', this); this.die(H); }
+    if (this.hp <= 0 && !this.dead){ this.headKill = weak; this.hp = 0; this.dead = true; G.stat('kill', this); this.die(H); }
   }
   modify(H, d){ return d; }
   onHurt(){}
@@ -47,9 +48,10 @@ export class Enemy {
   kick(d, deg){ const a = [d[2], 0, -d[0]], l = Math.hypot(a[0], a[2]) || 1; this.joltV[0] += a[0] / l * deg * 20; this.joltV[2] += a[2] / l * deg * 20; }
   /** Разорвало: куски мяса и мрамора, фонтан крови, лужи. */
   gibs(n, scale, push = [0, 0, 0], bloody = 1){
-    const G = this.G, g = G.gore, S = this.K.S, c = this.poser ? this.world({b: 0, p: S.at.subarray ? [S.at[0], S.at[1], S.at[2]] : [0, 1, 0]}) : this.center, big = Math.min(1, 40 / Math.max(1, G.gore.gibs.length));
+    const G = this.G, g = G.gore, S = this.K.S, c = this.poser ? this.world({b: 0, p: S.at.subarray ? [S.at[0], S.at[1], S.at[2]] : [0, 1, 0]}) : this.center, big = Math.min(1, g.max * 0.30 / Math.max(1, g.gibs.length));
     const near = len(sub(c, G.hero.eye)); if (near < 4.2 && G.hero.alive){ const m = near < 2.4 ? 3 : near < 3.2 ? 2 : 1; for (let i = 0; i < m; i++) g.splats.push([range(-0.95, 0.95), range(-0.8, 0.9), range(0.07, 0.20) * (1.5 - near / 8)]); }      // брызнуло на стекло шлема
-    n = Math.round(n * (0.45 + 0.55 * big)); for (let i = 0; i < n; i++){ let q = c; if (this.poser){ const b = Math.floor(Math.random() * S.nb); q = this.world({b, p: [S.at[b * 3], S.at[b * 3 + 1], S.at[b * 3 + 2]]}); } const o = norm(sub(q, c)), s = range(2, 6.5), v = [o[0] * s + push[0] + range(-1, 1), o[1] * s * 0.6 + push[1] + range(2, 6), o[2] * s + push[2] + range(-1, 1)], meat = i % 5 < 3; g.gib(add(q, UP, 0.05), v, range(0.12, 0.27) * scale * (meat ? 1 : 1.1), i % 9 === 8 ? 2 : meat ? 0 : 1); }
+    n = Math.round(n * (0.40 + 0.60 * big) * (0.5 + 0.5 * Math.min(2, g.max / 260))); const at = b => { if (!this.poser) return add(c, [range(-0.25, 0.25), range(-0.4, 0.5), range(-0.25, 0.25)], this.scale); const i = b && S.idx[b] !== undefined ? S.idx[b] : Math.floor(Math.random() * S.nb), q = this.world({b: i, p: [S.at[i * 3], S.at[i * 3 + 1], S.at[i * 3 + 2]]}); return add(q, [range(-0.1, 0.1), range(-0.08, 0.12), range(-0.1, 0.1)], this.scale); };
+    for (const [name, bone, soft] of carve(n, this.headKill)){ const q = at(bone), o = norm(sub(q, add(c, UP, -0.15))), s = range(1.6, 5.8), k = name === 'guts' || name === 'liver' ? 0.7 : 1; g.organ(name, add(q, UP, 0.05), [o[0] * s * k + push[0] * k + range(-1.2, 1.2), o[1] * s * 0.6 + push[1] + range(2, 6) * k, o[2] * s * k + push[2] * k + range(-1.2, 1.2)], Math.pow(scale, 0.62), soft); }
     g.spray(c, UP, 34 * bloody * scale, 6.5, 1.0, 0.055, 1.2); g.spray(c, norm(add(push, UP, 2)), 22 * bloody * scale, 9, 0.6, 0.06, 1.2);
     for (let i = 0; i < 6; i++){ const a = Math.random() * 6.28, d = norm([Math.cos(a), range(-0.5, 0.7), Math.sin(a)]); g.behind(c, d, (0.8 + 0.5 * Math.random()) * scale * bloody, 6); } g.behind(add(c, UP, 0.1), [0, -1, 0], (1.35 + 0.5 * Math.random()) * scale * Math.min(1.4, bloody), 9);
     for (let i = 0; i < 4; i++) g.puff(add(c, [range(-0.4, 0.4), range(-0.3, 0.5), range(-0.4, 0.4)], scale), 0.45 * scale, 2.3 * scale, [0.38, 0.012, 0.01], 0.85, range(0.55, 0.95), [push[0] * 0.3 + range(-1, 1), 0.8, push[2] * 0.3 + range(-1, 1)]); g.puff(c, 0.6 * scale, 2.6 * scale, [0.62, 0.58, 0.54], 0.4, 0.9, [0, 0.7, 0]);

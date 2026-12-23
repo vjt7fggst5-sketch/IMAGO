@@ -1,0 +1,81 @@
+// Настройки графики: что можно крутить, готовые варианты под iPhone 17 Pro Max и MacBook Pro 14 (M5 Max), сохранение и «держать плавность».
+// Применяет всё это map.js (look). Те же варианты для Mac есть в Unity: Scripts/Rendering/Gfx.cs.
+export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+const pct = v => Math.round(v * 100) + '%', ON = [['Выкл', 0], ['Вкл', 1]];
+// [ключ, название, пояснение, вид: S — ползунок [от, до, шаг, подпись], B — кнопки [[имя, значение]…]]
+export const TUNE = [
+  ['Чёткость и плавность', [
+    ['scale', 'Чёткость картинки', '100% — родные точки экрана. Больше — ещё глаже края, меньше — быстрее', 'S', 0.4, 1.5, 0.05, pct],
+    ['hold', 'Держать плавность', 'Если кадров не хватает, игра сама чуть убавит чёткость, а потом вернёт', 'B', ON],
+    ['fps', 'Кадров в секунду', PHONE ? 'Меньше — телефон не греется и дольше живёт' : 'Меньше — ноутбук тише и дольше живёт', 'B', [['30', 30], ['60', 60], ['120', 120], ['Все', 0]]],
+    ['aa', 'Сглаживание краёв', '', 'B', [['Выкл', 0], ['2×', 2], ['4×', 4], ['8×', 8]]],
+    ['sharp', 'Резкость', '', 'S', 0, 1, 0.05, pct],
+    ['aniso', 'Чёткость пола вдаль', '', 'B', [['1×', 1], ['4×', 4], ['8×', 8], ['16×', 16]]]]],
+  ['Свет и тени', [
+    ['shadow', 'Тени врагов', 'Резкие и мягкие повторяют тело и ложатся на стены и ступени', 'B', [['Выкл', 0], ['Пятна', 1], ['Резкие', 2], ['Мягкие', 3]]],
+    ['lamps', 'Свет от выстрелов', 'Сколько вспышек разом освещают город', 'B', [['Выкл', 0], ['5', 5], ['8', 8], ['16', 16]]],
+    ['ao', 'Тени в углах', 'Глубина в щелях, под вещами и между плитами', 'B', [['Выкл', 0], ['Есть', 1], ['Густые', 2]]],
+    ['rays', 'Лучи солнца', 'Закат пробивается сквозь дымку между домами', 'B', [['Выкл', 0], ['Есть', 1], ['Чёткие', 2]]],
+    ['mirror', 'Отражения в лужах', '', 'B', [['Выкл', 0], ['Простые', 1], ['Полные', 2], ['Предел', 3]]],
+    ['bloom', 'Свечение', '', 'S', 0, 1.6, 0.05, pct]]],
+  ['Город', [
+    ['far', 'Мелочи видны на', 'Болты, решётки, карнизы. Дальше — упрощённые', 'S', 24, 240, 6, v => v >= 240 ? 'весь город' : Math.round(v) + ' м'],
+    ['grain', 'Зерно поверхностей', 'Царапины и поры вблизи', 'B', ON],
+    ['ash', 'Пепел и искры', '', 'S', 0, 2, 0.1, pct]]],
+  ['Кровь', [
+    ['blood', 'Сколько крови', '', 'S', 0.2, 2, 0.1, pct],
+    ['gibs', 'Органов и кусков разом', '', 'B', [['60', 60], ['150', 150], ['300', 300], ['600', 600]]],
+    ['keep', 'Сколько лежат', '', 'B', [['10 с', 10], ['30 с', 30], ['2 мин', 120], ['Весь бой', 3600]]],
+    ['lens', 'Кровь на стекле', '', 'B', ON]]],
+  ['Камера', [
+    ['fov', 'Угол обзора', 'Больше — шире видно и быстрее кажется бег', 'S', 70, 110, 1, v => Math.round(v) + '°'],
+    ['shake', 'Тряска', 'От выстрелов, ударов и взрывов', 'S', 0, 1.5, 0.05, pct],
+    ['blur', 'Размытие в движении', '', 'S', 0, 1, 0.05, pct]]],
+  ['Цвет', [
+    ['bright', 'Яркость', '', 'S', 0.7, 1.5, 0.05, pct], ['contrast', 'Контраст', '', 'S', 0.8, 1.3, 0.05, pct], ['color', 'Сочность', '', 'S', 0, 1.6, 0.05, pct]]],
+];
+const BASE = {hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1};
+export const PRESETS = PHONE ? [
+  {...BASE, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shadow: 2, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
+  {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [
+  {...BASE, scale: 1, aa: 4, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 120},
+  {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shadow: 3, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 3600}];
+export const MODES = PHONE ? [['Своя', 'Каждую мелочь крутишь сам'], ['iPhone 17 Pro Max', 'Идеально: красиво и ровно'], ['iPhone 17 Pro Max Max', 'Всё, что потянет телефон']] :
+  [['Своя', 'Каждую мелочь крутишь сам'], ['M5 Max · Идеал', 'MacBook Pro 14: красиво и ровно'], ['M5 Max · Предел', 'MacBook Pro 14: вообще всё на максимум']];
+
+const KEY = 'imago-gfx'; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_){}
+export const GFX = {
+  mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: {...PRESETS[0], ...(saved.own || {})}, meter: saved.meter ? 1 : 0,
+  get now(){ return this.mode ? PRESETS[this.mode - 1] : this.own; },
+  save(){ try { localStorage.setItem(KEY, JSON.stringify({mode: this.mode, own: this.own, meter: this.meter})); } catch (_){} },
+  pick(m){ this.mode = m; this.save(); },
+  /** Крутнул ползунок в готовом варианте — он становится своим, начиная с этих же значений. */
+  set(k, v){ if (this.mode){ this.own = {...this.now}; this.mode = 0; } this.own[k] = v; this.save(); },
+};
+
+/** Держатель плавности. Смотрит, сколько длится кадр, и сам двигает чёткость; не помогло — снимает самое тяжёлое. use(scale, trim, cap) — применить.
+ *  Чёткость, на которой кадров не хватило, запоминает и долго туда не лезет — чтобы картинка не «дышала». Если убавил всё, а быстрее не стало, значит, кадры держит сам телефон (экономия заряда): вернёт красоту обратно. */
+export function makeHold(use){
+  let q = null, s = 1, trim = 0, cap = 0, sum = 0, n = 0, skip = 0, hz = 60, good = 0, clock = 0, t0 = 0, s0 = 1, k0 = 0, down = false, roof = 9, roofT = 0, sys = 0; const FLOOR = PHONE ? 0.5 : 0.6;
+  const put = () => { use(s, trim, cap); skip = 4; sum = n = 0; };
+  return {
+    get scale(){ return s; }, get hz(){ return hz; },
+    set(p){ q = p; s = p.scale; trim = cap = sum = n = good = sys = 0; down = false; roof = 9; put(); },
+    /** dt — сколько прошло между кадрами на самом деле, в секундах. */
+    tick(dt){
+      if (!q || dt > 0.25 || document.hidden){ sum = n = 0; return; } clock += dt; if (skip > 0){ skip--; return; } sum += dt; if (++n < 40) return; const a = sum / n; sum = n = 0; if (a < 0.0105) hz = 120;
+      if (!q.hold) return; if (sys && a < sys * 0.82) sys = 0; const want = Math.max(1 / (cap || q.fps || hz), sys), slow = a > want * 1.14 && a > 0.0072, low = Math.min(FLOOR, q.scale);
+      if (slow){
+        good = 0; if (!down){ down = true; t0 = a; s0 = s; k0 = trim; roof = trim ? 9 : Math.min(roof, s); roofT = clock + 90; }
+        if (s > low + 0.01){ s = Math.max(low, s - (a > want * 1.5 ? 0.10 : 0.06)); put(); }
+        else if (want < 0.012 && !q.fps){ cap = 60; s = q.scale; down = false; roof = 9; put(); }                      // 120 не выходит — лучше ровные 60 и чёткая картинка
+        else if (trim < 5){ trim++; put(); }
+        else if (a > t0 * 0.93){ sys = a; s = s0; trim = k0; down = false; roof = 9; put(); }
+      } else {
+        down = false; if (clock > roofT) roof = 9; const up = Math.min(q.scale, s + 0.05); if (++good < 8 || !(trim || up > s + 0.01 && up < roof - 0.01)) return; good = 0; if (trim && s <= low + 0.01 && clock < roofT) return; if (trim) trim--; else s = up; put(); }
+    },
+  };
+}
+/** Что снять, когда совсем тяжело: по одному шагу. */
+export const lighten = (q, k) => { const o = {...q}; if (k > 0) o.rays = Math.min(o.rays, 0); if (k > 1) o.ao = 0; if (k > 2) o.mirror = Math.min(o.mirror, 1); if (k > 3) o.shadow = Math.min(o.shadow, 1); if (k > 4){ o.far = Math.min(o.far, 30); o.aa = Math.min(o.aa, 2); } return o; };

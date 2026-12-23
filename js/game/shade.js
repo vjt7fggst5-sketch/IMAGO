@@ -20,15 +20,15 @@ export function makeShade(scene, G, sun){
   function look(q, x, y, z, high, dt){ q.shT = (q.shT || 0) - dt; if (q.shT > 0) return; q.shT = 0.07 + Math.random() * 0.05; q.shY = G.rays.ground(x, y + 0.2, z, -999, 0.4, 24); const L = Math.min(high * cot, 4.2); let ok = q.shY > -900 && y - q.shY < 0.7 ? 1 : 0, l = L; if (ok) for (const k of [1, 0.6, 0.35]){ l = L * k; const e = G.rays.ground(x + sx * l, q.shY + 0.3, z + sz * l, -999, 0.3, 1.2), c = G.rays.ground(x + sx * l * 0.5, q.shY + 0.3, z + sz * l * 0.5, -999, 0.3, 1.2); if (Math.abs(e - q.shY) < 0.09 && Math.abs(c - q.shY) < 0.09) break; ok = k === 0.35 ? 0 : 1; } q.shL = ok ? l : 0; }
   const me = {};
   return {
-    mesh: m, show(on){ m.visible = on; },
+    mesh: m, mode: 1, on: true, show(on){ this.on = m.visible = on; },      // mode: 0 — нет, 1 — пятно и длинная тень, 2 — только пятно у ног (длинную рисует карта солнца)
     update(dt){
-      n = 0; const S = G.hero.S || G.hero;
+      n = 0; if (!this.on || !this.mode){ m.visible = false; return; } const long = this.mode < 2, soft = long ? 1 : 0.62;
       for (const e of G.enemies){
         if (e.gone || e.rising || e.seenNow === false && !e.shL) continue; const y = e.p[1] + (e.lift || 0); look(e, e.p[0], y, e.p[2], e.height || 1.8, dt); if (!(e.shY > -900)) continue; const up = Math.max(0, y - e.shY), f = Math.max(0, 1 - up / 9), r = (e.radius || 0.5) * (1.55 + 0.5 * up / 4);
-        put(e.p[0], e.shY, e.p[2], 0.86 * f * f, r, 0, r, 0);
+        put(e.p[0], e.shY, e.p[2], 0.86 * soft * f * f, r, 0, r, 0); if (!long) continue;
         e.shK = (e.shK || 0) + ((e.shL > 0 ? 1 : 0) - (e.shK || 0)) * Math.min(1, dt * 8); if (e.shL) e.shLl = e.shLl ? e.shLl + (e.shL - e.shLl) * Math.min(1, dt * 8) : e.shL; const l = e.shLl || 0; if (l && e.shK > 0.02) put(e.p[0] + sx * l * 0.5, e.shY, e.p[2] + sz * l * 0.5, 0.88 * (e.sun === undefined ? 1 : e.sun) * e.shK, sx * l * 0.5, sz * l * 0.5, (e.radius || 0.5) * 1.15, 1);
       }
-      const p = G.hero.feet; if (p){ look(me, p[0], p[1], p[2], 1.7, dt); if (me.shY > -900){ const up = Math.max(0, p[1] - me.shY), f = Math.max(0, 1 - up / 14); put(p[0], me.shY, p[2], 0.55 * f, 0.62 + up * 0.05, 0, 0.62 + up * 0.05, 0); } }
+      const p = G.hero.feet; if (p){ look(me, p[0], p[1], p[2], 1.7, dt); if (me.shY > -900){ const up = Math.max(0, p[1] - me.shY), f = Math.max(0, 1 - up / 14); put(p[0], me.shY, p[2], 0.55 * soft * f, 0.62 + up * 0.05, 0, 0.62 + up * 0.05, 0); } }
       g.instanceCount = n; m.visible = n > 0; if (n){ A.needsUpdate = B.needsUpdate = true; }
     },
   };

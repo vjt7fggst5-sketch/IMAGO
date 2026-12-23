@@ -1,25 +1,29 @@
 // Кровь, мясо, осколки, дым. Полёт каждой капли считается один раз — в момент выстрела: дуга, во что и когда попадёт, какое там останется пятно.
 // Дальше всё рисует видеокарта по времени (gore-view.js), поэтому крови может быть очень много. Координаты игровые.
+import {SIZE, HALF} from './anatomy.js';
 const G = 14;                                                  // капли падают медленнее героя — их успеваешь разглядеть
 const rnd = Math.random, sr = () => rnd() * 2 - 1;
 function ball(k = 1){ let x, y, z; do { x = sr(); y = sr(); z = sr(); } while (x * x + y * y + z * z > 1); return [x * k, y * k, z * k]; }
 
 class Ring {                                                    // кольцевой буфер: новые записи затирают самые старые
-  constructor(max, stride){ this.max = max; this.st = stride; this.data = new Float32Array(max * stride); this.i = 0; this.lo = 1e9; this.hi = -1; this.used = 0; }
+  constructor(max, stride){ this.max = this.cap = max; this.st = stride; this.data = new Float32Array(max * stride); this.i = 0; this.lo = 1e9; this.hi = -1; this.used = 0; }
   put(...v){ const k = this.i, o = k * this.st; for (let j = 0; j < v.length; j++) this.data[o + j] = v[j]; this.i = (k + 1) % this.max; this.used = Math.min(this.max, this.used + 1); if (k < this.lo) this.lo = k; if (k > this.hi) this.hi = k; }
-  clear(){ this.data.fill(0); this.lo = 0; this.hi = this.max - 1; this.i = 0; this.used = 0; }
+  limit(n){ n = Math.min(this.cap, Math.max(8, Math.round(n))); if (n !== this.max){ this.max = this.cap; this.clear(); this.max = n; } }
+  clear(){ this.data.fill(0); this.lo = 0; this.hi = this.cap - 1; this.i = 0; this.used = 0; }
 }
 
 export function makeGore(rays, big = true){
-  const K = big ? 1 : 0.6;
+  let K = big ? 1 : 0.6, KEEP = 9;                              // сколько крови и сколько секунд лежат куски (настройки графики)
   // капли: p0.xyz, t0 · v0.xyz, tEnd · размер, зерно, вид (0 кровь, 1 мраморная крошка), g
-  const drops = new Ring(big ? 3000 : 1800, 12);
+  const drops = new Ring(4500, 12);
   // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез)
-  const marks = new Ring(big ? 1600 : 900, 12);
+  const marks = new Ring(4500, 12);
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
-  const puffs = new Ring(big ? 420 : 260, 16);
-  const gibs = [], MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
-  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0,
+  const puffs = new Ring(700, 16);
+  const gibs = []; let MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
+  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0, get max(){ return MAXG; },
+    /** Настройка: доля крови, сколько кусков и пятен держать, сколько секунд куски лежат. */
+    set(blood, pieces, keep){ K = blood; MAXG = pieces; KEEP = keep; drops.limit(1200 + 2400 * blood); marks.limit(keep > 60 ? 4500 : 700 + 1300 * blood); puffs.limit(220 + 240 * blood); while (gibs.length > MAXG) gibs.shift(); },
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
     mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.put(p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind); },
     /** Одна капля: летит, шлёпается пятном. */
@@ -38,18 +42,28 @@ export function makeGore(rays, big = true){
     behind(p, d, size, max = 5){ const h = rays.ray(p, d, max); if (h) g.mark(h.p, h.n, size * (0.7 + 0.6 * rnd()) * (1 - h.t / max * 0.4), 0, g.time + h.t / 30, 1.15); },
     /** Мясо или мрамор: kind 0 — мясо, 1 — мрамор, 2 — кость. */
     gib(p, v, size, kind){ if (gibs.length >= MAXG) gibs.shift(); const q = {kind, size, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 : 9) + rnd() * 4, ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
+    /** Орган, мышца, кость или осколок скорлупы (имя формы — anatomy.js). */
+    organ(name, p, v, scale, soft){ if (gibs.length >= MAXG) gibs.shift(); const size = SIZE[name] * scale * (0.88 + 0.24 * rnd()), q = {kind: soft ? 0 : 1, o: name, soft, size, shape: 0, seed: rnd() * 60, p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + KEEP * (0.8 + 0.5 * rnd()), ax: norm(ball()), w: 3 + rnd() * 9, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, Q: [0, 0, 0, 1], sq: 1, trail: soft ? g.time + 0.05 : g.time + 0.1}; q.a = q.a0; next(q); gibs.push(q); },
     /** Каждый кадр: только куски — у них отскоки. */
     tick(dt){
       g.time += dt; const T = g.time;
       for (let i = gibs.length - 1; i >= 0; i--){
-        const q = gibs[i]; if (T > q.end){ gibs.splice(i, 1); continue; } if (q.rest) continue;
+        const q = gibs[i]; if (T > q.end){ gibs.splice(i, 1); continue; } if (q.rest){ if (q.o && q.lie < 1) settle(q, dt); continue; }
         let k = 0; while (q.hit && T >= q.t0 + q.hit.t && k++ < 3) bounce(q); if (q.rest) continue;
-        const u = T - q.t0; q.p[0] = q.p0[0] + q.v0[0] * u; q.p[1] = q.p0[1] + q.v0[1] * u - G * u * u / 2; q.p[2] = q.p0[2] + q.v0[2] * u; q.a = q.a0 + q.w * u;
+        const u = T - q.t0; q.p[0] = q.p0[0] + q.v0[0] * u; q.p[1] = q.p0[1] + q.v0[1] * u - G * u * u / 2; q.p[2] = q.p0[2] + q.v0[2] * u; q.a = q.a0 + q.w * u; if (q.o){ turn(q.ax, q.a, q.Q); q.sq += (1 - q.sq) * Math.min(1, dt * 11); }
         if (T > q.trail && q.n < 2){ q.trail = T + 0.045; const s = 0.018 + 0.02 * rnd(); g.drop(q.p, [q.v0[0] * 0.25 + sr() * 0.5, (q.v0[1] - G * u) * 0.25, q.v0[2] * 0.25 + sr() * 0.5], s, rnd() < 0.45 ? 1 : 0); }
       }
     },
     clear(){ drops.clear(); marks.clear(); puffs.clear(); gibs.length = 0; },
   };
+  const turn = (x, a, o) => { const s = Math.sin(a / 2); o[0] = x[0] * s; o[1] = x[1] * s; o[2] = x[2] * s; o[3] = Math.cos(a / 2); return o; }, mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  // упал: валится на плоский бок и чуть оплывает, а не стоит на ребре
+  function lay(q, n){
+    q.lie = 0; q.n0 = n.slice(); q.q0 = q.Q.slice(); const [x, y, z, w] = q.Q; let u = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], d = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (d < 0){ u = u.map(k => -k); d = -d; }
+    const c = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], l = Math.hypot(c[0], c[1], c[2], 1 + d) || 1; q.q1 = mul([c[0] / l, c[1] / l, c[2] / l, (1 + d) / l], q.Q); if (q.q1.reduce((s, k, i) => s + k * q.q0[i], 0) < 0) q.q1 = q.q1.map(k => -k);
+    q.pa = q.p.slice(); q.pb = q.at0.map((k, i) => k + n[i] * q.size * HALF[q.o] * (q.soft ? 0.74 : 0.92)); if (q.soft) g.mark(q.at0, n, q.size * (1.7 + rnd()), 0, g.time + 0.1, 1 + 0.3 * rnd());
+  }
+  function settle(q, dt){ q.lie = Math.min(1, q.lie + dt * 5.5); const k = q.lie * q.lie * (3 - 2 * q.lie); let l = 0; for (let i = 0; i < 4; i++){ q.Q[i] = q.q0[i] + (q.q1[i] - q.q0[i]) * k; l += q.Q[i] * q.Q[i]; } l = Math.sqrt(l) || 1; for (let i = 0; i < 4; i++) q.Q[i] /= l; for (let i = 0; i < 3; i++) q.p[i] = q.pa[i] + (q.pb[i] - q.pa[i]) * k; q.sq = q.soft ? 1 - 0.18 * k - 0.16 * Math.sin(k * 3.14) : 1; }
   const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   function along(n, v){                                         // угол вытянутости в осях пятна (те же оси строит шейдер)
     const ux = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0], x = norm([ux[1] * n[2] - ux[2] * n[1], ux[2] * n[0] - ux[0] * n[2], ux[0] * n[1] - ux[1] * n[0]]), y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
@@ -75,9 +89,9 @@ export function makeGore(rays, big = true){
   function bounce(q){
     const h = q.hit, v = h.v, n = h.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2], e = q.kind === 0 ? 0.22 : 0.36, f = q.kind === 0 ? 0.55 : 0.72; q.a0 += q.w * h.t; q.a = q.a0;
     if (g.slap && q.n < 2 && -vn > 2) g.slap(h.p, q.kind, q.size, -vn); if (q.kind === 0 && q.n < 3 && -vn > 1) g.mark(h.p, n, q.size * (1.9 + rnd() * 1.4), 0, g.time, 1 + 0.4 * rnd());
-    const nv = [(v[0] - n[0] * vn) * f - n[0] * vn * e, (v[1] - n[1] * vn) * f - n[1] * vn * e, (v[2] - n[2] * vn) * f - n[2] * vn * e]; q.n++;
+    q.at0 = h.p.slice(); if (q.soft) q.sq = Math.max(0.6, 1 + vn * 0.05); const nv = [(v[0] - n[0] * vn) * f - n[0] * vn * e, (v[1] - n[1] * vn) * f - n[1] * vn * e, (v[2] - n[2] * vn) * f - n[2] * vn * e]; q.n++;
     q.p0 = [h.p[0] + n[0] * (0.03 + q.size * 0.25), h.p[1] + n[1] * (0.03 + q.size * 0.25), h.p[2] + n[2] * (0.03 + q.size * 0.25)]; q.p = q.p0.slice(); q.t0 += h.t; q.w *= 0.5;
-    if (n[1] > 0.6 && Math.hypot(...nv) < 1.6 || q.n > 6){ q.rest = true; q.hit = null; return; } q.v0 = nv; next(q); if (!q.hit) return; if (q.hit.t < 0.02){ q.rest = true; q.hit = null; }
+    if (n[1] > 0.6 && Math.hypot(...nv) < 1.6 || q.n > 6){ q.rest = true; q.hit = null; if (q.o) lay(q, n); return; } q.v0 = nv; next(q); if (!q.hit) return; if (q.hit.t < 0.02){ q.rest = true; q.hit = null; if (q.o) lay(q, n); }
   }
   return g;
 }
