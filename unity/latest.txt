@@ -1,0 +1,4 @@
+3.0.2
+b337e96c5db6ec4f8b07184f6bbb093ec540da1668788154a500c1960ce4e2b4
+The menu is visible, the game has an icon, the Update button works.
+Меню видно, у игры есть значок, есть кнопка обновления.

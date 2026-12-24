@@ -1,0 +1,4 @@
+<!-- Чтобы при сборке игры не выкинуло то, что настройки графики (Gfx.cs) меняют в URP по имени. -->
+<linker>
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime" preserve="all"/>
+</linker>

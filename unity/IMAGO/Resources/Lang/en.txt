@@ -1,0 +1,663 @@
+Обновление	Update
+Обновить до	Update to
+Обновить	Update
+Стоит версия	Installed version
+Скачиваю	Downloading
+Кладу в проект	Unpacking
+Собираю игру	Building the game
+готово	done
+Готово. Сейчас игра перезапустится.	Done. The game will restart now.
+Обычно это несколько минут. Игру можно и закрыть: новая версия сама встанет на рабочий стол.	Usually it takes a few minutes. You can close the game too: the new version will appear on the Desktop by itself.
+Проверить ещё раз	Check again
+Вышла версия	New version
+Скачает только новое, соберёт игру и перезапустит её. Рекорд и настройки останутся.	It downloads only what is new, builds the game and restarts it. Your record and settings stay.
+Не получилось обновить	The update failed
+Попробовать ещё раз	Try again
+Спрашиваю у GitHub…	Asking GitHub…
+Не вышло спросить у GitHub. Проверь интернет.	Could not reach GitHub. Check the internet.
+Это последняя версия.	This is the latest version.
+Новая версия ставится сама, прогресс остаётся	The new version installs itself, your progress stays
+Не нашёл проект Unity на этом маке. Открой его через Unity Hub и один раз собери игру: IMAGO → Build game.	The Unity project was not found on this Mac. Open it in Unity Hub and build the game once: IMAGO → Build game.
+Не нашёл Unity. Поставь её снова через Unity Hub.	Unity was not found. Install it again in Unity Hub.
+Проект открыт в Unity. Закрой Unity и попробуй ещё раз.	The project is open in Unity. Close Unity and try again.
+Скачивание оборвалось. Проверь интернет и попробуй ещё раз.	The download broke off. Check the internet and try again.
+Файл скачался с ошибкой. Попробуй ещё раз.	The file was damaged on the way. Try again.
+Не получилось записать файлы. Проверь, есть ли место на диске.	Could not write the files. Check the free space on the disk.
+Unity просит войти. Открой Unity Hub, войди и попробуй ещё раз.	Unity wants you to sign in. Open Unity Hub, sign in and try again.
+Идёт слишком долго. Закрой игру, подожди и открой снова.	It takes too long. Close the game, wait and open it again.
+Новая версия не собралась, эта игра осталась как была. Сфотографируй этот экран и пришли.	The new version did not build, this game stays as it was. Take a photo of this screen and send it.
+Пробел	Space
+Вверх	Up
+Вниз	Down
+Влево	Left
+Вправо	Right
+Shift правый	Right Shift
+Ctrl правый	Right Ctrl
+(бессмертие)	(god mode)
+м	m
+Старт	Start
+С ЛЁТУ	MID-AIR
+Урон по тебе вдвое меньше, врагов меньше	You take half damage, fewer enemies
+Как задумано	As intended
+Полный урон и вся толпа	Full damage and the whole crowd
+БЕЗ ВРАГОВ	NO ENEMIES
+Весь бой, в конце Пастырь	The whole fight, the Shepherd at the end
+Только босс и его паства	Only the boss and his flock
+Просто осмотреть карту и привыкнуть к движению	Just look around the map and get used to the movement
+Вперёд	Forward
+Назад	Back
+Подкат, в воздухе — удар вниз	Slide, in the air — slam
+Колесо оружия (держать)	Weapon wheel (hold)
+Прошлое оружие	Previous weapon
+Мышь или стрелки — выбор     Enter — нажать	Mouse or arrows — select     Enter — press
+Мышь или стрелки — выбор     Enter — нажать     Esc — назад	Mouse or arrows — select     Enter — press     Esc — back
+Щёлкни мышью, чтобы продолжить	Click to continue
+Выбрать, с чем идти: пять мест, в каждом три вида	Choose your loadout: five slots, three types in each
+Все кнопки, их можно поменять	All the keys, and you can change them
+Мышь, звук, язык	Mouse, sound, language
+Готовые варианты для MacBook и каждая мелочь отдельно	Presets for the MacBook and every detail by hand
+Твоё оружие	Your weapons
+Лучший счёт	Best score
+Сменить	Change
+Выбери по одному в каждом ряду. В бою переключаешься между этими пятью.	Pick one in each row. In a fight you switch between these five.
+Способность	Ability
+Выбрано	Selected
+Нажми, чтобы взять	Press to take it
+Выключено	Off
+Включено	On
+Насколько быстро поворачивается голова от мыши или тачпада	How fast your head turns with the mouse or trackpad
+Выстрелы, враги, шаги	Shots, enemies, footsteps
+Громкость музыки	Music volume
+Во весь экран	Full screen
+Окно или весь экран	Window or full screen
+Клавиши проверки	Test keys
+Для разработки: V — полёт, R — на старт, F4 — точки карты, F7 — бессмертие, F8 — убить всех, F1 — список	For development: V — fly, R — back to start, F4 — map points, F7 — god mode, F8 — kill all, F1 — list
+Вернуть как было	Reset to default
+Все настройки — как при первом запуске	All settings as on the first launch
+Счётчик: включён	Counter: on
+Счётчик: выключен	Counter: off
+Показывает в бою, сколько кадров в секунду и какой чёткости картинка	Shows frames per second and picture resolution during a fight
+Как было	Reset
+Вернуть «M5 Max · Идеал»	Back to “M5 Max · Ideal”
+Мышь: левая кнопка — огонь, правая — способность. 1–5 — оружие сразу.	Mouse: left button — fire, right button — ability. 1–5 — pick a weapon directly.
+Прыгать можно три раза подряд, у стены — ещё три.	You can jump three times in a row, and three more off a wall.
+В рывке ты неуязвим. Рывок и сразу прыжок — далёкий прыжок.	You are invulnerable while dashing. Dash and jump at once for a long jump.
+Удар вниз давит врагов. Прыжок сразу после него — высоко вверх.	The slam crushes enemies. Jump right after it to fly high.
+Цепь тянет тебя к стене и к крупным, а мелких — к тебе.	The chain pulls you to walls and big enemies, and small ones to you.
+Кровь рядом с тобой лечит, синие шарики тоже.	Blood close to you heals, and so do blue orbs.
+Нажми на строку, потом на новую клавишу.	Press a row, then the new key.
+нажми клавишу	press a key
+Полезно знать	Good to know
+Все клавиши — как при первом запуске	All keys as on the first launch
+Счёт	Score
+Начать заново	Start over
+Бой начнётся с самого начала	The fight starts from the very beginning
+В главное меню	Main menu
+Там можно сменить оружие и сложность. Этот бой закончится	There you can change weapons and difficulty. This fight will end
+С тобой	With you
+Продолжить с тех врагов, на которых остановился	Continue from the enemies where you stopped
+С самого начала	From the beginning
+Сменить оружие	Change weapons
+Потом вернёшься сюда	You will come back here after
+Новый рекорд	New record
+БЕССМЕРТИЕ	GOD MODE
+Убирает лесенки на краях	Removes jagged edges
+Подчёркивает мелкие детали	Brings out fine detail
+Пол не мылится, когда смотришь вдоль него	The floor stays sharp when you look along it
+Ретро-картинка	Retro picture
+Крупные пиксели и дрожание углов, как на PS1	Big pixels and wobbling vertices, like on PS1
+Сколько точек в карте теней	Resolution of the shadow map
+Насколько тени тёмные	How dark the shadows are
+Край тени: ровный или размытый	Shadow edge: crisp or blurred
+Мягкие	Soft
+Мягче	Softer
+Чёткие	Sharp
+Дальше — только пятна под ногами	Beyond that, only blobs under the feet
+Мокрый асфальт отражает город	Wet asphalt reflects the city
+Ореол вокруг неона, огня и выстрелов	A halo around neon, fire and shots
+Брызги на стекле шлема	Splashes on the helmet glass
+Что летает в воздухе	What floats in the air
+Капли, пятна, клубы	Drops, stains, clouds
+Старые пропадают, когда мест не хватает	Old ones disappear when there is no room
+Потом исчезают	Then they disappear
+Вся картинка светлее или темнее	The whole picture lighter or darker
+Разница между светлым и тёмным	The difference between light and dark
+Насыщенность цвета	Color saturation
+Язык	Language
+Вывески и надписи города тоже на этом языке	City signs and writing are in this language too
+бета: Площадь Ковчега	beta: Ark Square
+стамина	stamina
+прыжков	jumps
+скорость	speed
+м/с	m/s
+ПОДКАТ	SLIDE
+УДАР ВНИЗ	SLAM
+СТЕНА	WALL
+ЛИФТ	LIFT
+ПОЛЁТ	FLYING
+точка	point
+F4 — следующая точка карты   R — на старт   V — полёт (Q/E — вниз/вверх)	F4 — next map point   R — back to start   V — fly (Q/E — down/up)
+F2 — разрешение   F3 — дрожание вершин	F2 — resolution   F3 — vertex wobble
+F1 — скрыть	F1 — hide
+родное	native
+дрожание вкл	wobble on
+дрожание выкл	wobble off
+F5 — заново	F5 — restart
+<b>ИИ стоит</b>	<b>AI is frozen</b>
+пауза ИИ	freeze AI
+F7 — бессмертие   F8 — убить всех	F7 — god mode   F8 — kill all
+Послушники	Acolytes
+Агнцы	Lambs
+Маги	Mages
+Лучники	Archers
+Пастырь	Shepherd
+весь город	whole city
+цепь	chain
+рывок	dash
+способность	ability
+держи	hold
+выбрать оружие	choose a weapon
+пауза	pause
+Точно? Нажми ещё раз	Sure? Press again
+Русский	Русский
+IMAGO — шутер: бой с живыми статуями на «Площади Ковчега», бестиарий и карта.	IMAGO — a shooter: fight living statues on Ark Square, with a bestiary and a map.
+Главная	Home
+Живые статуи, Площадь Ковчега и ты	Living statues, Ark Square and you
+Бета боя	Combat beta
+В бой	Fight
+Статуи, Пастырь и 15 видов оружия	Statues, the Shepherd and 15 weapons
+Карта	Map
+Площадь Ковчега	Ark Square
+224 × 224 м · облёт, прогулка, вид сверху	224 × 224 m · flyover, walk, top view
+Бестиарий	Bestiary
+Что нового	What's new
+Бета · IMAGO	Beta · IMAGO
+Трёхмерная модель врага: крути пальцем, двумя — ближе	3D enemy model: drag to rotate, pinch to zoom
+На главную	Home
+Описание	Info
+Враги	Enemies
+Загружаю…	Loading…
+Медленно	Slow
+Вращать	Rotate
+крути пальцем · двумя — ближе	drag to rotate · pinch to zoom
+Закрыть	Close
+Атаки	Attacks
+Трёхмерная карта боя	3D battle map
+Один палец — вращать, два — приблизить	One finger to rotate, two to zoom
+Точки на карте	Map points
+Левый круг — ходьба, тяни по экрану — смотреть, касание — прыжок, до трёх подряд. Рывок тратит 1 из 3 делений. «Подкат» держи, в воздухе это удар вниз, сразу прыжок — отскок. Веди палец с «Подката» на «Прыжок» — прыжок из подката. На компьютере: пробел, Shift, C.	Left circle to walk, drag to look, tap to jump, up to three times. A dash spends 1 of 3 charges. Hold slide; in the air it is a slam, and an instant jump after it is a bounce. Drag from slide to jump for a slide jump. On a computer: Space, Shift, C.
+Пройтись	Walk
+Облёт	Tour
+Сверху	Top view
+Ретро	Retro
+Обзор	Overview
+Карта сверху, север наверху	Top view, north is up
+Движение	Movement
+Рывок	Dash
+Подкат	Slide
+Прыжок	Jump
+Загружаю карту…	Loading the map…
+Приложение обновляется само	The app updates itself
+Не загрузилась часть приложения. Для первого запуска нужен интернет — потом всё работает и без него.	Part of the app did not load. The first launch needs internet; after that everything works offline.
+В этом браузере не включилась 3D-графика (WebGL).	3D graphics (WebGL) did not start in this browser.
+Не загрузилось. Проверь интернет и нажми на имя врага ещё раз.	Did not load. Check your connection and tap the enemy name again.
+Состояние	State
+IMAGO · Карта	IMAGO · Map
+IMAGO · Что нового	IMAGO · What's new
+Телефон сбросил 3D-графику. Нажми, чтобы перезапустить.	The device dropped 3D graphics. Tap to restart.
+Перезапустить	Restart
+Скачана новая версия приложения.	A new version has been downloaded.
+ПЛОЩАДЬ КОВЧЕГА	ARK SQUARE
+СТАРТ	START
+РЯДЫ	THE ROWS
+БАШНЯ A	TOWER A
+КАНЬОН	CANYON
+БАШНЯ B	TOWER B
+МОНОРЕЛЬС	MONORAIL
+ЗАЛ СОВЕТА	COUNCIL HALL
+ДВОР	YARD
+КРАН	CRANE
+ВОКЗАЛ	STATION
+УПАВШАЯ БАШНЯ	FALLEN TOWER
+МЕТРО	METRO
+НЕБЕСНАЯ ДОРОГА	SKY ROAD
+ЧЕЛНОК	SHUTTLE
+БЛОКПОСТ	CHECKPOINT
+ПЕРЕУЛОК	ALLEY
+ПОДСТАНЦИЯ	SUBSTATION
+СКВЕР	PARK
+Площадь	Square
+Каньон	Canyon
+Монорельс	Monorail
+Зал Совета	Council Hall
+Метро	Metro
+Двор	Yard
+Спина башни	Tower back
+Ряды	The Rows
+Небесная дорога	Sky Road
+Челнок	Shuttle
+Блокпост	Checkpoint
+Переулок	Alley
+Подстанция	Substation
+Сквер	Park
+Башня A	Tower A
+Башня B	Tower B
+Кран	Crane
+Упавшая башня	Fallen tower
+Крыша вокзала	Station roof
+Лифт у вокзала	Station lift
+Крыша башни A	Tower A roof
+Мостки	Catwalks
+Иконоборец	Iconoclast
+Послушник	Acolyte
+Агнец	Lamb
+Исполин	Colossus
+Маг	Mage
+Лучник	Archer
+Исполины	Colossi
+Герой · костюм 1	Hero · suit 1
+Пушечное мясо	Cannon fodder
+Статуя-таран	Battering-ram statue
+Колдун	Sorcerer
+Крылатый стрелок	Winged marksman
+Босс	Boss
+Рост	Height
+Здоровье	Health
+Бег	Run
+Скорость	Speed
+Урон	Damage
+Высота	Altitude
+Фазы	Phases
+3,4 м ×3	3.4 m ×3
+Это ты. Экзоскелет из воронёной стали с бурыми, как запёкшаяся кровь, пластинами. Без лица — только тёмное стекло шлема. На плечах два минигана, на спине реактор с лентами к ним, в запястьях — пусковые блоки цепей.	This is you. An exoskeleton of blued steel with plates the colour of dried blood. No face, only the dark glass of the helmet. Two miniguns on the shoulders, a reactor on the back feeding them, chain launchers in the wrists.
+Миниганы	Miniguns
+Стреляют плечи, руки свободны. Когда не выбраны — сложены назад вдоль лопаток.	The shoulders do the shooting, the hands stay free. When not selected they fold back along the shoulder blades.
+Цепь	Chain
+Из запястья, под ладонью. Мелких врагов тянет к тебе, к стенам и крупным — тебя.	From the wrist, under the palm. Pulls small enemies to you, and pulls you to walls and big ones.
+25,5 м/с, одно деление стамины из трёх: гасит падение и на миг делает неуязвимым.	25.5 m/s for one of three stamina charges: stops a fall and makes you invulnerable for an instant.
+Удар вниз	Slam
+В воздухе — вниз на 51 м/с, на земле волна. Прыжок сразу после удара — отскок выше прежнего.	In the air: straight down at 51 m/s with a shockwave on landing. Jump right after it to bounce higher than before.
+Не стой на месте: подкат и рывок уводят из-под снарядов, прыжок из рывка уносит на 25 м.	Never stand still: slides and dashes take you out from under projectiles, a dash jump carries you 25 m.
+Мелкий собрат Агнца: тот же мрамор с мясом в трещинах, голова приплюснута. Ходят по трое и бросаются на цель, как только увидят. Бежит быстрее, чем шагает герой, но умирает с одного выстрела.	The smaller kin of the Lamb: the same marble with flesh in the cracks, the head flattened. They come in threes and rush the target on sight. Faster than your walk, but one shot kills it.
+Удар вблизи	Close strike
+До 2 м. Один из трёх, выбирается случайно (два одинаковых подряд не бывает): боковой правой, боковой левой или сверху двумя руками. 20 урона, попадает через 0,30 с после замаха.	Within 2 m. One of three at random, never the same twice in a row: a right hook, a left hook or an overhead with both hands. 20 damage, lands 0.30 s after the windup.
+Вылезает	Climbs out
+Пошатнулся	Staggers
+Прыжок-бросок	Pounce
+С 2–3,6 м. Пригибается и прыгает с когтями метра на 2,4. 25 урона, удар через 0,34 с — успеваешь отскочить или уйти рывком.	From 2–3.6 m. Crouches and leaps about 2.4 m, claws first. 25 damage, lands in 0.34 s: time enough to step back or dash.
+Опасны толпой: трое прыгнули разом — это 75 урона. Уходи подкатом или рывком. Убитый рядом враг лечит героя.	Dangerous in packs: three pouncing at once is 75 damage. Slide or dash away. An enemy killed up close heals you.
+Мраморный полубог. Ходит тяжело, как статуя, но бьёт больно и достаёт издалека. Агнцы на постаментах, крышах и в метро не ходят — только бросают и бьют об пол. Исполин — тот же Агнец ростом 4,5 м: 880 здоровья, замахивается медленнее, волна шире.	A marble demigod. Walks heavily, like a statue, but hits hard and reaches far. Lambs on pedestals, rooftops and in the metro do not walk; they only throw and pound the floor. The Colossus is a 4.5 m Lamb: 880 health, slower windups, a wider wave.
+Удар об пол	Ground pound
+Ближе 5,5 м. Руки над головой — и всем весом кулаками в землю. По полу бежит волна до 16 м (у Исполина 22 м): 25 урона. Перепрыгни волну.	Within 5.5 m. Arms overhead, then the full weight of both fists into the ground. A wave runs up to 16 m (22 m for the Colossus): 25 damage. Jump over it.
+Бросок	Throw
+Дальше 8 м. Отрывает кусок мрамора от пола и бросает по дуге с упреждением: 20 урона и осколки вокруг.	Beyond 8 m. Tears a slab of marble out of the floor and lobs it ahead of you: 20 damage plus shards.
+Таран	Charge
+7–22 м по прямой. Пригибается, кулаки к подбородку — и бежит напролом 11,5 м/с метров 12, слегка доворачивая за целью. Задел — 25 урона и отбрасывает.	7–22 m in a straight line. Crouches, fists to the chin, and barrels forward at 11.5 m/s for about 12 m, turning slightly after you. A hit is 25 damage and throws you back.
+Ярость	Rage
+Погиб один Агнец — двое ближайших краснеют: шаг и замахи быстрее на треть, атаки чаще.	When a Lamb dies, the two nearest ones turn red: steps and windups a third faster, attacks more often.
+Таран видно заранее: он приседает на полсекунды. Уходи в сторону рывком.	You can see the charge coming: it crouches for half a second. Dash sideways.
+Высокий Агнец с золотыми ветками у висков. Держится примерно в 16 м: подходишь — отступает, отходишь — догоняет. Когда здоровья меньше половины, перестаёт лечить и начинает бить кулаком.	A tall Lamb with golden branches at the temples. Keeps about 16 m away: step in and it retreats, step back and it follows. Below half health it stops healing and starts punching.
+Молния	Lightning
+Каждые ~3 с. Отмечает красным кругом место, куда ты придёшь, — через секунду туда бьёт молния: 30 урона, радиус 2,4 м. Меняй направление.	Every ~3 s. Marks with a red circle the spot you are heading for; a second later lightning strikes it: 30 damage, 2.4 m radius. Change direction.
+Стена	Wall
+Если подойти ближе 9 м или сильно его ранить. Мраморная стена перед ним на 6 с — держит пули, обзор и героя. 160 здоровья, тяжёлый выстрел её пробивает.	If you come within 9 m or hurt it badly. A marble wall in front of it for 6 s blocks bullets, sight and you. 160 health; a heavy shot breaks it.
+Лечение	Healing
+Первая фаза. Лечит раненых союзников рядом (16 м) на половину их здоровья за 3 с. 60 урона по нему — лечение сорвётся.	Phase one. Heals wounded allies within 16 m for half their health over 3 s. 60 damage to it breaks the spell.
+Кулак	Fist
+Вторая фаза. Голубая копия его кулака летит за тобой: 30 урона. Её можно сбить выстрелом.	Phase two. A blue copy of its fist flies after you: 30 damage. You can shoot it down.
+Убивай мага первым, пока он не вылечил остальных.	Kill the mage first, before it heals the rest.
+Агнец с двумя гранёными мраморными крыльями и красной повязкой на глазах. Лук невидим, стрелы — красная энергия. Всё время в воздухе: кружит вокруг героя на 16–24 м.	A Lamb with two faceted marble wings and a red blindfold. The bow is invisible, the arrows are red energy. Always airborne, circling you at 16–24 m.
+Выстрел	Shot
+Каждые ~2 с. Зависает, натягивает невидимый лук — красная стрела 48 м/с с упреждением: 25 урона.	Every ~2 s. Hovers and draws the invisible bow: a red arrow at 48 m/s aimed ahead of you, 25 damage.
+Залп	Volley
+Раз в ~6 с. Три стрелы подряд с разным упреждением, по 15. Двигайся непредсказуемо.	Every ~6 s. Three arrows in a row with different lead, 15 each. Move unpredictably.
+Получил 50 урона за секунду или ты подлетел ближе 7 м — уходит рывком вбок.	Dashes sideways after taking 50 damage in a second or when you get within 7 m.
+Достаётся тройным прыжком, отскоком после удара вниз или издалека. Сбитый падает на пол и раскалывается.	Reach it with a triple jump, a slam bounce or from afar. Shot down, it falls and shatters.
+Висит над площадью, будто его держат за шкирку, и ведёт за собой Послушников. Голова — мраморная скорлупа, под ней пульсирует мясо. Тело почти не пробивается — стреляй в голову: на скорлупу 800 здоровья, каждая треть откалывает кусок, на третьем голова раскалывается целиком и начинается вторая фаза.	Hangs over the square as if held by the scruff and leads the Acolytes. The head is a marble shell with flesh pulsing underneath. The body barely takes damage, so aim for the head: the shell has 800 health, each third knocks a piece off, and at the last one the head splits open and phase two begins.
+Луч	Beam
+Наводит палец, на полу видна черта, потом луч режет поперёк: 18 урона (во второй фазе 16, зато туда и обратно). Перепрыгни или уйди за укрытие.	Points a finger, a line shows on the floor, then a beam sweeps across: 18 damage (16 in phase two, but there and back). Jump over it or get behind cover.
+Хлопок	Clap
+Разводит руки и хлопает — по земле бежит кольцо, 22 урона. Прыгай, когда оно рядом.	Spreads its arms and claps: a ring races along the ground, 22 damage. Jump as it reaches you.
+Камни	Boulders
+Поднимает пять глыб вокруг себя и бросает по одной с упреждением, по 16 урона. Глыбу можно сбить.	Lifts five boulders around itself and throws them one by one ahead of you, 16 damage each. A boulder can be shot down.
+Копья	Spears
+Только вторая фаза. Под ногами проступают семь кругов, и через секунду в каждый бьёт копьё с неба: 22 урона.	Phase two only. Seven circles appear around you, and a second later a spear from the sky hits each one: 22 damage.
+Падение	Dive
+Только вторая фаза. Сжимается, визжит и падает на тебя: 26 урона. Промахнулась — секунду висит у самой земли, и тело не защищено. Бей.	Phase two only. Curls up, shrieks and dives at you: 26 damage. If it misses, it hangs just above the ground for a second with its body unprotected. Hit it.
+Пальцы к вискам	Fingers to temples
+Крик в голову: 20 урона (во второй фазе 15), если в этот момент он тебя видит. Послушники рядом ускоряются. Спрячься за укрытие.	A scream inside your head: 20 damage (15 in phase two) if it can see you at that moment. Nearby Acolytes speed up. Get behind cover.
+Рука вверх	Hand up
+Первая фаза: из-под земли вылезают два Послушника (в охране не больше 10). Вторая фаза: сгусток с пальца летит за тобой — 25 урона, его можно сбить.	Phase one: two Acolytes crawl out of the ground (no more than 10 guards). Phase two: a clot flies from its finger after you, 25 damage; you can shoot it down.
+Вторая фаза	Phase two
+1600 здоровья, в голову — полный урон, по телу — половина. Летает вокруг героя на 10–14 м и высоте 4–8 м и атакует подряд. Все Послушники бросают охрану и бегут на тебя.	1600 health, full damage to the head and half to the body. Flies around you at 10–14 m, 4–8 m up, attacking nonstop. All Acolytes leave their guard posts and run at you.
+В первой фазе сначала проредить Послушников, потом бить в голову из-за укрытия между криками.	In phase one thin out the Acolytes first, then hit the head from cover between screams.
+Центр заброшенного мегаполиса далёкого будущего, 224 × 224 м, вокруг — стена мегабашен. Можно облететь карту или пройтись по ней с тем же управлением, что в игре: движение как в Ultrakill — рывок, подкат, удар вниз с отскоком, прыжки от стен, плюс тройной прыжок, грави-лифты и трамплины.	The heart of an abandoned megacity of the far future, 224 × 224 m, ringed by a wall of megatowers. Fly over the map or walk it with the same controls as in the game: Ultrakill-style movement with dash, slide, slam bounce and wall jumps, plus a triple jump, gravity lifts and launch pads.
+Идёт	Walking
+Стоит	Idle
+Тянется	Stretching
+Вид	Look
+Агнец-великан · 4,5 м · 880 ХП	Giant Lamb · 4.5 m · 880 HP
+Мраморная статуя · 3 м · 440 ХП	Marble statue · 3 m · 440 HP
+Отрывает кусок мрамора от пола и бросает по дуге с упреждением	Tears a slab of marble from the floor and lobs it ahead of you
+Таран: бежит напролом 11,5 м/с около 12 м, слегка доворачивая за целью	Charge: barrels forward at 11.5 m/s for about 12 m, turning slightly after the target
+Исполин: тот же Агнец, только больше, медленнее замахивается и бьёт шире	Colossus: the same Lamb, only bigger, with slower windups and a wider hit
+Крылатый Агнец · невидимый лук	Winged Lamb · invisible bow
+Парит	Hovering
+Летает	Flying
+Сбит	Shot down
+Сбит · падает, приземляется и снова взлетает	Shot down · falls, lands and takes off again
+В воздухе · стреляет сверху · ХП средне: сбить прыжком или издалека	Airborne · shoots from above · medium health: reach it with a jump or from afar
+Бежит	Running
+Костюм 1 · 1,95 м · ходьба 8,5 м/с, прыжок 3,4 м (до трёх подряд), стамина 3 деления	Suit 1 · 1.95 m · walk 8.5 m/s, jump 3.4 m (up to three), 3 stamina charges
+Бег 8,5 м/с — движение Ultrakill в нашем масштабе	Run at 8.5 m/s: Ultrakill movement at our scale
+Прыжок 3,4 м; в воздухе ещё два — тройной прыжок, у стены — прыжок от стены	3.4 m jump; two more in the air make a triple jump, at a wall it is a wall jump
+Рывок 25,5 м/с: 1 деление стамины, гасит падение, 0,2 с неуязвим	Dash at 25.5 m/s: 1 stamina charge, stops a fall, 0.2 s of invulnerability
+Подкат 12,3 м/с: герой ниже снарядов; прыжок из подката сохраняет скорость	Slide at 12.3 m/s: under the projectiles; a slide jump keeps the speed
+Удар вниз 51 м/с: волна при приземлении, сразу прыжок — высокий отскок	Slam at 51 m/s: a wave on landing, an instant jump gives a high bounce
+Цепь из запястья: мелких врагов тянет к себе, к стенам и крупным — тебя	Wrist chain: pulls small enemies to you, and you to walls and big ones
+Герой · костюм 1 · 1,95 м	Hero · suit 1 · 1.95 m
+Способности	Abilities
+Развернуть миниганы	Deploy miniguns
+Сложить миниганы	Fold miniguns
+Огонь	Fire
+Миниганы: по шесть стволов над каждым плечом, руки свободны — можно стрелять и тянуть цепь одновременно	Miniguns: six barrels over each shoulder, hands free, so you can shoot and pull the chain at the same time
+Босс · ведёт Послушников	Boss · leads the Acolytes
+Отколоть кусок	Break a piece off
+Полёт	Flight
+Атаки подряд	Attack chain
+Заново	Restart
+Голова раскололась — вторая фаза	The head has split open: phase two
+Фаза 2 · ярость: Послушники бросают его и бегут на игрока	Phase 2 · rage: the Acolytes abandon it and run at the player
+Колдун · 4 м	Sorcerer · 4 m
+Лечит	Healing
+Фаза 1	Phase 1
+Фаза 2	Phase 2
+Фаза 1 · лечит союзников, ставит стены, бьёт молнией	Phase 1 · heals allies, raises walls, strikes with lightning
+Фаза 2 · меньше половины здоровья: лечить не может, бьёт кулаком	Phase 2 · below half health: cannot heal, attacks with the fist
+Удар справа	Right hook
+Удар слева	Left hook
+Удар сверху	Overhead
+Пушечное мясо · 2 м · 10 ХП	Cannon fodder · 2 m · 10 HP
+Срывается	Breaks into a run
+Серия ударов	Combo
+Вплотную бьёт когтями: удар выбирается случайно, два одинаковых подряд не бывает	Claws up close: the strike is random, never the same twice in a row
+С 2–3,6 м прыгает с когтями: 25 урона, удар через 0,34 с	Pounces from 2–3.6 m: 25 damage, lands in 0.34 s
+Удар вблизи: 20 урона, попадает через 0,30 с после замаха	Close strike: 20 damage, lands 0.30 s after the windup
+ПИСТОЛЕТ	PISTOL
+ДРОБОВИК	SHOTGUN
+ПУЛЕМЁТЫ	MINIGUNS
+ДИСКОМЁТ	DISC GUN
+ПЛАЗМА	PLASMA
+ИГЛОМЁТ	NEEDLES
+ЭЛЕКТРО	SHOCK
+ПУЛЕМЁТ	MINIGUN
+РАКЕТНИЦА	ROCKETS
+ПИЛА	SAW
+СНАЙПЕРКА	SNIPER
+Точный, достаёт далеко. Бей в голову.	Precise, long reach. Aim for the head.
+В упор. Вблизи сильнее всех, издали почти не ранит.	Point blank. The strongest up close, almost harmless from afar.
+На плечах костюма. Поливают всех, но греются.	On the suit's shoulders. They hose everyone down, but heat up.
+Диски-пилы: попал — дальше режут сами.	Saw discs: land one and it keeps cutting by itself.
+Один огромный удар раз в десять секунд.	One enormous hit every ten seconds.
+СОКОЛ	FALCON
+ИГЛА	NEEDLE
+РАЗРЯД	SPARK
+ЗАЛП	VOLLEY
+МЕТКА	MARK
+СЕРДЕЧНИК	CORE
+ШКВАЛ	SQUALL
+ЖЕРНОВА	MILLSTONES
+РОЙ	SWARM
+РИКОШЕТ	RICOCHET
+МЕЛЬНИЦА	MILL
+СОЛНЦЕ	SUN
+КОПЬЁ	SPEAR
+СВЕРХНОВАЯ	SUPERNOVA
+Пистолет	Pistol
+Игломёт	Needle gun
+Электропистолет	Shock pistol
+Дробовик	Shotgun
+Дробовик с меткой	Marking shotgun
+Дробовик с тяжёлой пулей	Slug shotgun
+Пулемёт	Minigun
+Тяжёлый пулемёт	Heavy minigun
+Ракетница	Rocket launcher
+Дискомёт	Disc gun
+Дискомёт с отскоком	Bouncing disc gun
+Большая пила	Big saw
+Плазменная пушка	Plasma cannon
+Снайперский луч	Sniper beam
+Плазма с зарядкой	Charged plasma
+ВЕЕР	FAN
+ПОДРЫВ	DETONATE
+ОГЛУШЕНИЕ	STUN
+ТРИ ЗАЛПА	TRIPLE SHOT
+ПУЛЯ	SLUG
+СБРОС ЖАРА	VENT HEAT
+УПОР	BRACE
+ЗАХВАТ	LOCK-ON
+ОТЗЫВ	RECALL
+ЗАТЯНУТЬ	DRAG IN
+ПРИЦЕЛ	SCOPE
+КОЛОДЕЦ	WELL
+Точный выстрел. В голову — вдвое больше.	A precise shot. Double damage to the head.
+Пять пуль сами летят в головы.	Five rounds seek heads by themselves.
+Быстрые иглы, застревают во враге.	Fast needles that stick in the enemy.
+Взорвать все иглы разом.	Blow up every needle at once.
+Молния, перескакивает на соседей.	Lightning that jumps to neighbours.
+Оглушить врага и сорвать его удар.	Stun an enemy and break its attack.
+Двадцать дробин веером. Вблизи сносит всех перед тобой.	Twenty pellets in a fan. Up close it clears everyone in front of you.
+Три залпа подряд.	Three blasts in a row.
+Восемнадцать дробин в упор.	Eighteen pellets at point blank.
+Повесить метку: следующий залп попадёт в неё откуда угодно.	Plant a mark: the next blast hits it from anywhere.
+Четырнадцать крупных дробин в упор.	Fourteen heavy pellets at point blank.
+Копить одну пулю сквозь всех. Передержишь — рванёт в руках.	Charge one slug that goes through everyone. Hold too long and it blows up in your hands.
+Ливень пуль, пока не перегреется.	A downpour of bullets until it overheats.
+Выпустить весь жар волной перед собой.	Release all the heat as a wave in front of you.
+Стреляет реже, пули идут насквозь.	Fires slower, bullets pass right through.
+Встать на три секунды и бить вдвое чаще.	Plant your feet for three seconds and fire twice as fast.
+Очередь маленьких ракет, доворачивают сами.	A stream of small rockets that steer themselves.
+Навести до восьми ракет и пустить разом.	Lock up to eight rockets and launch them together.
+Диск застревает во враге и пилит.	The disc sticks in the enemy and keeps sawing.
+Вернуть все диски: режут по пути назад.	Call all discs back: they cut on the way.
+Диск скачет от стен и бьёт всё сильнее.	The disc bounces off walls and hits harder each time.
+Пять дисков сразу.	Five discs at once.
+Диск встаёт в пол или стену и режет всех рядом.	The disc settles in a floor or wall and cuts everyone nearby.
+Затянуть врагов в диск.	Drag enemies into the disc.
+Шар с большим взрывом.	A ball with a big explosion.
+Взорвать шар прямо в полёте.	Detonate the ball in mid-flight.
+Луч сквозь всех на любую дальность.	A beam through everyone at any range.
+Прицел: время замедляется.	Scope: time slows down.
+Держи огонь: чем дольше, тем больше взрыв.	Hold fire: the longer, the bigger the blast.
+Дыра стягивает врагов и взрывается.	A pit pulls enemies in and explodes.
+ПЕРЕГРЕВ	OVERHEAT
+НАГРЕВ	HEAT
+ЗАРЯД	CHARGE
+РЕАКТОР	REACTOR
+ГОТОВ	READY
+РЫВКИ	DASHES
+ПРЫЖКИ	JUMPS
+ВРАГОВ	ENEMIES
+ЦЕПЬ	CHAIN
+Пауза	Pause
+ПАСТЫРЬ	SHEPHERD
+ПАСТЫРЬ В ЯРОСТИ	SHEPHERD ENRAGED
+Статуи просыпаются…	The statues are waking…
+Собираю бой…	Setting up the fight…
+Разогреваю видеокарту…	Warming up the graphics…
+Магия и выстрелы	Magic and gunfire
+Чёткость эффектов	Effect resolution
+Огонь, дым, молнии, взрывы	Fire, smoke, lightning, explosions
+Искажение воздуха	Air distortion
+Волны от взрывов, жар, линза чёрной дыры	Blast waves, heat haze, the black hole lens
+Настраиваю звук…	Tuning the sound…
+Оружие	Weapons
+Подкат, в воздухе удар вниз	Slide, slam in the air
+ЛЕГКО	EASY
+НОРМА	NORMAL
+ЖЕСТЬ	BRUTAL
+ДРЕМОТА	DROWSY
+СКОЛ	CHIPPED
+ТРЕЩИНА	CRACKED
+РАСКОЛ	SHATTERED
+ОСКВЕРНЕНИЕ	DESECRATION
+БОЙНЯ	SLAUGHTER
+ИКОНОБОРЕЦ	ICONOCLAST
+СБИТ СНАРЯД	SHOT DOWN
+ИСПОЛИН	COLOSSUS
+АГНЕЦ	LAMB
+МАГ	MAGE
+ЛУЧНИК	ARCHER
+ПАСТЫРЬ ПОВЕРЖЕН	SHEPHERD SLAIN
+ДВОЙНОЕ	DOUBLE
+ТРОЙНОЕ	TRIPLE
+ЧЕТЫРЕ	QUAD
+РЕЗНЯ	CARNAGE
+МЯСОРУБКА	MEAT GRINDER
+ПОТОП	BLOODBATH
+Ходьба	Walk
+веди палец по кругу	drag inside the circle
+Взгляд	Look
+веди пальцем по экрану	drag across the screen
+держи — стреляет, этим же пальцем целься	hold to shoot, aim with the same finger
+Способность оружия	Weapon ability
+держи и отпусти; кольцо полное — готова	hold and release; a full ring means ready
+держи — время почти стоит, веди к нужному и отпусти; коротко — прошлое	hold: time almost stops, drag to the one you want and release; tap for the previous one
+тянет тебя к стене и к крупным, мелких — к тебе; два заряда	pulls you to walls and big ones, small ones to you; two charges
+до трёх раз подряд	up to three in a row
+на миг неуязвим; три деления	invulnerable for an instant; three charges
+та же кнопка, когда ты в воздухе	the same button while you are in the air
+ходьба	walk
+прыжок, до трёх раз подряд	jump, up to three in a row
+рывок, на миг неуязвим	dash, invulnerable for an instant
+подкат, в воздухе — удар об землю	slide; in the air, a slam
+Щелчок или F	Click or F
+огонь	fire
+способность: держи и жми огонь	ability: hold it and press fire
+цепь: тянет тебя к стене и к крупным, мелких — к тебе	chain: pulls you to walls and big ones, small ones to you
+держи — время почти стоит, веди к нужному оружию и отпусти	hold: time almost stops, move to the weapon you want and release
+оружие сразу, прошлое оружие	weapon directly, previous weapon
+Время	Time
+Убито	Kills
+Очки	Score
+Получено	Taken
+Шарики	Orbs
+Дальность	Range
+Арсенал	Arsenal
+Выбери по одному из каждого ряда. В бою будешь переключаться только между этими пятью.	Pick one from each row. In the fight you switch only between these five.
+Готово	Done
+Раз в неделю статуи выходят из рунных кругов. Перебил всех — придут другие, а за ними Пастырь. Кровь вблизи лечит, синие шарики тоже.	Once a week the statues step out of the rune circles. Kill them all and more will come, and after them the Shepherd. Blood up close heals you, and so do the blue orbs.
+Твоё оружие — нажми, чтобы сменить	Your weapons: tap to change
+Сложность	Difficulty
+С кем	Against
+Со всеми	Everyone
+Сразу Пастырь	Straight to the Shepherd
+Управление	Controls
+Настройки	Settings
+Выйти	Exit
+Продолжить	Resume
+Закончить бой	End the fight
+Выйти из игры	Leave the game
+Сохраняются сами.	Saved automatically.
+Скорость взгляда	Look speed
+Звуки	Sounds
+Музыка	Music
+Графика	Graphics
+Счётчик в бою	Show FPS in game
+Крутнёшь что-нибудь — настройка станет «Своей». Готовые варианты не портятся.	Change anything and it becomes your Custom setup. The presets stay intact.
+Иконоборец пал	The Iconoclast has fallen
+Ещё раз с этого места	Retry from here
+Сменить оружие или начать сначала	Change weapons or start over
+Площадь чиста	The square is clear
+Пастырь повержен	The Shepherd is slain
+Ещё раз	Again
+Готовлю бой	Preparing the fight
+Чёткость и плавность	Sharpness and smoothness
+Чёткость картинки	Render scale
+100% — родные точки экрана. Больше — ещё глаже края, меньше — быстрее	100% is native resolution. Higher gives smoother edges, lower is faster
+Держать плавность	Keep it smooth
+Если кадров не хватает, игра сама чуть убавит чёткость, а потом вернёт	If frames drop, the game lowers the scale a little and later restores it
+Кадров в секунду	Frames per second
+Меньше — телефон не греется и дольше живёт	Lower keeps the phone cool and the battery longer
+Меньше — ноутбук тише и дольше живёт	Lower keeps the laptop quiet and the battery longer
+Все	Max
+Выкл	Off
+Вкл	On
+Сглаживание краёв	Anti-aliasing
+Резкость	Sharpening
+Чёткость пола вдаль	Texture filtering
+Свет и тени	Light and shadow
+Тени врагов	Enemy shadows
+Настоящие повторяют тело, ложатся на стены и ступени	Real ones follow the body and fall on walls and steps
+Пятна	Blobs
+Настоящие	Real
+Чёткость теней	Shadow resolution
+Средняя	Medium
+Высокая	High
+Предел	Ultra
+Сила теней	Shadow strength
+Мягкость теней	Shadow softness
+У ног чётко, дальше мягче	Crisp at the feet, softer further away
+Тени видны на	Shadow distance
+Свет от выстрелов	Lights from gunfire
+Сколько вспышек разом освещают город	How many flashes light the city at once
+Тени в углах	Ambient occlusion
+Глубина в щелях, под вещами и между плитами	Depth in gaps, under objects and between slabs
+Есть	On
+Густые	Dense
+Лучи солнца	Sun rays
+Закат пробивается сквозь дымку между домами	The sunset breaks through the haze between buildings
+Отражения в лужах	Puddle reflections
+Простые	Simple
+Полные	Full
+Свечение	Bloom
+Город	City
+Мелочи видны на	Detail distance
+Болты, решётки, карнизы. Дальше — упрощённые	Bolts, grates, ledges. Simplified beyond that
+Зерно поверхностей	Surface grain
+Царапины и поры вблизи	Scratches and pores up close
+Пепел и искры	Ash and sparks
+Кровь	Blood
+Сколько крови	Amount of blood
+Органов и кусков разом	Organs and chunks at once
+Сколько лежат	How long they stay
+10 с	10 s
+30 с	30 s
+2 мин	2 min
+Весь бой	Whole fight
+Кровь на стекле	Blood on the glass
+Кровь и стекло	Blood and glass
+Трещины на стекле	Cracks in the glass
+От сильного урона. Сами исчезают за несколько секунд	From heavy damage. They fade on their own in a few seconds
+Камера	Camera
+Угол обзора	Field of view
+Больше — шире видно и быстрее кажется бег	Higher shows more and makes running feel faster
+Тряска	Shake
+От выстрелов, ударов и взрывов	From gunfire, hits and explosions
+Размытие в движении	Motion blur
+Цвет	Colour
+Яркость	Brightness
+Контраст	Contrast
+Сочность	Saturation
+Игра упала и на этой графике. Включил самую лёгкую, добавить красоты можно в настройках.	The game crashed on these graphics too. Switched to the lightest set; you can turn things up in settings.
+Прошлая графика оказалась слишком тяжёлой, и игра упала. Вернул «Идеально», поменять можно в настройках.	The last graphics setup was too heavy and the game crashed. Back to Ideal; you can change it in settings.
+Своя	Custom
+Каждую мелочь крутишь сам	Tune every detail yourself
+Идеально: красиво и ровно	Ideal: beautiful and steady
+Всё, что потянет телефон	Everything the phone can take
+M5 Max · Идеал	M5 Max · Ideal
+MacBook Pro 14: красиво и ровно	MacBook Pro 14: beautiful and steady
+M5 Max · Предел	M5 Max · Ultra
+MacBook Pro 14: вообще всё на максимум	MacBook Pro 14: absolutely everything maxed
+января	January
+февраля	February
+марта	March
+апреля	April
+мая	May
+июня	June
+июля	July
+августа	August
+сентября	September
+октября	October
+ноября	November
+декабря	December

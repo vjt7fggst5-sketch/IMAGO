@@ -1,0 +1,90 @@
+#!/bin/bash
+# IMAGO: кнопка «Обновление» в главном меню. Зовёт Scripts/Core/Updater.cs.
+#   update.sh check — есть ли новая версия: latest.txt с GitHub, ответ в check.txt (ok | net | busy)
+#   update.sh run   — скачать изменившиеся файлы, положить в проект, собрать игру своим же Unity без окна; ход — в status.txt
+# На сервере: latest.txt (версия, sha256 списка, что нового), files.txt (sha256 и путь), sizes.txt (размер и путь), IMAGO/ (сами файлы).
+export LC_ALL=C
+D="${HOME:?}/Library/Application Support/IMAGO"
+U="${IMAGO_URL:-https://vjt7fggst5-sketch.github.io/IMAGO/unity}"
+cd "$D" || exit 1
+put() { printf '%s\n' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; }
+say() { put status.txt "$1"; }
+line() { sed -n "$2p" "$1" | tr -d '\r'; }
+get() { curl -fsSL --retry 2 -m 40 -H 'Cache-Control: no-cache' -o "$1.part" "$U/$1" && [ -s "$1.part" ] && mv -f "$1.part" "$1"; }
+alive() { [ -s run.pid ] && kill -0 "$(cat run.pid)" 2>/dev/null; }
+fail() { : > run.pid; say "fail $1"; exit 1; }
+
+if [ "$1" = check ]; then
+  if alive; then put check.txt busy; elif get latest.txt; then put check.txt ok; else put check.txt net; fi
+  exit 0
+fi
+
+[ "$1" = run ] || exit 1
+alive && exit 0
+echo $$ > run.pid
+say "load 0"
+command -v caffeinate >/dev/null && caffeinate -i -w $$ &
+[ -s unity.txt ] || fail project
+P="$(line unity.txt 1)"; E="$(line unity.txt 2)"; T="$P/Assets/IMAGO"
+[ -n "$P" ] && [ -d "$T" ] || fail project
+[ -x "$E/Contents/MacOS/Unity" ] || fail unity
+if ps -axww -o command | grep -i '[U]nity.app/Contents/MacOS/Unity' | grep -iqF -- "$P"; then fail open; fi
+
+# ---- чего не хватает: сверяем суммы файлов проекта со списком новой версии
+get files.txt && get sizes.txt || fail net
+[ "$(shasum -a 256 files.txt | cut -d' ' -f1)" = "$(line latest.txt 2)" ] || fail file
+( cd "$T" && find . -type f ! -name '*.meta' ! -path './Scenes/*' -print0 | xargs -0 shasum -a 256 ) > local.txt
+grep -vxFf local.txt files.txt > need.txt
+all="$(awk 'NR==FNR { want[substr($0,67)]=1; next } { p=$0; sub(/^[0-9]+ /,"",p); if (p in want) n+=$1 } END { print n+0 }' need.txt sizes.txt)"
+
+# ---- скачать
+N="$D/new"; mkdir -p "$N" || fail disk
+size() { find "$N" -type f -print0 | xargs -0 cat 2>/dev/null | wc -c | tr -d ' '; }
+if [ -s need.txt ]; then
+  while IFS= read -r l; do
+    f="${l:68}"; mkdir -p "$N/$(dirname "$f")"; : > "$N/$f"
+    printf 'url = "%s/IMAGO/%s"\noutput = "%s/%s"\n' "$U" "$f" "$N" "$f"
+  done < need.txt > curl.txt
+  was="$(size)"
+  curl -fsSL --retry 3 --connect-timeout 20 --fail-early -K curl.txt & c=$!
+  while kill -0 $c 2>/dev/null; do
+    say "load $(( all > 0 ? ($(size) - was) * 100 / all : 0 ))"; sleep 0.7
+  done
+  wait $c || fail net
+  ( cd "$N" && shasum -a 256 -c "$D/need.txt" >/dev/null 2>&1 ) || fail file
+fi
+
+# ---- положить в проект. Ничего не удаляем: файлы, которых в новой версии нет, откладываем в папку old. Сцену и служебные .meta не трогаем
+say copy
+A="$D/old/$(date +%Y-%m-%d_%H-%M-%S)"
+while IFS= read -r l; do
+  f="${l:68}"; mkdir -p "$(dirname "$T/$f")" && cp "$N/$f" "$T/$f" || fail disk
+done < need.txt
+awk 'NR==FNR { keep[substr($0,67)]=1; next } !(substr($0,67) in keep) { print substr($0,69) }' files.txt local.txt > extra.txt
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -e "$T/$f" ] || continue
+  mkdir -p "$(dirname "$A/$f")" && mv "$T/$f" "$A/$f" || fail disk
+  [ -e "$T/$f.meta" ] && mv "$T/$f.meta" "$A/$f.meta"
+done < extra.txt
+
+# ---- собрать
+build() {
+  : > built.txt; : > unity.log
+  open -W -n -g -a "$E" --args -batchmode -projectPath "$P" -executeMethod Imago.EditorTools.ImagoMenu.BuildAfterUpdate -logFile "$D/unity.log"
+  [ -s built.txt ]
+}
+nolicense() { grep -qiE 'no valid unity editor license|no .*entitlement.* found' unity.log; }
+say build
+if ! build && nolicense; then      # Unity не нашла вход — его держит Unity Hub: откроем и попробуем ещё раз
+  open -g -a "Unity Hub"; sleep "${IMAGO_WAIT:-25}"; build
+fi
+if [ -s built.txt ]; then
+  R="$(line built.txt 1)"
+  case "$R" in ok\ *) : > run.pid; say "done ${R#ok }"; exit 0;; esac
+  fail "build ${R#fail }"
+fi
+C="$(grep -m1 'error CS' unity.log | cut -c1-300)"
+[ -n "$C" ] && fail "code $C"
+nolicense && fail license
+grep -qi 'another unity instance' unity.log && fail open
+fail "build $(tail -n 1 unity.log | cut -c1-200)"

@@ -1,0 +1,99 @@
+using UnityEngine;
+
+namespace Imago
+{
+    /// <summary>
+    /// Линии, дуги и плашки поверх кадра с мягким краем — то, что в приложении рисует холст: прицел, полоса Пастыря, метки врагов.
+    /// Звать из Paint: Begin(), фигуры, End(). Координаты — точки экрана, y вниз. Shade: сначала тёмная подложка, потом сам рисунок.
+    /// </summary>
+    public static class Ink
+    {
+        static Material mat;
+        static Font font;
+        static bool srgb;
+        /// <summary>Рисуем тень: всё шире, мягче и чёрное.</summary>
+        public static bool Shade;
+        /// <summary>Точек экрана в одной точке приложения.</summary>
+        public static float K { get { return Screen.height / 945f; } }
+
+        /// <summary>Свой шрифт приборов (Resources/Hero/pribor.ttf); нет его — обычный.</summary>
+        public static Font Letters { get { if (font == null) font = Resources.Load<Font>("Hero/pribor"); return font; } }
+
+        public static bool Begin()
+        {
+            if (mat == null)
+            {
+                Shader sh = Shader.Find("IMAGO/Ink");
+                if (sh == null) return false;
+                mat = new Material(sh) { name = "IMAGO_Ink" };
+            }
+            Shade = false;
+            srgb = GL.sRGBWrite;
+            GL.sRGBWrite = false;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+            mat.SetPass(0);
+            GL.Begin(GL.QUADS);
+            return true;
+        }
+
+        public static void End()
+        {
+            GL.End();
+            GL.PopMatrix();
+            GL.sRGBWrite = srgb;
+        }
+
+        static void V(float x, float y, float d, float half, float soft) { GL.MultiTexCoord3(0, d, half, soft); GL.Vertex3(x, y, 0f); }
+
+        /// <summary>Линия толщиной w.</summary>
+        public static void Line(float ax, float ay, float bx, float by, float w, Color c)
+        {
+            float k = K, half = w * 0.5f, soft = 1f;
+            if (Shade) { c = new Color(0f, 0f, 0f, 0.55f * c.a); half += 1.2f * k; soft = 3.2f * k; }
+            GL.Color(c);
+            float dx = bx - ax, dy = by - ay, l = Mathf.Max(1e-4f, Mathf.Sqrt(dx * dx + dy * dy)), e = half + soft * 0.5f, nx = -dy / l * e, ny = dx / l * e;
+            if (Shade) { float g = 1.2f * k / l; ax -= dx * g; ay -= dy * g; bx += dx * g; by += dy * g; }
+            V(ax + nx, ay + ny, e, half, soft); V(bx + nx, by + ny, e, half, soft); V(bx - nx, by - ny, -e, half, soft); V(ax - nx, ay - ny, -e, half, soft);
+        }
+
+        /// <summary>Дуга: углы в радианах, 0 — вправо, растут по часовой (y вниз), как на холсте.</summary>
+        public static void Arc(float cx, float cy, float r, float a, float b, float w, Color c)
+        {
+            if (b <= a || r <= 0f) return;
+            float k = K, half = w * 0.5f, soft = 1f;
+            if (Shade) { c = new Color(0f, 0f, 0f, 0.55f * c.a); half += 1.2f * k; soft = 3.2f * k; }
+            GL.Color(c);
+            float e = half + soft * 0.5f;
+            int n = Mathf.Max(2, Mathf.CeilToInt((b - a) * Mathf.Sqrt(r) * 1.6f));
+            float c0 = Mathf.Cos(a), s0 = Mathf.Sin(a);
+            for (int i = 1; i <= n; i++)
+            {
+                float q = a + (b - a) * i / n, c1 = Mathf.Cos(q), s1 = Mathf.Sin(q);
+                V(cx + c0 * (r + e), cy + s0 * (r + e), e, half, soft); V(cx + c1 * (r + e), cy + s1 * (r + e), e, half, soft);
+                V(cx + c1 * (r - e), cy + s1 * (r - e), -e, half, soft); V(cx + c0 * (r - e), cy + s0 * (r - e), -e, half, soft);
+                c0 = c1; s0 = s1;
+            }
+        }
+
+        /// <summary>Мягкий сектор кольца: ярче всего посередине толщины (стрелка «ударили отсюда»).</summary>
+        public static void Glow(float cx, float cy, float r, float a, float b, float w, Color c0, Color c1)
+        {
+            float half = 0f, soft = w * 0.5f, e = w * 0.5f, ca = Mathf.Cos(a), sa = Mathf.Sin(a), cb = Mathf.Cos(b), sb = Mathf.Sin(b);
+            GL.Color(c0); V(cx + ca * (r + e), cy + sa * (r + e), e, half + soft * 0.5f, soft);
+            GL.Color(c1); V(cx + cb * (r + e), cy + sb * (r + e), e, half + soft * 0.5f, soft); V(cx + cb * (r - e), cy + sb * (r - e), -e, half + soft * 0.5f, soft);
+            GL.Color(c0); V(cx + ca * (r - e), cy + sa * (r - e), -e, half + soft * 0.5f, soft);
+        }
+
+        /// <summary>Прямоугольник с переходом цвета сверху вниз.</summary>
+        public static void Box(float x, float y, float w, float h, Color top, Color bottom)
+        {
+            if (w <= 0f || h <= 0f) return;
+            GL.Color(top); V(x, y, 0f, 1f, 0.001f); V(x + w, y, 0f, 1f, 0.001f);
+            GL.Color(bottom); V(x + w, y + h, 0f, 1f, 0.001f); V(x, y + h, 0f, 1f, 0.001f);
+        }
+
+        /// <summary>Треугольник.</summary>
+        public static void Tri(Vector2 a, Vector2 b, Vector2 c, Color q) { GL.Color(q); V(a.x, a.y, 0f, 1f, 0.001f); V(b.x, b.y, 0f, 1f, 0.001f); V(c.x, c.y, 0f, 1f, 0.001f); V(c.x, c.y, 0f, 1f, 0.001f); }
+    }
+}
