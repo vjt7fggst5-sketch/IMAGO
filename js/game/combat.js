@@ -82,6 +82,7 @@ export function strike(G, h, amount, d, kind = 'bullet', precise = false){
 export function blast(G, p, R, dmg, o = {}){
   let n = 0; for (const e of G.enemies.slice()){ if (e.dead || e.gone || e === o.skip) continue; const c = e.center, v = sub(c, p), l = Math.max(0, len(v) - e.radius); if (l > R || (o.los !== false && !G.rays.clear(add(p, UP, 0.15), c))) continue; const d = norm(v); n++;
     e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast'}, 1, e === o.weak); }
+  if (G.shells) G.shells.push(p, R * 1.3, 5 + Math.min(5, dmg / 40));
   for (const w of G.walls.slice()) if (len(sub(w.p, p)) < R + 2) w.hit({amount: dmg, point: w.p, dir: UP, kind: 'blast'});
   for (const s of G.shots) if (s.shootHp > 0 && len(sub(s.p, p)) < R) s.hit({amount: 999});
   return n;

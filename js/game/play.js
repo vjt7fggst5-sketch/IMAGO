@@ -68,7 +68,7 @@ export async function createFight(X){
   function resume(){ scr.show(''); paused = false; audio.pause(false); lock(); }
   function end(n){ paused = true; letGo(); const s = Math.round(G.score); if (s > SET.best){ SET.best = s; saveSet(); } scr.show(n, G); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
   // настройки графики, которые живут в бою: кровь, куски, тени, стекло
-  function setLook(q){ if (!views || !G || !q) return; G.gore.set(q.blood, q.gibs, q.keep); views.shade.mode = q.shadow > 1 ? 2 : q.shadow; views.visor.lens = q.lens; if (views.glass.on >= 0) views.glass.on = q.crack; }
+  function setLook(q){ if (!views || !G || !q) return; G.gore.set(q.blood, q.gibs, q.keep); G.shells.set(Math.round(q.gibs * 0.6), Math.min(q.keep * 0.7, 90)); views.shade.mode = q.shadow > 1 ? 2 : q.shadow; views.visor.lens = q.lens; if (views.glass.on >= 0) views.glass.on = q.crack; }
   function calm(){ G.start(0, SET.diff); G.waves.st = 'idle'; audio.music('calm'); }
   async function open(){
     on = true; paused = true; root.classList.add('fighting'); X.herd.visible = false; X.controls.enabled = false; if (X.hero) X.hero.show(true); hud.show(true);

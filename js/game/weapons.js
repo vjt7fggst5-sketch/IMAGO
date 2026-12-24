@@ -95,7 +95,7 @@ export function makeWeapons(G){
   // миниганы
   const GAT = () => [N.SQUALL, N.MILL, N.SWARM][w.v], rateNow = c => (c.rate + (c.hot - c.rate) * clamp01((w.heat[w.v] - 0.5) * 2)) * (w.brace > 0 ? 2 : 1);
   function gatShot(c){
-    const side = w.shots++ & 1, v = w.v, o = eye(), mul = mulNow(); w.flash = 1; w.animT = 0;
+    const side = w.shots++ & 1, v = w.v, o = eye(), mul = mulNow(); w.flash = 1; w.animT = 0; if (G.view.spit) G.view.spit(['brass', 'big', 'cup'][v], side);
     if (v === 2){ const t = aimAt(120), m = from(side), d = hz(norm(sub(t, m)), 2.2); w.bolts.push({kind: 'swarm', p: m, v: d.map(x => x * c.v), t: 0, life: 2.4, C: TINT[2], seed: Math.random() * 90, d: c.d * mul, e: null}); muzzleFx(side, 0.36, TINT[2]); sfx('swarm', 0.45); h.addShake(0.03); return; }
     const d = hz(aim(), v === 1 ? 0.9 : 1.4), m = muz(side), C = v ? TINT[1] : mul > 1 ? PAL.blood : PAL.ember; const k = t => 1 - 0.5 * clamp01((t - 30) / 40);
     if (v === 1){ const W = G.rays.ray(o, d, RNG), WW = W ? {t: W.t, p: W.p.slice(), n: W.n.slice(), world: true, wall: W.idx >= G.rays.W.n ? G.walls.find(q => q.slot === W.idx - G.rays.W.n) : null} : null, L = castEnemies(G, o, d, W ? W.t : RNG, w.assist + 0.05); let n = 0, end = WW ? WW.p : add(o, d, 120); for (const H of L){ strike(G, H, c.d * mul * k(H.t), d, H.e && H.e.kind === 'pawn' ? 'heavy' : 'bullet'); if (++n >= 2){ end = H.p; break; } } if (n < 2 && WW){ plink(WW, C, 0.9); if (WW.wall) strike(G, WW, c.d * mul, d); } tracer(m, end, C, 0.9, 260); muzzleFx(side, 0.72, C); sfx('mill', 0.62); h.addShake(0.06); }
