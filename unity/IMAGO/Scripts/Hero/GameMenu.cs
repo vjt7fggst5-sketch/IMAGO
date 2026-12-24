@@ -49,7 +49,7 @@ namespace Imago
                               Gold = new Color(1f, 0.72f, 0.46f), Hover = new Color(1f, 0.36f, 0.24f), Chosen = new Color(0.72f, 0.21f, 0.14f), Plate = new Color(0.050f, 0.041f, 0.043f), Lit = new Color(0.20f, 0.15f, 0.14f), Edge = new Color(0.17f, 0.135f, 0.13f), Groove = new Color(0.25f, 0.205f, 0.195f), Shade = Color.black;
 
         static readonly string[] DiffText = { "Урон по тебе вдвое меньше, врагов меньше", "Как задумано", "Полный урон и вся толпа" };
-        static readonly string[] WhoNames = { "СО ВСЕМИ", "СРАЗУ ПАСТЫРЬ", "БЕЗ ВРАГОВ" };
+        static readonly string[] WhoNames = { "СО ВСЕМИ", "ПАСТЫРЬ", "БЕЗ ВРАГОВ" };
         static readonly string[] WhoText = { "Весь бой, в конце Пастырь", "Только босс и его паства", "Просто осмотреть карту и привыкнуть к движению" };
         // урон, дальность, скорость — по пять делений (те же, что в приложении)
         static readonly int[] Bars = { 253, 254, 243, 513, 523, 532, 345, 444, 344, 333, 343, 421, 541, 551, 531 };
@@ -67,8 +67,7 @@ namespace Imago
         void Start()
         {
             motor = GetComponent<HeroMotor>(); guns = GetComponent<HeroGuns>(); health = GetComponent<HeroHealth>();
-            var ta = Resources.Load<TextAsset>("Arsenal/gun_icons");
-            if (ta != null) { icons = new Texture2D(2, 2, TextureFormat.RGBA32, false); icons.LoadImage(ta.bytes, false); icons.filterMode = FilterMode.Bilinear; icons.wrapMode = TextureWrapMode.Clamp; }
+            icons = Ink.Picture("Arsenal/gun_icons");
             defSens = motor.sensitivity;
             who = Mathf.Clamp(PlayerPrefs.GetInt("imago_who", 0), 0, 2); best = PlayerPrefs.GetInt("imago_best", 0); fights = PlayerPrefs.GetInt("imago_fights", 0);
             LoadSettings();
@@ -303,6 +302,14 @@ namespace Imago
             GUI.Label(R(x, y, w, h), Lang.T(s), g);
         }
 
+        // размер букв, при котором строка влезает в ширину w
+        float Fit(string s, float size, float w, GUIStyle g)
+        {
+            g.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * k));
+            float n = g.CalcSize(new GUIContent(Lang.T(s))).x;
+            return n <= w * k ? size : Mathf.Max(8f / k, size * w * k / n - 0.5f);
+        }
+
         bool Hot(string id) { return focus == id; }
 
         Spot Put(float x, float y, float w, float h, string id, Action act)
@@ -317,7 +324,8 @@ namespace Imago
             bool hot = Hot(id);
             if (main) Box(x, y, w, h, hot ? Hover : Accent); else Slab(x, y, w, h, hot ? Lit : Plate);
             if (hot) { Box(x, y, 5f, h, main ? Cream : Gold); if (tip != null) hint = tip; }
-            Txt(x + 24f, y, w - 30f, h, sure == id ? "Точно? Нажми ещё раз" : s, main ? 25f : 20f, sure == id ? Gold : Cream, left);
+            string t = sure == id ? "Точно? Нажми ещё раз" : s;
+            Txt(x + 24f, y, w - 30f, h, t, Fit(t, main ? 25f : 20f, w - 40f, left), sure == id ? Gold : Cream, left);
             Put(x, y, w, h, id, act);
         }
 
@@ -333,7 +341,7 @@ namespace Imago
                 bool hot = Hot(me), on = i == cur;
                 Slab(bx, y, bw, h, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
                 if (hot) { Box(bx, y + h - 3f, bw, 3f, Gold); if (tips != null) hint = tips[i]; }
-                Txt(bx, y, bw, h, names[i], 16f, on || hot ? Cream : Soft, mid);
+                Txt(bx, y, bw, h, names[i], Fit(names[i], 16f, bw - 20f, mid), on || hot ? Cream : Soft, mid);
                 Put(bx, y, bw, h, me, () => set(n));
             }
         }
@@ -360,7 +368,7 @@ namespace Imago
         }
 
         static Rect Icon(int s, int v) { return new Rect(s / 5f, 1f - (v + 1) / 3f, 0.2f, 1f / 3f); }
-        void Gun(float x, float y, float w, int s, int v, float a) { if (icons == null) return; GUI.color = new Color(1f, 1f, 1f, a); GUI.DrawTextureWithTexCoords(R(x, y, w, w * 0.5f), icons, Icon(s, v)); }
+        void Gun(float x, float y, float w, int s, int v, float a) { Ink.Pic(icons, R(x, y, w, w * 0.5f), Icon(s, v), a); }
 
         static string Clock(float s) { int n = Mathf.FloorToInt(s); return n / 60 + ":" + (n % 60).ToString("00"); }
 
@@ -385,8 +393,7 @@ namespace Imago
             else
             {
                 float sh = Screen.height / k;
-                Box(0f, 0f, W, sh, new Color(Shade.r, Shade.g, Shade.b, page == Page.Main ? 0.62f : 0.88f));
-                Box(0f, 0f, page == Page.Main || page == Page.Pause || page == Page.Dead || page == Page.Won ? 430f : 0f, sh, new Color(Shade.r, Shade.g, Shade.b, 0.55f));
+                Box(0f, 0f, W, sh, new Color(Shade.r, Shade.g, Shade.b, page == Page.Main ? 0.83f : 0.90f));      // весь экран ровно, без светлой половины (он, 24.12)
                 switch (page)
                 {
                     case Page.Main: Home(); break;

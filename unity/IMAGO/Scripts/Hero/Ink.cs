@@ -32,6 +32,70 @@ namespace Imago
             return new Color(lr / k, lg / k, lb / k, k);
         }
 
+        static Material pic;
+
+        /// <summary>Картинка для Pic: числа в ней — «как на экране», без перевода цветов.</summary>
+        public static Texture2D Picture(string path)
+        {
+            var ta = Resources.Load<TextAsset>(path);
+            if (ta == null) { Debug.LogError("IMAGO: не найдена картинка Resources/" + path + ".bytes"); return null; }
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
+            t.LoadImage(ta.bytes, false);
+            t.name = path; t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp;
+            return t;
+        }
+
+        static bool Ready(Texture t, int pass)
+        {
+            if (t == null) return false;
+            if (pic == null)
+            {
+                Shader sh = Shader.Find("IMAGO/Pic");
+                if (sh == null) return false;
+                pic = new Material(sh) { name = "IMAGO_Pic" };
+            }
+            pic.SetTexture("_MainTex", t);
+            pic.SetPass(pass);
+            return true;
+        }
+
+        /// <summary>Картинка поверх кадра. GUI.DrawTexture для картинок не годится: в линейном проекте она выходит пересвеченной (24.12, картинки оружия в меню).
+        /// uv — какая часть картинки, turn — поворот вокруг (px, py) в градусах.</summary>
+        public static void Pic(Texture t, Rect r, Rect uv, float a, float turn = 0f, float px = 0f, float py = 0f)
+        {
+            if (!Ready(t, 0)) return;
+            float c = Mathf.Cos(turn * Mathf.Deg2Rad), s = Mathf.Sin(turn * Mathf.Deg2Rad);
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+            GL.Begin(GL.QUADS);
+            GL.Color(new Color(1f, 1f, 1f, a));
+            for (int i = 0; i < 4; i++)
+            {
+                float ex = i == 1 || i == 2 ? 1f : 0f, ey = i > 1 ? 1f : 0f, x = r.x + r.width * ex - px, y = r.y + r.height * ey - py;
+                GL.TexCoord2(uv.x + uv.width * ex, uv.y + uv.height * (1f - ey));
+                GL.Vertex3(px + x * c - y * s, py + x * s + y * c, 0f);
+            }
+            GL.End();
+            GL.PopMatrix();
+        }
+
+        /// <summary>Готовый кадр на весь экран.</summary>
+        public static bool Whole(Texture t)
+        {
+            if (!Ready(t, 1)) return false;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+            GL.Begin(GL.QUADS);
+            GL.Color(Color.white);
+            GL.TexCoord2(0f, 1f); GL.Vertex3(0f, 0f, 0f);
+            GL.TexCoord2(1f, 1f); GL.Vertex3(Screen.width, 0f, 0f);
+            GL.TexCoord2(1f, 0f); GL.Vertex3(Screen.width, Screen.height, 0f);
+            GL.TexCoord2(0f, 0f); GL.Vertex3(0f, Screen.height, 0f);
+            GL.End();
+            GL.PopMatrix();
+            return true;
+        }
+
         public static bool Begin()
         {
             if (mat == null)

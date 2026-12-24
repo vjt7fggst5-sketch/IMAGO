@@ -1,4 +1,4 @@
-3.1.0
-bce81925c7c9efa2aca303d93a28c8a5ce0653eac311931f3a68f7dfbc9f46d1
-New cars and shuttle, clear breakable glass, rebuilt Council Hall front
-Новые машины и челнок, прозрачные бьющиеся стёкла, Зал Совета без колонн перед окнами
+3.1.1
+ddfb9b1a2c770c3dad1cf46d8e1eedaeeab1bef48d9a874fb985484ce099a30a
+The whole menu is dark, weapon pictures are no longer washed out, short Shepherd button
+Меню затемнено целиком, картинки оружия больше не засвечены, короткая кнопка «Пастырь»

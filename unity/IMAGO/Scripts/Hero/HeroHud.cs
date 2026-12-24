@@ -38,7 +38,7 @@ namespace Imago
 
         void Start()
         {
-            icons = Load("Arsenal/gun_icons", false); wheelOff = Load("Hero/wheel_off", false); wheelOn = Load("Hero/wheel_on", false);
+            icons = Ink.Picture("Arsenal/gun_icons"); wheelOff = Ink.Picture("Hero/wheel_off"); wheelOn = Ink.Picture("Hero/wheel_on");
             Shader sh = Shader.Find("IMAGO/Cockpit");
             if (sh == null) { Debug.LogError("IMAGO: не найден шейдер IMAGO/Cockpit"); return; }
             frame = new Material(sh) { name = "IMAGO_Cockpit" };
@@ -398,19 +398,12 @@ namespace Imago
             if (wheelOff == null || wheelOn == null) return;
             float R = 236f * k, cx = w * 0.5f, cy = (74f * k + h) * 0.5f, box = R * 176f / 170f;
             int pick = weapons.WheelPick;
-            Matrix4x4 keep = GUI.matrix;
-            GUI.color = Color.white;
-            for (int i = 0; i < 5; i++)
-            {
-                GUIUtility.RotateAroundPivot(i * 72f, new Vector2(cx, cy));
-                GUI.DrawTexture(new Rect(cx - box, cy - box, box * 2f, box * 2f), i == pick ? wheelOn : wheelOff);
-                GUI.matrix = keep;
-            }
+            for (int i = 0; i < 5; i++) Ink.Pic(i == pick ? wheelOn : wheelOff, new Rect(cx - box, cy - box, box * 2f, box * 2f), new Rect(0f, 0f, 1f, 1f), 1f, i * 72f, cx, cy);
             for (int i = 0; i < 5; i++)
             {
                 float a = i * 72f * Mathf.Deg2Rad, x = cx + Mathf.Sin(a) * R * 0.685f, y = cy - Mathf.Cos(a) * R * 0.685f, pw = R * 0.60f;
                 bool on = i == pick;
-                if (icons != null) { GUI.color = new Color(1f, 1f, 1f, on ? 1f : 0.86f); GUI.DrawTextureWithTexCoords(new Rect(x - pw * 0.5f, y - pw * 0.25f - 13f * k, pw, pw * 0.5f), icons, Icon(i, weapons.kinds[i])); }
+                Ink.Pic(icons, new Rect(x - pw * 0.5f, y - pw * 0.25f - 13f * k, pw, pw * 0.5f), Icon(i, weapons.kinds[i]), on ? 1f : 0.86f);
                 Label(x - 90f * k, y + pw * 0.25f - 14f * k, 180f * k, (i + 1) + "  " + Lang.T(HeroGuns.ShortNames[i, weapons.kinds[i]]), 17f * k, on ? Color.white : Soft, TextAnchor.UpperCenter);
                 if (i == weapons.slot) Fill(x - 40f * k, y + pw * 0.25f + 9f * k, 80f * k, 2f * k, Gold);
             }

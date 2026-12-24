@@ -173,7 +173,7 @@ namespace Imago
         {
             if (rt == null || Event.current.type != EventType.Repaint) return;
             if (show != null) Finish();
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), show != null ? show : rt, ScaleMode.StretchToFill, false);
+            if (!Ink.Whole(show != null ? show : rt)) GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), show != null ? show : rt, ScaleMode.StretchToFill, false);
             if (over == null) return;
             for (int i = 0; i < over.Length; i++)
             {

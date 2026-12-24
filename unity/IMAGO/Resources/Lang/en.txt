@@ -551,7 +551,6 @@ IMAGO · Что нового	IMAGO · What's new
 Сложность	Difficulty
 С кем	Against
 Со всеми	Everyone
-Сразу Пастырь	Straight to the Shepherd
 Управление	Controls
 Настройки	Settings
 Выйти	Exit
