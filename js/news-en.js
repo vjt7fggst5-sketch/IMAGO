@@ -1,5 +1,9 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.8.2', date: '24 December 2026', items: [
+    'Graphics that are too heavy no longer lock you out: if the phone closed the game, the next launch goes back to Ideal by itself and tells you so',
+    'On phones 8× edge smoothing is gone and the render scale stops at 120%. At the maximum one frame needed more than half a gigabyte of memory',
+  ]},
   {v: '2.8.1', date: '24 December 2026', items: [
     'Clouds of blood and dust from shots and deaths now have a torn, living edge. For the first moments you used to see plain round discs',
   ]},

@@ -7,10 +7,10 @@ const pct = v => Math.round(v * 100) + '%', ON = [['Выкл', 0], ['Вкл', 1]
 // [ключ, название, пояснение, вид: S — ползунок [от, до, шаг, подпись], B — кнопки [[имя, значение]…]]
 export const TUNE = tr([
   ['Чёткость и плавность', [
-    ['scale', 'Чёткость картинки', '100% — родные точки экрана. Больше — ещё глаже края, меньше — быстрее', 'S', 0.4, 1.5, 0.05, pct],
+    ['scale', 'Чёткость картинки', '100% — родные точки экрана. Больше — ещё глаже края, меньше — быстрее', 'S', 0.4, PHONE ? 1.2 : 1.5, 0.05, pct],
     ['hold', 'Держать плавность', 'Если кадров не хватает, игра сама чуть убавит чёткость, а потом вернёт', 'B', ON],
     ['fps', 'Кадров в секунду', PHONE ? 'Меньше — телефон не греется и дольше живёт' : 'Меньше — ноутбук тише и дольше живёт', 'B', [['30', 30], ['60', 60], ['120', 120], ['Все', 0]]],
-    ['aa', 'Сглаживание краёв', '', 'B', [['Выкл', 0], ['2×', 2], ['4×', 4], ['8×', 8]]],
+    ['aa', 'Сглаживание краёв', '', 'B', [['Выкл', 0], ['2×', 2], ['4×', 4], ...(PHONE ? [] : [['8×', 8]])]],
     ['sharp', 'Резкость', '', 'S', 0, 1, 0.05, pct],
     ['aniso', 'Чёткость пола вдаль', '', 'B', [['1×', 1], ['4×', 4], ['8×', 8], ['16×', 16]]]]],
   ['Свет и тени', [
@@ -52,15 +52,41 @@ export const PRESETS = PHONE ? [
 export const MODES = tr(PHONE ? [['Своя', 'Каждую мелочь крутишь сам'], ['iPhone 17 Pro Max', 'Идеально: красиво и ровно'], ['iPhone 17 Pro Max Max', 'Всё, что потянет телефон']] :
   [['Своя', 'Каждую мелочь крутишь сам'], ['M5 Max · Идеал', 'MacBook Pro 14: красиво и ровно'], ['M5 Max · Предел', 'MacBook Pro 14: вообще всё на максимум']]);
 
-const KEY = 'imago-gfx'; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_){}
+/** Сколько видеопамяти можно отдать самому кадру, байт. Больше — телефон закрывает страницу (24.12: сглаживание 8× при чёткости 150%). Сверх этого glow.js сам убавляет сглаживание. */
+export const FRAME_MEM = PHONE ? 340e6 : 1500e6;
+const LIGHT = {...BASE, scale: 0.6, aa: 2, aniso: 4, shq: 1024, shfar: 30, fx: 0.5, lamps: 5, ao: 0, rays: 0, mirror: 1, far: 30, ash: 0.6, blood: 0.8, gibs: 60, keep: 30};      // если игра упала даже на «Идеально»
+const store = {get(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_){ return null; } }, set(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (_){} }};
+const KEY = 'imago-gfx', TRY = 'imago-gfx-try', saved = store.get(KEY) || {};
+const fit = o => { const q = {...PRESETS[0], ...o}; q.shadow = Math.min(q.shadow, 2); if (PHONE){ q.aa = Math.min(q.aa, 4); q.scale = Math.min(q.scale, 1.2); } return q; };
 export const GFX = {
-  mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: {...PRESETS[0], ...(saved.own || {}), ...(saved.own && saved.own.shadow > 2 ? {shadow: 2} : {})}, meter: saved.meter ? 1 : 0,
+  mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: fit(saved.own), good: saved.good ? fit(saved.good) : null, light: saved.light ? 1 : 0, meter: saved.meter ? 1 : 0,
+  /** 1 — прошлый запуск упал на этой графике, вернули «Идеально»; 2 — упал и на ней, включили самую лёгкую. */
+  fell: 0,
   get now(){ return this.mode ? PRESETS[this.mode - 1] : this.own; },
-  save(){ try { localStorage.setItem(KEY, JSON.stringify({mode: this.mode, own: this.own, meter: this.meter})); } catch (_){} },
+  save(){ try { localStorage.setItem(KEY, JSON.stringify({mode: this.mode, own: this.own, good: this.good, light: this.light, meter: this.meter})); } catch (_){} },
   pick(m){ this.mode = m; this.save(); },
   /** Крутнул ползунок в готовом варианте — он становится своим, начиная с этих же значений. */
-  set(k, v){ if (this.mode){ this.own = {...this.now}; this.mode = 0; } this.own[k] = v; this.save(); },
+  set(k, v){ if (this.mode){ this.own = {...this.now}; this.mode = 0; } this.own[k] = v; this.light = 0; this.save(); },
 };
+
+/** Страховка от падения. Пока графика непроверенная, в памяти браузера лежит метка. Страницу закрыл сам человек — метку сняли. Закрыл телефон (не хватило памяти) — метка осталась,
+ *  и следующий запуск сразу берёт графику проще: своя или «Max» → «Идеально» → самая лёгкая. Иначе игра падала бы на входе вечно, и до настроек не добраться. */
+const SURE = 40;                                                 // столько секунд прожила — графика рабочая
+export const GUARD = {
+  on: false, t: 0, mark: 0, stuck: false,
+  arm(){ if (this.stuck) return; this.on = true; this.t = this.mark = 0; store.set(TRY, {m: GFX.mode}); },
+  tick(dt){ if (!this.on || this.stuck) return; this.t += Math.min(dt, 0.5); if (this.t < SURE) return; this.on = false; store.set(TRY, null); if (!GFX.mode && !GFX.light){ GFX.good = {...GFX.own}; GFX.save(); } },
+  /** Ушёл сам: свернул, закрыл, вышел. */
+  off(){ if (!this.stuck) store.set(TRY, null); },
+  back(){ if (this.on) this.arm(); },
+  /** Телефон отобрал видеопамять: страница жива, но это то же падение. */
+  lost(){ if (!this.on) return; store.set(TRY, {m: GFX.mode}); this.stuck = true; },
+};
+{ const was = store.get(TRY), old = PHONE && saved.own && saved.mode === 0 && !('light' in saved) && (saved.own.aa > 4 || saved.own.scale > 1.2);      // old — до 2.8.2 меток не было, но такое на телефоне точно падает
+  if (was || old){
+    if (GFX.mode === 1 || GFX.light){ GFX.mode = 0; GFX.own = {...LIGHT}; GFX.light = 1; GFX.fell = 2; } else { if (!GFX.mode){ GFX.own = GFX.good || {...PRESETS[0]}; GFX.good = null; } GFX.mode = 1; GFX.fell = 1; }
+    store.set(TRY, null); GFX.save(); } }
+if (typeof document !== 'undefined'){ addEventListener('pagehide', () => GUARD.off()); document.addEventListener('visibilitychange', () => { if (document.hidden) GUARD.off(); }); }
 
 /** Держатель плавности. Смотрит, сколько длится кадр, и сам двигает чёткость; не помогло — снимает самое тяжёлое. use(scale, trim, cap) — применить.
  *  Чёткость, на которой кадров не хватило, запоминает и долго туда не лезет — чтобы картинка не «дышала». Если убавил всё, а быстрее не стало, значит, кадры держит сам телефон (экономия заряда): вернёт красоту обратно. */

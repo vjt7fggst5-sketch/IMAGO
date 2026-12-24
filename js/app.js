@@ -249,7 +249,7 @@ function openMap(){
       .then(m => m.createMap($('scr-map'), k => mapLoad(k)))
       .then(api => {
         mapApi = api; mapLoad(null);
-        $('scr-map').querySelector('[data-m="c"]').addEventListener('webglcontextlost', e => { e.preventDefault(); lostContext(); });
+        $('scr-map').querySelector('[data-m="c"]').addEventListener('webglcontextlost', e => { e.preventDefault(); api.lost(); lostContext(); });
         if (current === 'map'){ api.start(); if (wantFight) toFight(); }
       })
       .catch(e => {

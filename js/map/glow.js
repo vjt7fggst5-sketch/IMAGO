@@ -146,18 +146,19 @@ export const LOOK = {scale: 1, aa: 4, mirror: 2, ao: 0, rays: 0, bloom: 1, blur:
 /** Кадр: сцена рисуется в картинку, потом обрабатывается. sh — GLSL городской карты солнца (sunshade.js). set({...LOOK}) — настройки: scale — размер картинки к экрану, aa — сглаживание 0/2/4/8,
  *  mirror — лужи 0–3, ao — затенение углов 0–2, rays — лучи 0–2, bloom, blur, sharp, bright, contrast, color, fx — чёткость эффектов боя (доля экрана), warp — искажение воздуха.
  *  render(сцена, камера, время, fx): fx — {scene, bends, soft, warp()} — эффекты боя (js/game/play.js). */
-export function makePost(renderer, world, uSmog, sh){
+export function makePost(renderer, world, uSmog, sh, mem = 1e12){
   const gl = renderer.getContext(), hdr0 = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); let hdr = hdr0, aaOk = true, type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; sc.add(mesh);
   const mat = (fs, u, defines = {}) => new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending});
   const V = v => ({value: v}), T = () => V(null), P2 = () => V(new THREE.Vector2()), bright = mat(BRIGHT, {tA: T(), uPx: P2()}), down = mat(DOWN, {tA: T(), uPx: P2()}), up = mat(UP, {tA: T(), tB: T(), uPx: P2(), uK: V(1)});
-  let Q = {...LOOK}, key = '', rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uInv: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
+  let Q = {...LOOK}, key = '', smp = 0, rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uInv: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
   const CC = new THREE.Color(); let fxOn = false;
   const mode = () => ({fx: hdr0 && hdr && fxOn, warp: hdr0 && hdr && fxOn && Q.warp > 0, m: Q.mirror | 0, ao: hdr0 ? Q.ao | 0 : 0, rays: hdr0 && world.uShK && world.uShK.value.x > 0.5 ? Q.rays | 0 : 0, blur: Q.blur > 0.01}), needD = q => !!(q.m || q.ao || q.rays || q.blur || q.fx);
   const small = (k, t = type) => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type: t, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(r); return r; };
   function build(){
-    drop(); W = Math.max(8, Math.round(cw * Q.scale)); H = Math.max(8, Math.round(ch * Q.scale)); const q = mode(), dep = needD(q) ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null, n = Math.min(aaOk ? Q.aa : 0, renderer.capabilities.maxSamples || 4);
+    drop(); const px = hdr ? 12 : 8, over = Math.min(1, Math.sqrt(mem / (cw * ch * Q.scale * Q.scale * px))); W = Math.max(8, Math.round(cw * Q.scale * over)); H = Math.max(8, Math.round(ch * Q.scale * over)); const q = mode(), dep = needD(q) ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null; let n = Math.min(aaOk ? Q.aa : 0, renderer.capabilities.maxSamples || 4);
+    while (n > 1 && W * H * px * (n + 1) > mem) n = n > 2 ? n >> 1 : 0; smp = n;      // px — цвет и глубина одной точки, байт
     rt = new THREE.WebGLRenderTarget(W, H, {type, samples: n, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, ...(dep ? {depthTexture: dep} : {})}); depthU.tD.value = dep;
     const big = q.m >= 2, L = big ? 5 : 4; let k = (big ? 2 : 4) * (Q.scale > 1.2 ? Q.scale : 1); for (let i = 0; i < L; i++, k *= 2){ D.push(small(k)); if (i < L - 1) S.push(small(k)); }
     const def = {}; if (q.m) Object.assign(def, {MIRROR: 1, STEPS: [0, 15, 30, 64][q.m], GROW: ['1', '1.42', '1.17', '1.075'][q.m]}); M = {};
@@ -170,7 +171,7 @@ export function makePost(renderer, world, uSmog, sh){
   function drop(){ if (rt){ if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); } for (const t of X) t.dispose(); for (const k of ['ao', 'rays', 'soft', 'smear']) if (M[k]) M[k].dispose(); if (fin) fin.dispose(); X = []; D = []; S = []; M = {}; rt = fin = outT = null; }
   const pass = (m, to) => { mesh.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, soften = R => { const u = M.soft.uniforms; u.tA.value = R[0].texture; u.uDir.value.set(1 / R[0].width, 0); pass(M.soft, R[1]); u.tA.value = R[1].texture; u.uDir.value.set(0, 1 / R[0].height); pass(M.soft, R[0]); };
   return {
-    get q(){ return Q; }, get hdr(){ return hdr; }, off: false, get size(){ return [W, H]; }, tone,
+    get q(){ return Q; }, get hdr(){ return hdr; }, off: false, get size(){ return [W, H]; }, get samples(){ return smp; }, tone,
     set(q){ Q = {...Q, ...q}; uBloom.value = 0.62 * Q.bloom; tone.value.set(Q.bright, Q.contrast, Q.color, Q.sharp * 0.55); },
     render(scene, camera, time, fx = null){
       const plain = to => { if (!fx) return; const a = renderer.autoClear; renderer.autoClear = false; fx.soft.uSoft.value.x = 0; renderer.setRenderTarget(to); renderer.render(fx.scene, camera); renderer.autoClear = a; };      // без глубины: прямо поверх сцены

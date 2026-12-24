@@ -7,7 +7,7 @@ import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.j
 import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
 import {makeLive, makePost, LIVE_GLSL} from './glow.js';
 import {makeSun, SHADOW_GLSL} from './sunshade.js';
-import {GFX, makeHold, lighten} from '../game/gfx.js';
+import {GFX, GUARD, FRAME_MEM, makeHold, lighten} from '../game/gfx.js';
 import {makeBeams} from './beam.js';
 import {makeAsh} from './ash.js';
 import {K, makeWorld, newState, step} from './phys.js';
@@ -67,7 +67,7 @@ export async function createMap(root, onProgress){
   // все цвета и текстуры карты идут «как есть», как в игре: текстуры без перевода цвета, вывод линейный,
   // а цвета эффектов задаём прямо в рабочем пространстве (общий ColorManagement не трогаем — им пользуется бестиарий)
   const raw = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
-  let renderer;
+  let renderer; GUARD.arm();
   try { renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'}); }
   catch (e) { throw new Error('в этом браузере не включился WebGL'); }
   const fail = e => console.warn(e);
@@ -510,7 +510,7 @@ export async function createMap(root, onProgress){
     meEl.style.top = Math.max(0, Math.min(100, (mapHalf - z) / (2 * mapHalf) * 100)) + '%';
   }
 
-  const post = makePost(renderer, worldMat.uniforms, uSmog, SHADOW_GLSL);
+  const post = makePost(renderer, worldMat.uniforms, uSmog, SHADOW_GLSL, FRAME_MEM);
   // ---- настройки графики (js/game/gfx.js): look — применить; hold — сам держит плавность, двигая чёткость картинки
   let look0 = {}, screenK = 1, capT = 0, fovK = 88, shakeK = 1; const gl = renderer.getContext(), aniExt = gl.getExtension('EXT_texture_filter_anisotropic'), aniMax = aniExt ? gl.getParameter(aniExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
   function aniso(n){ for (const t of [atlas, emis]){ t.anisotropy = Math.min(n, aniMax); const w = renderer.properties.get(t).__webglTexture; if (w && aniExt){ renderer.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, aniExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Math.min(n, aniMax))); } } }
@@ -519,7 +519,7 @@ export async function createMap(root, onProgress){
     live.max = q.lamps; nearD = q.far; uGrainK.value = q.grain; fovK = q.fov; shakeK = q.shake; ash.geometry.setDrawRange(0, Math.round(ash.geometry.index.count / 6 * Math.min(1, q.ash / 2)) * 6); if (was.aniso !== q.aniso) aniso(q.aniso);
     if (started){ const c = q.shadow > 1 || q.rays ? slow ? 3072 : 4096 : 0; sunMap.setCity(c); sunMap.setLive(q.shadow > 1 ? q.shq : 0, q.shsoft, q.shdark, q.shfar); if (fight && fight.look) fight.look(q); }
   });
-  const applyLook = () => hold.set(GFX.now);
+  const applyLook = () => { GUARD.arm(); hold.set(GFX.now); };
   function resize(){
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
     const pr = retro ? Math.min(1, 300 / Math.min(w, h)) : (window.devicePixelRatio || 1) * screenK;
@@ -537,7 +537,7 @@ export async function createMap(root, onProgress){
     const raw = (now - last) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, raw)); last = now; time += dt;
     if (started && !lit){ lit = true; applyLook(); }                       // карта уже в видеопамяти — можно снять её со стороны солнца
-    if (started && !retro && !window.__skipHold) hold.tick(raw); if (raw < 0.5){ meter.n++; meter.t += raw; if (raw > meter.worst) meter.worst = raw; if (meter.t >= 0.5){ meter.fps = meter.n / meter.t; meter.low = 1 / meter.worst; meter.n = meter.t = meter.worst = 0; if (fight && fight.meter) fight.meter(meter.fps, meter.low, post.size); } }
+    if (started) GUARD.tick(raw); if (started && !retro && !window.__skipHold) hold.tick(raw); if (raw < 0.5){ meter.n++; meter.t += raw; if (raw > meter.worst) meter.worst = raw; if (meter.t >= 0.5){ meter.fps = meter.n / meter.t; meter.low = 1 / meter.worst; meter.n = meter.t = meter.worst = 0; if (fight && fight.meter) fight.meter(meter.fps, meter.low, post.size); } }
     if (fight && fight.on) fight.frame(dt);
     else if (playing) play(dt);
     else {
@@ -578,10 +578,10 @@ export async function createMap(root, onProgress){
   }
   $('fight').addEventListener('click', () => { location.hash = 'fight'; });
   return {
-    fight: openFight, get fighting(){ return !!(fight && fight.on); }, leaveFight(){ if (fight && fight.on) fight.close(); },
-    start(){ if (running) return; running = true; last = performance.now(); resize(); rafId = requestAnimationFrame(frame); },
+    fight: openFight, lost(){ GUARD.lost(); }, get fighting(){ return !!(fight && fight.on); }, leaveFight(){ if (fight && fight.on) fight.close(); },
+    start(){ if (running) return; running = true; GUARD.back(); last = performance.now(); resize(); rafId = requestAnimationFrame(frame); },
     stop(){
-      running = false; if (rafId) cancelAnimationFrame(rafId); rafId = 0;
+      running = false; GUARD.off(); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
       keys.clear(); stick.x = stick.y = 0; stick.id = -1; knob.style.transform = ''; pads.aim(0, 0); stickEl.classList.remove('on'); look.id = -1; pad.clear(); padPaint();
       if (playing) setPlay(false);
       if (fight && fight.on) fight.pause();
