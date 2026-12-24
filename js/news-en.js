@@ -1,5 +1,13 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.0.0', date: '24 December 2026', items: [
+    'All 15 weapons repainted: real metal, worn edges, scratches, bolts, plates. The city around you reflects in the metal. Squall, Millstones and Swarm are rebuilt from scratch',
+    'Shell casings: every weapon has its own, they fly out, tumble, ring on the floor and fade away',
+    'City windows: rooms with depth behind the glass, curtains, blinds, the sunset in the reflections',
+    'The city reacts to the fight: windows shatter, lamps and signs go dark when shot, red barrels blow up and hurt enemies nearby. You too, so keep your distance',
+    'The Shepherd has five new attacks: beam, clap with a shockwave, boulders, spears from the sky and a dive. Each has its own wind-up so you can see it coming',
+    'The new attacks have buttons in the bestiary',
+  ]},
   {v: '2.9.2', date: '24 December 2026', items: [
     'Cracks in the glass fade on their own: they stay for a second and close up in a couple more, no healing needed. Under constant fire the glass cracks at most once every 6 seconds; only a hole from a very heavy hit always shows.',
   ]},

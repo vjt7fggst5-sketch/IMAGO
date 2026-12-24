@@ -3,14 +3,15 @@
 import {makeLive} from './live.js';
 import {Vector3} from 'three';
 import * as THREE from 'three';
-import {A, BONES, hover1, hover2, temples, armUp, hit, transition, lean} from '../anim/hive-anim.js';
+import {A, BONES, hover1, hover2, temples, armUp, hit, transition, lean, act, ROCK_AT} from '../anim/hive-anim.js';
 import * as E from '../fx/energy.js';
 import {makeLayer, V} from '../fx/layer.js';
 import {loadModel, loadTexture, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
 
-const DUR = {temples: [2.6, 1.5], up: [1.9, 1.05]};          // длительность атаки: фаза 1, фаза 2
+const DUR = {temples: [2.6, 1.5], up: [1.9, 1.05], beam: [3.3, 2.7], clap: [2.0, 1.5], rocks: [4.6, 3.8], rain: [2.6, 2.6], dive: [2.9, 2.9]};          // длительность атаки: фаза 1, фаза 2
 const FLY = [[0, 0, 0], [2.0, 0, 0], [-2.0, 0, 0], [0, 0, 0], [0, 0, 1.6], [0, 0, -1.6], [0, 0.9, 0], [0, 0, 0]];
-const SPAM = [['temples'], ['up', 'R'], ['up', 'L'], ['temples'], ['up', 'L'], ['up', 'R']];
+const SPAM = [['beam', 'R'], ['up', 'L'], ['clap'], ['rain'], ['temples'], ['rocks'], ['dive'], ['up', 'R'], ['beam', 'L']];
+const NEW = ['beam', 'clap', 'rocks', 'rain', 'dive'], NAMES = {beam: 'Луч', clap: 'Хлопок', rocks: 'Камни', rain: 'Копья', dive: 'Падение'};      // те же атаки, что в бою (js/game/hive.js)
 
 export async function create(ctx, onProgress){
   const {model, B, uOpen} = await loadModel('hive', onProgress);
@@ -119,6 +120,16 @@ export async function create(ctx, onProgress){
     return P;
   }
 
+  // ---- новые атаки: те же рисунки, что в бою, только цель — пустое место перед ней
+  const late = [], after = (T, f) => { let q = 0; const g = (b, dt) => { q += dt; f(b, q); if (q > T) g.done = true; }; late.push(g); }, PSY = E.PAL.psy, near = 4.6;
+  function fresh(b, a, u, tip, head){
+    if (a.type === 'beam'){ const two = phase === 2, w = Math.min(1, Math.max(0, (u - 0.40) / 0.40)), g = a.side === 'L' ? 1 : -1, s = two ? (w < 0.5 ? -1 + 2 * smooth(w * 2) : 1 - 2 * smooth(w * 2 - 1)) : -1 + 2 * smooth(w), on = u >= 0.40 && u < 0.80; if (u < 0.84) E.bossRay(b, tip(a.side), [-s * g * 3.4, 0.02, near], [0, 1, 0], t, on ? 1 : 0, u < 0.40 ? u / 0.40 : 0.2, PSY); if (u < 0.40){ const L = []; for (let i = 0; i <= 10; i++) L.push([(1 - i / 5) * g * 3.4, 0.04, near]); E.sweepPath(b, L, t, Math.min(1, Math.max(0, (u - 0.08) / 0.25)), PSY); } }
+    else if (a.type === 'clap'){ const L = tip('L'), R = tip('R'); if (u < 0.5){ const k = smooth(u / 0.3); E.orb(b, L, t, k * 0.75, null, 1, PSY); E.orb(b, R, t, k * 0.75, null, 5, PSY); b.ribbon(E.boltPath(L, R, Math.floor(t * 22), 0.10, 4), () => 0.05 * k, E.K.BOLT, 0.3, 0.2, 0.8 * k, PSY[0], PSY[1]); } if (u >= 0.49 && !a.fired){ a.fired = true; const m = [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2, (L[2] + R[2]) / 2]; after(0.8, (q, s) => E.burst(q, m, [0, 0, 1], s, 0.9, PSY, 3)); after(1.8, (q, s) => E.slam(q, [0, 0, 0], s, 9, 0.7, 4, PSY, 1)); } }
+    else if (a.type === 'rocks'){ const T2 = ROCK_AT, h0 = head[1]; for (let i = 0; i < T2.length; i++){ const an = i / 5 * 6.283 + 0.4 + a.t * 0.9, k = smooth((a.t - 0.3 - i * 0.05) / 1.1), r = 3.4 * (1 - 0.35 * k), q0 = [Math.cos(an) * r, -0.3 + (h0 - 0.6 + 0.3 * Math.sin(a.t * 2.3 + i)) * k, Math.sin(an) * r]; if (u < 0.08) continue; let p = q0; const f = (u - T2[i]) * a.dur; if (f > 0){ if (!a['p' + i]){ a['p' + i] = q0; const o = q0.slice(); after(0.5, (q, s) => E.burst(q, o, [0, 0, 1], s, 0.42, PSY, i)); } const o = a['p' + i], T = 0.45, m = f / T; if (m >= 1){ if (!a['h' + i]){ a['h' + i] = 1; const z = [(i - 2) * 0.8, 0, near + 2.5]; after(1.4, (q, s) => E.slam(q, z, s, 2, 0.28, i, PSY, 0.6)); } continue; } p = [o[0] + ((i - 2) * 0.8 - o[0]) * m, o[1] * (1 - m) + 1.2 * m * (1 - m), o[2] + (near + 2.5 - o[2]) * m]; } const c = Math.cos(a.t * 2 + i), s = Math.sin(a.t * 2 + i), z = 0.34 + 0.05 * (i % 3); b.mesh(E.ICO0, x => [p[0] + (x[0] * c - x[1] * s) * z * (1 + 0.2 * Math.sin(i * 3)), p[1] + (x[0] * s + x[1] * c) * z, p[2] + x[2] * z * 1.15], E.K.CRYSTAL, 0, 0.3 + i * 0.1, 0.42, [0.86, 0.78, 0.82], [0.46, 0.38, 0.43], 1); b.sprite(p, 1.2, E.K.GLOW, 0, 0.2, 0.3, PSY[0], PSY[1]); if (f <= 0) b.ribbon(E.boltPath(tip(Math.cos(an) > 0 ? 'L' : 'R'), p, i * 9 + Math.floor(t * 12), 0.12, 4), () => 0.022, E.K.BOLT, 0.4, 0.1, 0.45, PSY[0], PSY[1]); } }
+    else if (a.type === 'rain'){ if (u < 0.52){ const k = smooth((u - 0.05) / 0.2); E.orb(b, tip('L'), t, k * 0.7, null, 2, PSY); E.orb(b, tip('R'), t, k * 0.7, null, 6, PSY); } if (u > 0.16 && !a.fired){ a.fired = true; for (let i = 0; i < 6; i++){ const p = [Math.sin(i * 2.4) * 3.2, 0, near - 1 + Math.cos(i * 2.4) * 1.9]; after(0.14 * i + 1.7, (q, s) => E.spear(q, p, s - 0.14 * i, 0.85, 1.1, i * 3, PSY)); } } }
+    else if (a.type === 'dive'){ if (u < 0.27) E.orb(b, head, t, 0.5 + 1.1 * smooth(u / 0.27), null, 3, PSY); if (u > 0.27 && !a.go){ a.go = true; const h = head.slice(); after(0.5, (q, s) => E.burst(q, h, [0, 0, 1], s, 0.8, PSY, 6)); } if (u > 0.42 && !a.fired){ a.fired = true; after(1.7, (q, s) => E.slam(q, [0, 0, 2.6], s, 6, 0.5, 9, PSY, 1)); } }
+  }
+
   return {
     group: model, title: 'Пастырь', subtitle: 'Босс · ведёт Послушников',
     view: {target: [0, 2.8, 0], dist: 12.0},
@@ -127,10 +138,12 @@ export async function create(ctx, onProgress){
         {id: 'idle', label: 'Парит', pressed: !atk},
         {id: 'temples', label: 'Пальцы к вискам', pressed: !!atk && atk.type === 'temples'},
         {id: 'up', label: 'Рука вверх', pressed: !!atk && atk.type === 'up'},
+        ...NEW.slice(0, 3).map(id => ({id, label: NAMES[id], pressed: !!atk && atk.type === id})),
         {id: 'chunk', label: 'Отколоть кусок', accent: true}];
       return [
         {id: 'idle', label: 'Парит', pressed: mode === 'idle'},
         {id: 'fly', label: 'Полёт', pressed: mode === 'fly'},
+        ...NEW.map(id => ({id, label: NAMES[id], pressed: mode !== 'spam' && !!atk && atk.type === id})),
         {id: 'spam', label: 'Атаки подряд', pressed: mode === 'spam'},
         {id: 'reset', label: 'Заново'}];
     },
@@ -143,7 +156,7 @@ export async function create(ctx, onProgress){
       if (id === 'reset'){ reset(); return; }
       if (phase === 1 && trans < 0){
         if (id === 'idle') atk = null;
-        else if (id === 'temples' || id === 'up') startAttack(id, 'R');
+        else if (id === 'temples' || id === 'up' || NEW.includes(id)) startAttack(id, 'R');
         else if (id === 'chunk' && chunks < 3){
           const s = shells.find(x => x.chunk === chunks);
           if (s) breakShell(s, 1);
@@ -156,7 +169,7 @@ export async function create(ctx, onProgress){
         }
         return;
       }
-      if (trans >= 0) return;
+      if (trans >= 0) return; if (NEW.includes(id)){ mode = 'idle'; startAttack(id, 'R'); return; }
       mode = id; atk = null; spamI = 0; spamGap = 0.2; flyI = 0; flyT = 0;
     },
     update(dt){
@@ -196,7 +209,8 @@ export async function create(ctx, onProgress){
       if (trans >= 0){ [P, off] = transition(trans, t); }
       else { P = blendPose(P1, P2, w2); off = [o1[0] + (o2[0] - o1[0]) * w2, o1[1] + (o2[1] - o1[1]) * w2, o1[2] + (o2[2] - o1[2]) * w2]; }
       let k = 0;
-      if (atk){ k = atkK(atk); P = blendPose(P, atk.type === 'temples' ? temples(w2) : armUp(w2, atk.side), k); }
+      if (atk && NEW.includes(atk.type)){ const u = atk.t / atk.dur; P = act(atk.type, u, w2, atk.side, t, P); if (atk.type === 'dive'){ const go = smooth((u - 0.27) / 0.16), back = smooth((u - 0.80) / 0.18); off = [off[0], off[1] + 0.5 * smooth(u / 0.25) * (1 - go) - 0.75 * go * (1 - back), off[2] - 2.2 * smooth(u / 0.25) * (1 - go) + 2.4 * go * (1 - back)]; } }
+      else if (atk){ k = atkK(atk); P = blendPose(P, atk.type === 'temples' ? temples(w2) : armUp(w2, atk.side), k); }
       if (trans < 0) addPose(P, hit(hitT));
       if (phase === 2 && trans < 0) addPose(P, lean(vel.x, vel.y, vel.z));
       applyPoses(B, BONES, [[P, 1]]); live(dt, lookAt());
@@ -221,6 +235,8 @@ export async function create(ctx, onProgress){
           if (!atk.fired){ E.orb(b, q, t, smooth((u - 0.1) / 0.45)); if (u > 0.58){ atk.fired = true; orbT = 0; orbAt.set(...q); orbV.set((atk.side === 'L' ? -1 : 1) * 1.2, 3.2, 11); } }
         }
       }
+      if (atk && NEW.includes(atk.type)) fresh(b, atk, atk.t / atk.dur, tipAt, V(hp));
+      for (const q of late) q(b, dt); for (let i = late.length - 1; i >= 0; i--) if (late[i].done) late.splice(i, 1);
       if (screamT >= 0){ screamT += dt; E.scream(b, V(screamAt), 0, screamT); if (screamT > 0.85) screamT = -1; }
       if (summonT >= 0){ summonT += dt; E.summon(b, [-1.9, 0, 1.4], summonT, 2.0, 3); E.summon(b, [1.9, 0, 1.4], summonT - 0.12, 2.0, 8); if (summonT > 2.2) summonT = -1; }
       if (orbT >= 0){

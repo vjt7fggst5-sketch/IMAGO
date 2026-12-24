@@ -7,7 +7,10 @@ const UP = [0, 1, 0], CELL = 6, rnd = Math.random;
 export const BARREL = {hp: 30, r: 0.36, h: 1.02, R: 4.8, d: 105, hero: 24, slot: 16, max: 48};
 const grid = () => { const m = new Map(), k = (x, y, z) => (Math.floor(x / CELL) + 512) * 1048576 + (Math.floor(y / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512; return {
   put(lo, hi, q){ for (let x = Math.floor(lo[0] / CELL); x <= Math.floor(hi[0] / CELL); x++) for (let y = Math.floor(lo[1] / CELL); y <= Math.floor(hi[1] / CELL); y++) for (let z = Math.floor(lo[2] / CELL); z <= Math.floor(hi[2] / CELL); z++){ const i = k(x * CELL, y * CELL, z * CELL); let a = m.get(i); if (!a) m.set(i, a = []); a.push(q); } },
-  near(p, r){ const out = new Set(); for (let x = Math.floor((p[0] - r) / CELL); x <= Math.floor((p[0] + r) / CELL); x++) for (let y = Math.floor((p[1] - r) / CELL); y <= Math.floor((p[1] + r) / CELL); y++) for (let z = Math.floor((p[2] - r) / CELL); z <= Math.floor((p[2] + r) / CELL); z++){ const a = m.get(k(x * CELL, y * CELL, z * CELL)); if (a) for (const q of a) out.add(q); } return out; }}; };
+  near(p, r){ const out = new Set(); for (let x = Math.floor((p[0] - r) / CELL); x <= Math.floor((p[0] + r) / CELL); x++) for (let y = Math.floor((p[1] - r) / CELL); y <= Math.floor((p[1] + r) / CELL); y++) for (let z = Math.floor((p[2] - r) / CELL); z <= Math.floor((p[2] + r) / CELL); z++){ const a = m.get(k(x * CELL, y * CELL, z * CELL)); if (a) for (const q of a) out.add(q); } return out; },
+  // ящики, через клетки которых проходит отрезок o + d·L
+  along(o, d, L){ const out = new Set(); let last = -1; for (let t = 0; ; t += CELL / 3){ const u = Math.min(t, L), i = k(o[0] + d[0] * u, o[1] + d[1] * u, o[2] + d[2] * u); if (i !== last){ last = i; const a = m.get(i); if (a) for (const q of a) out.add(q); } if (u >= L) return out; } }}; };
+const slab = (o, d, lo, hi, L, pad) => { let a = 0, b = L; for (let k = 0; k < 3; k++){ if (Math.abs(d[k]) < 1e-6){ if (o[k] < lo[k] - pad || o[k] > hi[k] + pad) return -1; continue; } const x = (lo[k] - pad - o[k]) / d[k], y = (hi[k] + pad - o[k]) / d[k]; a = Math.max(a, Math.min(x, y)); b = Math.min(b, Math.max(x, y)); } return a <= b ? a : -1; };
 
 export function makeCity(G, {panes = [], lights = [], spots = []} = {}, view = {}){
   const gp = grid(), gl = grid(), act = [], later = [], used = new Set(), dead = new Set(); let zap = 3;
@@ -32,6 +35,7 @@ export function makeCity(G, {panes = [], lights = [], spots = []} = {}, view = {
     if (!l.on) return; l.on = 0; dead.add(l); lamp(l, 0.5); later.push({t: range(0.18, 0.55), f: () => lamp(l, 0)}); const p = at || l.mid, C = [l.c.map(x => Math.min(1, x * 0.6 + 0.45)), l.c]; G.sfx.play('lampbreak', p, l.k ? 1 : 0.75, range(0.9, 1.15), 0.05); G.fx.sparks(p, [0, -0.3, 0], C, big ? 16 : 8, 7); G.fx.sparks(p, UP, PAL.ember, big ? 10 : 5, 5); G.gore.puff(p, 0.12, 0.8, [0.34, 0.33, 0.35], 0.4, 1.1, [0, 0.8, 0]);
     for (const o of gl.near(l.mid, 1)) if (o !== l && o.on && o.k === l.k && o.k && Math.hypot(...sub(o.mid, l.mid)) < 0.6) { o.on = 0; dead.add(o); lamp(o, 0.5); later.push({t: 0.4, f: () => lamp(o, 0)}); }
   }
+  let shot = 0; const knock = (l, p, n, dmg) => { l.at = shot; l.hp -= dmg; if (l.hp <= 0) out(l, p); else { lamp(l, 0.5); later.push({t: 0.15, f: () => { if (l.on) lamp(l, 1); }}); G.fx.sparks(p, n, PAL.ember, 4, 5); } };
   const near = (l, p, r) => { let s = 0; for (let k = 0; k < 3; k++){ const d = Math.max(l.lo[k] - p[k], 0, p[k] - l.hi[k]); s += d * d; } return s < r * r; };
   // ---------------------------------------------------------------- бочки
   function stand(b){ b.live = true; b.dead = false; b.hp = BARREL.hp; b.fuse = 0; b.jet = 0; b.t = 0; setDynBox(G.rays.W, b.slot, [b.p[0], b.p[1] + BARREL.h / 2, b.p[2]], [Math.cos(b.yaw), 0, -Math.sin(b.yaw)], UP, [Math.sin(b.yaw), 0, Math.cos(b.yaw)], [BARREL.r * 0.86, BARREL.h / 2, BARREL.r * 0.86]); }
@@ -45,10 +49,12 @@ export function makeCity(G, {panes = [], lights = [], spots = []} = {}, view = {
   for (const b of barrels) b.hit = H => { if (!b.live) return; b.hp -= H.amount; G.sfx.play('barrelhit', b.p, 0.8, range(0.92, 1.12)); if (H.point) b.hole = H.point.slice(); if (H.amount >= 26 || H.kind === 'blast' || b.hp <= -20) light(b, 0.05); else if (b.hp <= 0) light(b, 0.75); else if (H.point) G.fx.sparks(H.point, norm(sub(H.point, add(b.p, UP, 0.5))), PAL.ember, 5, 5); };
 
   const S = {barrels, panes, lights,
+    /** Пуля пролетела последние L метров до точки end по направлению d: лампы, что были на пути. Плафон её не останавливает. */
+    pass(end, d, L, dmg = 10){ shot++; if (!(L > 0)) return; const o = add(end, d, -L); for (const l of gl.along(o, d, L)) if (l.on){ const t = slab(o, d, l.lo, l.hi, L, 0.035); if (t >= 0) knock(l, add(o, d, t), d.map(x => -x), dmg); } },
     /** Пуля, дробь, диск попали в стену. */
     hit(p, n, dmg = 10, kind = 'bullet', d = null){
       const dir = d || n.map(x => -x); for (const q of gp.near(p, 0.4)) if (!q.b && onPane(q, p, 0.62) && dot(q.n, n) > 0.6){ smash(q, p, dir, kind === 'heavy' ? 1.3 : 0.8); break; }
-      for (const l of gl.near(p, 0.3)) if (l.on && near(l, p, l.k ? 0.16 : 0.14)){ l.hp -= dmg; if (l.hp <= 0) out(l, p); else { lamp(l, 0.5); later.push({t: 0.15, f: () => { if (l.on) lamp(l, 1); }}); G.fx.sparks(p, n, PAL.ember, 4, 5); } }
+      for (const l of gl.near(p, 0.3)) if (l.on && l.at !== shot && near(l, p, l.k ? 0.16 : 0.14)) knock(l, p, n, dmg);
     },
     /** Взрыв рядом: волна идёт от середины, окна лопаются одно за другим. */
     blast(p, R, dmg = 50){

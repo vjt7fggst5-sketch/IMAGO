@@ -74,13 +74,14 @@ export async function makeWindows(scene, o){
   const where = Array.from({length: w.ids}, () => []), panes = listPanes(w); let s = 0, meshes = 0; const same = (i, j) => w.fl[i] === w.fl[j] && w.g[i] === w.g[j] && w.g[i + n] === w.g[j + n];
   const memo = new Map(), best = p => { const k = Math.round(p.c[0] / 6) + ',' + Math.round(p.c[2] / 6) + ',' + Math.round(p.n[0]) + ',' + Math.round(p.n[2]); let b = memo.get(k); if (b !== undefined) return b; let d0 = 1e9; b = 0; spots.forEach((q, i) => { const v = [q[0] - p.c[0], q[1] - p.c[1], q[2] - p.c[2]], f = v[0] * p.n[0] + v[2] * p.n[2]; let d = Math.hypot(v[0] - p.n[0] * 8, v[1] * 0.3, v[2] - p.n[2] * 8); if (f < 1.5) d = d * 2 + 40; if (d < d0){ d0 = d; b = i; } }); memo.set(k, b); return b; };
   const hash = i => (i * 2654435761 >>> 0) % 4093 / 7;
+  const free = function(){ this.array = null; };
   while (s < n){
     let e = s + 1; while (e < n && same(s, e)) e++; const m = e - s, g = new THREE.InstancedBufferGeometry(), A = (k, C, norm) => new THREE.InstancedBufferAttribute(new C(m * k), k, norm), iO = A(3, Float32Array), iU = A(3, Float32Array), iV = A(3, Float32Array), iR = A(4, Float32Array), iC = A(4, Float32Array), iL = A(4, Uint8Array, true), iH = A(4, Uint8Array, true), iB = A(4, Uint8Array, true), box = new THREE.Box3(), v = new THREE.Vector3(); iB.setUsage(THREE.DynamicDrawUsage);
     for (let j = 0; j < m; j++){
       const i = s + j, S3 = (a, k) => [a[i] * k, a[i + n] * k, a[i + 2 * n] * k], O = S3(w.O, 1), U = S3(w.U, 1 / 2000), V = S3(w.V, 1 / 2000); O[2] = -O[2]; U[2] = -U[2]; V[2] = -V[2]; iO.set(O, j * 3); iU.set(U, j * 3); iV.set(V, j * 3); const R = [0, 1, 2, 3].map(k => w.R[i + k * n] / 16384); iR.set(R, j * 4); iC.set([w.wh[i] / 1000, w.wh[i + n] / 1000, hash(w.cell[i] + 1), best(panes[w.id[i]])], j * 4); iL.set([w.lo[i], w.lo[i + n], w.lo[i + 2 * n], w.st[i]], j * 4); iH.set([w.hi[i], w.hi[i + n], w.hi[i + 2 * n], 0], j * 4); iB.set([0, 0, 0, 255], j * 4);
       for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) box.expandByPoint(v.set(O[0] + U[0] * p + V[0] * q, O[1] + U[1] * p + V[1] * q, O[2] + U[2] * p + V[2] * q)); where[w.id[i]].push([iB, j]);
     }
-    g.setAttribute('position', quad); g.setIndex(index); for (const [k, q] of Object.entries({iO, iU, iV, iR, iC, iL, iH, iB})) g.setAttribute(k, q); g.instanceCount = m; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    g.setAttribute('position', quad); g.setIndex(index); for (const [k, q] of Object.entries({iO, iU, iV, iR, iC, iL, iH, iB})){ g.setAttribute(k, q); if (q !== iB) q.onUpload(free); } g.instanceCount = m; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     const M = new THREE.Mesh(g, mat); M.matrixAutoUpdate = false; M.renderOrder = 1; group.add(M); meshes++; const f = w.fl[s]; if (f){ const c = o.cells.get(w.g[s] * 4096 + w.g[s + n]); if (c) (f & 4 ? c.near : c.far).push(M); } s = e;
   }
   const set = (id, k, v) => { for (const [a, j] of where[id]){ a.array[j * 4 + k] = Math.max(0, Math.min(255, Math.round(v * 255))); a.addUpdateRange ? a.addUpdateRange(j * 4, 4) : 0; a.needsUpdate = true; } };

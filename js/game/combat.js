@@ -76,7 +76,7 @@ export function hitscan(G, o, d, maxT, r = 0){
 }
 /** Нанести урон тому, что вернул hitscan. */
 export function strike(G, h, amount, d, kind = 'bullet', precise = false){
-  const H = {amount, point: h.p, dir: d, kind, precise}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else { if (h.world && G.city) G.city.hit(h.p, h.n || [0, 1, 0], amount, kind, d); return false; } return true;
+  if (G.city && h.t > 0.5) G.city.pass(h.p, d, h.t, amount); const H = {amount, point: h.p, dir: d, kind, precise}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else { if (h.world && G.city) G.city.hit(h.p, h.n || [0, 1, 0], amount, kind, d); return false; } return true;
 }
 /** Взрыв: урон всем в радиусе (к краю слабеет до edge). Возвращает, скольких задел. */
 export function blast(G, p, R, dmg, o = {}){
@@ -105,7 +105,7 @@ export class Shot {
     if (this.dead) return; this.dead = true; const G = this.G, h = G.hero, p = at.slice(), sd = Math.random() * 90, C = this.pal; if (G.city && !hero) G.city.blast(p, this.splash > 0 ? this.splash * 0.8 : 0.7, this.dmg);
     if (this.splash > 0){
       if (!hero && len(sub(h.chest, p)) < this.splash + 0.5 && G.rays.clear(add(p, n, 0.3), h.chest)) h.damage(this.dmg * 0.6, p, this.knock); const R = this.splash;
-      G.fx.play(1.3, (b, t) => E.slam(b, p, t, R, 0.28, sd, PAL.ember, 0.8)); G.gore.puff(p, 0.8, R * 2.2, [0.35, 0.3, 0.28], 0.6, 0.9, [0, 0.8, 0]); G.sfx.play('rockhit', p, 1, range(0.9, 1.1));
+      G.fx.play(1.3, (b, t) => E.slam(b, p, t, R, 0.28, sd, C, 0.8)); G.gore.puff(p, 0.8, R * 2.2, [0.35, 0.3, 0.28], 0.6, 0.9, [0, 0.8, 0]); G.sfx.play('rockhit', p, 1, range(0.9, 1.1));
     } else { const m = norm(n); if (hero) G.fx.play(0.5, (b, t) => E.sparks(b, add(p, m, 0.4), m, t, 0.5, sd, 14, 6, C)); else G.fx.play(0.6, (b, t) => E.arrowHit(b, p, m, t, sd, C)); G.sfx.play('zaphit', p, 0.55, range(0.9, 1.2)); }
     if (this.shards) for (let i = 0; i < 7; i++) G.gore.gib(p, [n[0] * 3 + range(-3, 3), n[1] * 3 + range(1, 5), n[2] * 3 + range(-3, 3)], range(0.12, 0.3), 1);
   }

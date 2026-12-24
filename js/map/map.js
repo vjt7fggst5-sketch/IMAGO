@@ -129,6 +129,7 @@ export async function createMap(root, onProgress){
           float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
           t *= 1.32 * mix(1.0, 0.80, damp) * mix(1.0, 0.62, k); refl = (k * (0.42 + 0.58 * f * f) + (1.0 - k) * damp * 0.22 * f * f * f) * smoothstep(75.0, 30.0, vD) * mix(0.30, 1.0, smoothstep(0.12, 0.36, max(vL.r, max(vL.g, vL.b))));      // под мостом неба не видно — отражать почти нечего
         }
+        if (vA < 0.9 && e > 0.03){ float g = dot(t, vec3(0.33)), k = smoothstep(0.03, 0.25, e) * (1.0 - on); t = mix(t, mix(vec3(g), t, 0.22) * 0.30, k); lt = mix(lt, min(lt, vec3(0.62)), k); }      // погасшая вывеска: серые мёртвые трубки
         vec3 c = e > 0.965 ? t * vL * mix(0.085, 1.35, on) : t * (lt + e * uEmis * 1.25 * on);         // лампы светят своим цветом, окна и вывески — рисунком
         c = throughAir(c, vW, vD); if (e < 0.2) c = min(c, 1.0 + lv * 0.3); gl_FragColor = vec4(c, 1.0 - refl * 0.8 * uWet);
       }`

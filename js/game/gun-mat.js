@@ -16,7 +16,7 @@ export const VERT = `
     #ifdef CASE
     vH = aH;
     #endif
-    int k = int(aE.z + 0.5) * 3; vec4 p = vec4(position.xyz / 20000.0, 1.0); vec3 n = aN.xyz; vO = p.xyz; vNo = n; vC = vec4(aC.rgb * 1.59375, aC.a * 255.0); vE = vec3(aE.x, aE.y, aE.z); vF = aE.w; vUv = uv / 4096.0;
+    int k = int(aE.z + 0.5) * 3; vec4 p = vec4(position.xyz / 20000.0, 1.0); vec3 n = aN.xyz; vO = p.xyz; vNo = n; vC = vec4(aC.rgb * 1.59375, aC.a * 255.0); vE = vec3(aE.xy / 255.0, aE.z); vF = aE.w; vUv = uv / 4096.0;
     vec4 a = uPm[k], b = uPm[k + 1], c = uPm[k + 2]; p = vec4(dot(a, p), dot(b, p), dot(c, p), 1.0); mat3 m = transpose(mat3(a.xyz, b.xyz, c.xyz));
     #ifdef FP
       vec3 v = vec3(dot(uW[0], p), dot(uW[1], p), dot(uW[2], p)); m = transpose(mat3(uW[0].xyz, uW[1].xyz, uW[2].xyz)) * m; float w = -v.z; gl_Position = vec4(v.x * uVm.x, v.y * uVm.y + uVm.z * w, -w + 0.8 * (w - 0.035), w); vV = v;
@@ -105,7 +105,7 @@ export const FRAG = `
   }`;
 const pic = url => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('не открылась картинка ' + url)); i.src = url; });
 const pix = (im, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
-const dataTex = (a, w, h) => { const t = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
+const dataTex = (a, w, h) => { const t = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
 /** Рисунок модели: цвет — картинка, остальное (металл, наклон по двум осям, тень, шероховатость) — пять серых полос одна под другой. half — вдвое мельче (телефон). */
 export async function loadSkin(name, half){
   const [a, b] = await Promise.all([pic('models/guns/' + name + '-c.webp'), pic('models/guns/' + name + '-n.webp')]), k = half ? 2 : 1, w = a.width / k | 0, h = a.height / k | 0, c = pix(a, w, h), g = pix(b, w, h * 5), n = new Uint8Array(w * h * 4), m = w * h * 4, C = new Uint8Array(c.buffer);
