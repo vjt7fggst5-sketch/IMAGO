@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -10,29 +10,29 @@ const REVS = {
  "arena/atlas.webp": "9585125c400f",
  "arena/atlas_en.webp": "e7f2cde41d3a",
  "arena/barrels.json": "cc6a1ff14380",
- "arena/boxes.bin": "223eef1b026e",
+ "arena/boxes.bin": "679d84d561ce",
  "arena/emis.png": "2df7c10f3676",
  "arena/emis_en.png": "08029f3f0b62",
  "arena/frac-1.webp": "de167b0b03b5",
  "arena/frac-2.webp": "6eaa009d8a09",
  "arena/frac-3.webp": "69b2ccc134f6",
  "arena/frac.bin": "cdbf337d3451",
- "arena/glass.bin": "54c5cf4c965d",
- "arena/lights.bin": "0031f38bdd92",
- "arena/map.jpg": "b7be97d3af2e",
- "arena/mesh.bin": "b5589ed47f78",
- "arena/meta.json": "b331b17a820f",
+ "arena/glass.bin": "1bee72bfcd3c",
+ "arena/lights.bin": "5386b5d960d3",
+ "arena/map.jpg": "c23ae249214b",
+ "arena/mesh.bin": "6abade7f2cf9",
+ "arena/meta.json": "39d887c7476c",
  "arena/nav.bin": "3c05da84c696",
  "arena/panos.json": "64bf673ef83d",
  "arena/panos.webp": "0ef1061b84ff",
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
  "arena/spawn.txt": "ef93514e7341",
- "arena/tv.bin": "cbdcd6c6a0d8",
+ "arena/tv.bin": "bd6b7817ac6c",
  "arena/tv.webp": "2eeadddc9186",
  "arena/tv_en.webp": "d6cf215795bc",
  "arena/under.bin": "c69a31fb64e4",
- "arena/windows.bin": "45c30059164d",
+ "arena/windows.bin": "c29aeca71233",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",

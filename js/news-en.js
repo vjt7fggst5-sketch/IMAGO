@@ -1,5 +1,9 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.2.1', date: '24 December 2026', items: [
+    'Screens: fixed a possible picture glitch on iPhone.',
+    'Quarantine plates on the houses are now TVs too.',
+  ]},
   {v: '3.2.0', date: '24 December 2026', items: [
     'Every screen in the city is now a real TV: thin, curved, with live programmes, depth behind the glass and a news ticker.',
     'TVs can be smashed: cracks, coloured lines, then the screen dies.',
