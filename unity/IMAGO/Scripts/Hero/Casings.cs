@@ -187,19 +187,18 @@ namespace Imago
         readonly Material[] mat = new Material[6];
         readonly Matrix4x4[][] at = new Matrix4x4[6][];
         readonly Vector4[][] heat = new Vector4[6][];
+        bool ready;
         readonly int[] num = new int[6], tone = { -1, -1, -1, -1, -1, -1 };
-        MaterialPropertyBlock mpb;
 
         void Prepare()
         {
-            mpb = new MaterialPropertyBlock();
             for (int k = 0; k < 6; k++)
             {
                 model[k] = GunModel.Get(Models[k]);
                 at[k] = new Matrix4x4[Many]; heat[k] = new Vector4[Many];
                 if (model[k] == null) continue;
                 Material m = mat[k] = GunModel.Material(0, false, model[k]);
-                m.name = "IMAGO_" + Models[k]; m.enableInstancing = true;
+                m.name = "IMAGO_" + Models[k];
                 m.SetFloat("_Kind", k == 5 ? 2f : 1f); m.SetFloat("_Mirror", 1f); m.SetFloat("_Cull", 0f);
                 model[k].Dress(new[] { m });
             }
@@ -217,7 +216,7 @@ namespace Imago
         void LateUpdate()
         {
             if (list.Count == 0) return;
-            if (mpb == null) Prepare();
+            if (!ready) { ready = true; Prepare(); }
             for (int k = 0; k < 6; k++) num[k] = 0;
             foreach (Item q in list)
             {
@@ -232,9 +231,7 @@ namespace Imago
             {
                 if (num[k] == 0) continue;
                 mat[k].SetFloat(TimeId, Time.time);
-                mpb.SetVectorArray(HeatId, heat[k]);
-                var rp = new RenderParams(mat[k]) { matProps = mpb, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, lightProbeUsage = LightProbeUsage.Off };
-                Graphics.RenderMeshInstanced(rp, model[k].mesh, 0, at[k], num[k], 0);
+                Copies.Show(model[k].mesh, mat[k], at[k], num[k], HeatId, heat[k], ShadowCastingMode.Off, 0f, Vector3.zero, false);
             }
         }
     }

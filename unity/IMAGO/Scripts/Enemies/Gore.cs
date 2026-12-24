@@ -142,7 +142,6 @@ namespace Imago
         Matrix4x4[][] organM;
         Vector4[][] organK;
         int[] organN;
-        MaterialPropertyBlock mpb;
         static readonly int OrganId = Shader.PropertyToID("_Org");
 
         void Setup()
@@ -161,18 +160,17 @@ namespace Imago
             {
                 lumps[k] = new Mesh[Shapes];
                 for (int s = 0; s < Shapes; s++) { lumps[k][s] = Lump((Bit)k, s); batch[k * Shapes + s] = new Matrix4x4[MaxGibs]; }
-                var m = new Material(cs) { name = "IMAGO_Chunk" + k, enableInstancing = true };
+                var m = new Material(cs) { name = "IMAGO_Chunk" + k };
                 m.SetFloat("_Kind", k);
                 if (k == (int)Bit.Slab) m.SetTexture("_MainTex", MageWall.Stone()); else if (marble != null) m.SetTexture("_MainTex", marble);
                 lumpMats[k] = m;
             }
-            mpb = new MaterialPropertyBlock();
             int no = Anatomy.Count;
             organM = new Matrix4x4[no][]; organK = new Vector4[no][]; organN = new int[no];
             for (int i = 0; i < no; i++) { organM[i] = new Matrix4x4[PerShape]; organK[i] = new Vector4[PerShape]; }
             Shader os = Shader.Find("IMAGO/Organ");
             if (os == null) Debug.LogError("IMAGO: не найден шейдер IMAGO/Organ");
-            organMat = new Material(os != null ? os : cs) { name = "IMAGO_Organ", enableInstancing = true };
+            organMat = new Material(os != null ? os : cs) { name = "IMAGO_Organ" };
             if (marble != null) organMat.SetTexture("_MainTex", marble);
             Limits();
         }
@@ -483,22 +481,14 @@ namespace Imago
                 batch[b][batchN[b]++] = Matrix4x4.TRS(q.p, Quaternion.AngleAxis(q.a * Mathf.Rad2Deg, q.ax) * q.turn, new Vector3(s, s, s));
             }
             for (int b = 0; b < batch.Length; b++)
-                if (batchN[b] > 0) Many(lumps[b / Shapes][b % Shapes], lumpMats[b / Shapes], batch[b], batchN[b], null, ShadowCastingMode.Off, false);
+                if (batchN[b] > 0) Copies.Show(lumps[b / Shapes][b % Shapes], lumpMats[b / Shapes], batch[b], batchN[b], 0, null, ShadowCastingMode.Off, 0f, Vector3.zero, false);
             ShadowCastingMode cast = Gfx.RealShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            Vector3 eye = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
             for (int o = 0; o < organN.Length; o++)
             {
-                if (organN[o] == 0) continue;
-                mpb.SetVectorArray(OrganId, organK[o]);
-                Many(Anatomy.At(o).mesh, organMat, organM[o], organN[o], mpb, cast, true);
+                if (organN[o] > 0) Copies.Show(Anatomy.At(o).mesh, organMat, organM[o], organN[o], OrganId, organK[o], cast, 22f, eye, true);
             }
             drops.Flush(); marks.Flush(); puffs.Flush();
-        }
-
-        // много одинаковых фигур одной командой
-        static void Many(Mesh mesh, Material mat, Matrix4x4[] at, int n, MaterialPropertyBlock props, ShadowCastingMode cast, bool receive)
-        {
-            var rp = new RenderParams(mat) { matProps = props, shadowCastingMode = cast, receiveShadows = receive, lightProbeUsage = LightProbeUsage.Off };
-            for (int i = 0; i < n; i += 400) Graphics.RenderMeshInstanced(rp, mesh, 0, at, Mathf.Min(400, n - i), i);      // за раз Unity берёт не больше 511
         }
 
         void OnDestroy() { if (inst == this) inst = null; }

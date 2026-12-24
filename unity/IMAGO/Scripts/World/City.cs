@@ -684,7 +684,6 @@ namespace Imago
         static readonly int HeatId = Shader.PropertyToID("_Heat"), TimeId = Shader.PropertyToID("_T");
         readonly Matrix4x4[] at = new Matrix4x4[64];
         readonly Vector4[] heat = new Vector4[64];
-        MaterialPropertyBlock mpb;
         Material drum;
         GunModel model;
 
@@ -697,9 +696,8 @@ namespace Imago
                 model = GunModel.Get("bochka");
                 if (model == null) return;
                 drum = GunModel.Material(1, false, model);
-                drum.name = "IMAGO_Barrel"; drum.enableInstancing = true; drum.SetFloat("_Kind", 3f); drum.SetFloat("_Mirror", 1f); drum.SetFloat("_Cull", 0f);
+                drum.name = "IMAGO_Barrel"; drum.SetFloat("_Kind", 3f); drum.SetFloat("_Mirror", 1f); drum.SetFloat("_Cull", 0f);
                 model.Dress(new[] { drum });
-                mpb = new MaterialPropertyBlock();
             }
             int n = 0;
             float time = Time.time;
@@ -713,9 +711,7 @@ namespace Imago
             }
             if (n == 0) return;
             drum.SetFloat(TimeId, time);
-            mpb.SetVectorArray(HeatId, heat);
-            var rp = new RenderParams(drum) { matProps = mpb, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, lightProbeUsage = LightProbeUsage.Off };
-            Graphics.RenderMeshInstanced(rp, model.mesh, 0, at, n, 0);
+            Copies.Show(model.mesh, drum, at, n, HeatId, heat, ShadowCastingMode.Off, 0f, Vector3.zero, false);
         }
 
         void OnDestroy() { if (I == this) I = null; }

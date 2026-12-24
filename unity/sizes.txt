@@ -199,7 +199,7 @@
 29459 ./Scripts/Enemies/Enemy.cs
 14654 ./Scripts/Enemies/EnemyDirector.cs
 1297 ./Scripts/Enemies/Fx.cs
-29041 ./Scripts/Enemies/Gore.cs
+28405 ./Scripts/Enemies/Gore.cs
 15885 ./Scripts/Enemies/HiveActs.cs
 56968 ./Scripts/Enemies/HiveMind.cs
 15994 ./Scripts/Enemies/ImagoModel.cs
@@ -210,7 +210,7 @@
 20034 ./Scripts/Enemies/PosePlayer.cs
 23149 ./Scripts/Enemies/WaveDirector.cs
 9771 ./Scripts/Hero/Battle.cs
-13037 ./Scripts/Hero/Casings.cs
+12778 ./Scripts/Hero/Casings.cs
 2436 ./Scripts/Hero/CockpitData.cs
 5714 ./Scripts/Hero/DialFont.cs
 44470 ./Scripts/Hero/GameMenu.cs
@@ -229,6 +229,7 @@
 1156 ./Scripts/Pawn/PawnAnimator.cs
 9585 ./Scripts/Pawn/PawnFactory.cs
 5162 ./Scripts/Rendering/CityProbes.cs
+1988 ./Scripts/Rendering/Copies.cs
 97026 ./Scripts/Rendering/Energy.cs
 4856 ./Scripts/Rendering/EnergyNoise.cs
 25974 ./Scripts/Rendering/Gfx.cs
@@ -239,7 +240,7 @@
 6369 ./Scripts/Rendering/Tex.cs
 23953 ./Scripts/World/ArenaData.cs
 1982 ./Scripts/World/ArenaLod.cs
-45267 ./Scripts/World/City.cs
+44976 ./Scripts/World/City.cs
 14239 ./Scripts/World/CityFrac.cs
 7276 ./Scripts/World/CityGlass.cs
 9768 ./Scripts/World/CityTv.cs

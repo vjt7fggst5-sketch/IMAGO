@@ -1,4 +1,4 @@
-3.2.3
-7cc8a704c8d028cd2c74c5d2280b3ca6892012290c736a1cb81b74924f46dd6b
-City screens, breaking glass, metro canopy
-Экраны города, стекло по кускам, навес метро
+3.2.4
+e0ffc8ba310a6e775d991ff7850266bb0e1cf0fd16aee7e36e1f14af1d9fdf5c
+Organs, shell casings and red barrels are visible now
+Видны органы, гильзы и красные бочки
