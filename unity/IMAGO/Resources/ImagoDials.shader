@@ -16,6 +16,7 @@ Shader "IMAGO/Dials"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "ImagoScreen.hlsl"
             #define FPAD 0.194444
             sampler2D _Fnt;
             float4 _Front;
@@ -144,7 +145,11 @@ Shader "IMAGO/Dials"
               float d = max(abs(p.x) - b.x, abs(p.y) - b.y); return float4(c.rgb * c.a, 0.0) * smoothstep(1.0, 0.15, abs(p.y) / b.y);      // тонкая черта
             }
 
-            float4 frag(v2f i) : SV_Target { return dialOf(floor(i.a.z + 0.5), i.a.xy, i.b, i.d, float4(i.c, i.color.a)); }
+            float4 frag(v2f i) : SV_Target
+            {
+                float4 c = dialOf(floor(i.a.z + 0.5), i.a.xy, i.b, i.d, float4(i.c, i.color.a));
+                return ImagoOver(c.rgb, saturate(c.a), 0.12);
+            }
             ENDCG
         }
     }

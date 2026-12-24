@@ -46,7 +46,7 @@ namespace Imago
         Texture2D icons;
 
         static readonly Color Cream = new Color(1f, 0.95f, 0.92f), Soft = new Color(0.86f, 0.76f, 0.71f), Dim = new Color(0.66f, 0.57f, 0.53f), Accent = new Color(0.85f, 0.27f, 0.18f),
-                              Gold = new Color(1f, 0.72f, 0.46f), Plate = new Color(1f, 0.92f, 0.88f, 0.07f), Lit = new Color(1f, 0.92f, 0.88f, 0.17f), Shade = new Color(0.045f, 0.03f, 0.032f);
+                              Gold = new Color(1f, 0.72f, 0.46f), Hover = new Color(1f, 0.36f, 0.24f), Chosen = new Color(0.72f, 0.21f, 0.14f), Plate = new Color(0.050f, 0.041f, 0.043f), Lit = new Color(0.20f, 0.15f, 0.14f), Edge = new Color(0.17f, 0.135f, 0.13f), Groove = new Color(0.25f, 0.205f, 0.195f), Shade = Color.black;
 
         static readonly string[] DiffText = { "Урон по тебе вдвое меньше, врагов меньше", "Как задумано", "Полный урон и вся толпа" };
         static readonly string[] WhoNames = { "СО ВСЕМИ", "СРАЗУ ПАСТЫРЬ", "БЕЗ ВРАГОВ" };
@@ -287,12 +287,19 @@ namespace Imago
         // ================================================================ кирпичики (координаты — в сетке 720 строк)
 
         Rect R(float x, float y, float w, float h) { return new Rect(x * k, y * k, w * k, h * k); }
-        void Box(float x, float y, float w, float h, Color c) { GUI.color = c; GUI.DrawTexture(R(x, y, w, h), Texture2D.whiteTexture); }
+        void Box(float x, float y, float w, float h, Color c) { GUI.color = Ink.Gui(c); GUI.DrawTexture(R(x, y, w, h), Texture2D.whiteTexture); }
+
+        // плашка: чёрная, сплошная, с тонким краем
+        void Slab(float x, float y, float w, float h, Color c)
+        {
+            if (c == Plate) { Box(x, y, w, h, Edge); x += 1f; y += 1f; w -= 2f; h -= 2f; }
+            Box(x, y, w, h, c);
+        }
 
         void Txt(float x, float y, float w, float h, string s, float size, Color c, GUIStyle g)
         {
             g.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * k));
-            GUI.color = c;
+            GUI.color = Ink.Gui(c);
             GUI.Label(R(x, y, w, h), Lang.T(s), g);
         }
 
@@ -308,7 +315,7 @@ namespace Imago
         void Btn(float x, float y, float w, float h, string id, string s, Action act, bool main = false, string tip = null)
         {
             bool hot = Hot(id);
-            if (main) Box(x, y, w, h, hot ? new Color(1f, 0.36f, 0.24f) : Accent); else Box(x, y, w, h, hot ? Lit : Plate);
+            if (main) Box(x, y, w, h, hot ? Hover : Accent); else Slab(x, y, w, h, hot ? Lit : Plate);
             if (hot) { Box(x, y, 5f, h, main ? Cream : Gold); if (tip != null) hint = tip; }
             Txt(x + 24f, y, w - 30f, h, sure == id ? "Точно? Нажми ещё раз" : s, main ? 25f : 20f, sure == id ? Gold : Cream, left);
             Put(x, y, w, h, id, act);
@@ -324,7 +331,7 @@ namespace Imago
                 string me = id + i;
                 float bx = x + i * (bw + g);
                 bool hot = Hot(me), on = i == cur;
-                Box(bx, y, bw, h, on ? (hot ? new Color(1f, 0.36f, 0.24f, 0.95f) : new Color(Accent.r, Accent.g, Accent.b, 0.88f)) : hot ? Lit : Plate);
+                Slab(bx, y, bw, h, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
                 if (hot) { Box(bx, y + h - 3f, bw, 3f, Gold); if (tips != null) hint = tips[i]; }
                 Txt(bx, y, bw, h, names[i], 16f, on || hot ? Cream : Soft, mid);
                 Put(bx, y, bw, h, me, () => set(n));
@@ -335,9 +342,9 @@ namespace Imago
         {
             float x = lx + 330f, n = Mathf.InverseLerp(a, b, v);
             bool hot = Hot(id);
-            if (hot) { Box(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
+            if (hot) { Slab(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
             Txt(lx + 16f, y, 310f, 32f, name, 19f, hot ? Cream : Soft, left);
-            Box(x, y + 13f, sw, 6f, new Color(1f, 0.9f, 0.85f, 0.18f)); Box(x, y + 13f, sw * n, 6f, Accent); Box(x + sw * n - 6f, y + 4f, 12f, 24f, hot ? Gold : Cream);
+            Box(x, y + 13f, sw, 6f, Groove); Box(x, y + 13f, sw * n, 6f, Accent); Box(x + sw * n - 6f, y + 4f, 12f, 24f, hot ? Gold : Cream);
             Txt(x + sw + 24f, y, 120f, 32f, shown, 19f, Cream, left);
             var s = Put(x, y - 4f, sw, 40f, id, null);
             s.drag = q => set(a + Mathf.Round((b - a) * q / step) * step);
@@ -347,13 +354,13 @@ namespace Imago
         void Choice(float y, string id, string name, string[] names, int cur, Action<int> set, string tip)
         {
             bool hot = focus.StartsWith(id) && (focus.Length == id.Length + 1);
-            if (hot) { Box(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
+            if (hot) { Slab(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
             Txt(lx + 16f, y, 310f, 32f, name, 19f, hot ? Cream : Soft, left);
             Pick(lx + 330f, y - 2f, sw, 36f, id, names, cur, set, null);
         }
 
         static Rect Icon(int s, int v) { return new Rect(s / 5f, 1f - (v + 1) / 3f, 0.2f, 1f / 3f); }
-        void Gun(float x, float y, float w, int s, int v, float a) { if (icons == null) return; GUI.color = new Color(1.4f, 1.4f, 1.4f, a); GUI.DrawTextureWithTexCoords(R(x, y, w, w * 0.5f), icons, Icon(s, v)); }
+        void Gun(float x, float y, float w, int s, int v, float a) { if (icons == null) return; GUI.color = new Color(1f, 1f, 1f, a); GUI.DrawTextureWithTexCoords(R(x, y, w, w * 0.5f), icons, Icon(s, v)); }
 
         static string Clock(float s) { int n = Mathf.FloorToInt(s); return n / 60 + ":" + (n % 60).ToString("00"); }
 
@@ -463,7 +470,7 @@ namespace Imago
                 int at = s == Updater.St.Ready ? 3 : Updater.Step == "load" ? 0 : Updater.Step == "copy" ? 1 : 2;
                 for (int i = 0; i < 3; i++, y += 58f)
                 {
-                    Box(M, y, 560f, 50f, i == at ? Lit : Plate); Box(M, y, 5f, 50f, i < at ? Gold : i == at ? Accent : Plate);
+                    Slab(M, y, 560f, 50f, i == at ? Lit : Plate); Box(M, y, 5f, 50f, i < at ? Gold : i == at ? Accent : Groove);
                     Txt(M + 24f, y, 400f, 50f, RenewSteps[i], 20f, i <= at ? Cream : Dim, left);
                     string note = i < at ? "готово" : i > at ? "" : i == 0 ? Pct(Updater.Part) : Clock(Updater.Clock);
                     Txt(M + 400f, y, 140f, 50f, note, 18f, i < at ? Gold : Cream, right);
@@ -523,7 +530,7 @@ namespace Imago
                 float bx = x + i * (c + g);
                 string id = "load" + i;
                 bool hot = open && Hot(id);
-                Box(bx, y, c, 136f, hot ? Lit : Plate);
+                Slab(bx, y, c, 136f, hot ? Lit : Plate);
                 if (hot) { Box(bx, y + 133f, c, 3f, Gold); hint = Lang.T("Сменить") + ": " + Lang.T(HeroGuns.TypeNames[i, v]); }
                 float iw = Mathf.Min(c - 8f, 150f);
                 Gun(bx + (c - iw) * 0.5f, y + 14f, iw, i, v, 1f);
@@ -548,7 +555,7 @@ namespace Imago
                     float x = x0 + v * (cw + 8f);
                     bool hot = Hot(id), on = guns.kinds[s] == v;
                     if (hot) { seenSlot = s; seenKind = v; }
-                    Box(x, y, cw, 90f, on ? new Color(Accent.r, Accent.g, Accent.b, hot ? 0.95f : 0.80f) : hot ? Lit : Plate);
+                    Slab(x, y, cw, 90f, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
                     if (hot) Box(x, y, 4f, 90f, Gold);
                     Gun(x + cw * 0.5f - 62f, y + 3f, 124f, s, v, on || hot ? 1f : 0.75f);
                     Txt(x, y + 65f, cw, 20f, HeroGuns.TypeNames[s, v], 13f, on || hot ? Cream : Soft, mid);
@@ -558,7 +565,7 @@ namespace Imago
             // справа — всё про то, на что смотришь
             int S = seenSlot, V = seenKind, q = Bars[S * 3 + V];
             float dy = 140f;
-            Box(x2, dy, dw, 482f, Plate);
+            Slab(x2, dy, dw, 482f, Plate);
             Gun(x2 + 40f, dy + 12f, 240f, S, V, 1f);
             Txt(x2 + 20f, dy + 138f, dw - 30f, 30f, HeroGuns.TypeNames[S, V], 21f, Cream, left);
             Txt(x2 + 20f, dy + 166f, dw - 30f, 20f, HeroGuns.KindNames[S, V], 13f, Dim, left);
@@ -574,7 +581,7 @@ namespace Imago
         void Bar5(float x, float y, string s, int n)
         {
             Txt(x, y, 110f, 20f, s, 15f, Soft, left);
-            for (int i = 0; i < 5; i++) Box(x + 112f + i * 34f, y + 6f, 29f, 8f, i < n ? Accent : new Color(1f, 0.9f, 0.85f, 0.16f));
+            for (int i = 0; i < 5; i++) Box(x + 112f + i * 34f, y + 6f, 29f, 8f, i < n ? Accent : Groove);
         }
 
         static string Low(string s) { return s.Length < 2 ? s : s.Substring(0, 1) + s.Substring(1).ToLower(); }
@@ -615,7 +622,7 @@ namespace Imago
                 string id = "gtab" + i;
                 bool hot = Hot(id), on = i == tab;
                 float y0 = 182f + i * 46f;
-                Box(M, y0, 236f, 40f, on ? new Color(Accent.r, Accent.g, Accent.b, 0.80f) : hot ? Lit : Plate);
+                Slab(M, y0, 236f, 40f, on ? Chosen : hot ? Lit : Plate);
                 if (hot) Box(M, y0, 4f, 40f, Gold);
                 Txt(M + 18f, y0, 214f, 40f, Gfx.Groups[i].name, 16f, on || hot ? Cream : Soft, left);
                 Put(M, y0, 236f, 40f, id, () => { tab = n; });
@@ -663,7 +670,7 @@ namespace Imago
                 float x = M + (i / 6) * (w + 24f), y = 144f + (i % 6) * 46f;
                 string id = "bind" + i;
                 bool hot = Hot(id), wait = rebinding && rebind == b.key;
-                Box(x, y, w, 40f, wait ? new Color(Accent.r, Accent.g, Accent.b, 0.85f) : hot ? Lit : Plate);
+                Slab(x, y, w, 40f, wait ? Chosen : hot ? Lit : Plate);
                 if (hot) Box(x, y, 4f, 40f, Gold);
                 Txt(x + 18f, y, w - 160f, 40f, b.name, 17f, hot || wait ? Cream : Soft, left);
                 Txt(x + w - 200f, y, 184f, 40f, wait ? "нажми клавишу" : Inp.Name(b.key), 17f, wait ? Cream : Gold, right);

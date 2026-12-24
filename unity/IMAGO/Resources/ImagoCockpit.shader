@@ -23,6 +23,7 @@ Shader "IMAGO/Cockpit"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "ImagoScreen.hlsl"
             sampler2D _MainTex;
             sampler2D _Tex2;
             sampler2D _Tex3;
@@ -68,7 +69,7 @@ Shader "IMAGO/Cockpit"
                 float k = max(c.r, max(c.g, c.b));
                 if (k > 0.75) c *= (0.75 + (k - 0.75) / (1.0 + (k - 0.75) * 0.8)) / k;
                 if (k > 1.0) c = lerp(c, float3(1.0, 1.0, 1.0), smoothstep(1.0, 4.0, k) * 0.7);
-                return float4(pow(max(c, 0.0), 0.4545), al);
+                return float4(ImagoScreen(pow(max(c, 0.0), 0.4545)), al);
             }
             ENDCG
         }

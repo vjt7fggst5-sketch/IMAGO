@@ -165,7 +165,7 @@ namespace Imago
 
             var r = new Rect(16f, Screen.height * 0.1f, Screen.width - 32f, Screen.height * 0.5f);
             Color old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.85f));
             GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
             GUI.color = old;
             GUI.Label(r, text, style);

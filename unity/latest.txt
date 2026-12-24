@@ -1,4 +1,4 @@
-3.0.2
-b337e96c5db6ec4f8b07184f6bbb093ec540da1668788154a500c1960ce4e2b4
-The menu is visible, the game has an icon, the Update button works.
-Меню видно, у игры есть значок, есть кнопка обновления.
+3.0.3
+c2f642077a8ae043702c09da2695921817eb4dfb62e2168f2c8d70fe900abfcd
+Menus are solid black now, the cockpit frame and dials have their real colours.
+Меню теперь чёрное и сплошное, у кабины и приборов настоящие цвета.

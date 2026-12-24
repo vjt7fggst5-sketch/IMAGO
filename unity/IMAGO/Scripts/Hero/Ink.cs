@@ -10,7 +10,6 @@ namespace Imago
     {
         static Material mat;
         static Font font;
-        static bool srgb;
         /// <summary>Рисуем тень: всё шире, мягче и чёрное.</summary>
         public static bool Shade;
         /// <summary>Точек экрана в одной точке приложения.</summary>
@@ -18,6 +17,20 @@ namespace Imago
 
         /// <summary>Свой шрифт приборов (Resources/Hero/pribor.ttf); нет его — обычный.</summary>
         public static Font Letters { get { if (font == null) font = Resources.Load<Font>("Hero/pribor"); return font; } }
+
+        static float Lin(float v) { return v <= 0.04045f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); }
+
+        /// <summary>Цвет для GUI.color. Экран линейный, а GUI.color Unity не переводит: без этого серое бледнеет, а прозрачное светится (24.12, его фото).
+        /// back — какой яркости то, что под рисунком: там смешивание совпадает с задуманным точно.</summary>
+        public static Color Gui(Color c, float back = 0.35f)
+        {
+            if (!Palette.LinearSpace || c.a <= 0f) return c;
+            float a = Mathf.Min(1f, c.a), rest = (1f - a) * back, r = Mathf.Clamp01(c.r) * a, g = Mathf.Clamp01(c.g) * a, b = Mathf.Clamp01(c.b) * a;
+            float lr = Lin(r), lg = Lin(g), lb = Lin(b);
+            float k = 1f - (Lin(r + rest) - lr + Lin(g + rest) - lg + Lin(b + rest) - lb) / (3f * Lin(back));
+            k = Mathf.Clamp(k, Mathf.Max(0.002f, Mathf.Max(lr, Mathf.Max(lg, lb))), 1f);
+            return new Color(lr / k, lg / k, lb / k, k);
+        }
 
         public static bool Begin()
         {
@@ -28,8 +41,6 @@ namespace Imago
                 mat = new Material(sh) { name = "IMAGO_Ink" };
             }
             Shade = false;
-            srgb = GL.sRGBWrite;
-            GL.sRGBWrite = false;
             GL.PushMatrix();
             GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
             mat.SetPass(0);
@@ -41,7 +52,6 @@ namespace Imago
         {
             GL.End();
             GL.PopMatrix();
-            GL.sRGBWrite = srgb;
         }
 
         static void V(float x, float y, float d, float half, float soft) { GL.MultiTexCoord3(0, d, half, soft); GL.Vertex3(x, y, 0f); }

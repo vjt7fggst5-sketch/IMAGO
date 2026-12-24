@@ -7,7 +7,7 @@ Shader "IMAGO/Ink"
     {
         Tags { "Queue"="Overlay" }
         Cull Off ZWrite Off ZTest Always
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend One OneMinusSrcAlpha
         Pass
         {
             CGPROGRAM
@@ -15,6 +15,7 @@ Shader "IMAGO/Ink"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "ImagoScreen.hlsl"
 
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float3 a : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 a : TEXCOORD0; };
@@ -31,7 +32,8 @@ Shader "IMAGO/Ink"
             float4 frag(v2f i) : SV_Target
             {
                 float k = clamp((i.a.y - abs(i.a.x)) / max(i.a.z, 0.001) + 0.5, 0.0, 1.0);
-                return float4(i.color.rgb, i.color.a * k);
+                k *= i.color.a;
+                return ImagoOver(i.color.rgb * k, k, 0.45);
             }
             ENDCG
         }

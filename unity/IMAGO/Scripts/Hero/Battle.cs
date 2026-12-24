@@ -141,8 +141,8 @@ namespace Imago
                 Text(new Rect(x - 300f * k, y, 300f * k, 54f * k), Letters[rank], big, Colors[rank], k);
                 Text(new Rect(x - 300f * k, y + 52f * k, 300f * k, 20f * k), Lang.T(Names[rank]), right, Colors[rank], k);
                 float next = rank < Steps.Length - 1 ? Steps[rank + 1] : 6000f, f = Mathf.Clamp01((style - Steps[rank]) / (next - Steps[rank]));
-                GUI.color = new Color(0f, 0f, 0f, 0.5f); GUI.DrawTexture(new Rect(x - 130f * k, y + 74f * k, 130f * k, 4f * k), Texture2D.whiteTexture);
-                GUI.color = Colors[rank]; GUI.DrawTexture(new Rect(x - 130f * k * f, y + 74f * k, 130f * k * f, 4f * k), Texture2D.whiteTexture);
+                GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.5f)); GUI.DrawTexture(new Rect(x - 130f * k, y + 74f * k, 130f * k, 4f * k), Texture2D.whiteTexture);
+                GUI.color = Ink.Gui(Colors[rank]); GUI.DrawTexture(new Rect(x - 130f * k * f, y + 74f * k, 130f * k * f, 4f * k), Texture2D.whiteTexture);
                 for (int i = 0; i < Mathf.Min(3, feed.Count); i++) Text(new Rect(x - 300f * k, y + (84f + i * 19f) * k, 300f * k, 19f * k), "+ " + Lang.T(feed[i].s), right, new Color(0.95f, 0.9f, 0.85f, Mathf.Clamp01((4f - feed[i].t) * 1.5f)), k);
                 GUI.color = old;
             }
@@ -150,8 +150,8 @@ namespace Imago
 
         static void Text(Rect r, string s, GUIStyle g, Color c, float k)
         {
-            GUI.color = new Color(0f, 0f, 0f, c.a * 0.8f); GUI.Label(new Rect(r.x + 2f * k, r.y + 2f * k, r.width, r.height), s, g);
-            GUI.color = c; GUI.Label(r, s, g);
+            GUI.color = Ink.Gui(new Color(0f, 0f, 0f, c.a * 0.8f)); GUI.Label(new Rect(r.x + 2f * k, r.y + 2f * k, r.width, r.height), s, g);
+            GUI.color = Ink.Gui(c); GUI.Label(r, s, g);
         }
     }
 }

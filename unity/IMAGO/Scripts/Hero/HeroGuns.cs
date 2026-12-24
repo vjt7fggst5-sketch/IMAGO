@@ -1455,7 +1455,7 @@ namespace Imago
             if (count == null) count = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
             count.fontSize = Mathf.RoundToInt(13f * k);
             Color old = GUI.color;
-            GUI.color = CrossCol[kinds[slot]]; GUI.Label(new Rect(cx - 30f * k, cy + 34f * k, 60f * k, 16f * k), "×" + locks.Count, count);
+            GUI.color = Ink.Gui(CrossCol[kinds[slot]]); GUI.Label(new Rect(cx - 30f * k, cy + 34f * k, 60f * k, 16f * k), "×" + locks.Count, count);
             GUI.color = old;
         }
         GUIStyle count;

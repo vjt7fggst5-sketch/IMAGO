@@ -166,8 +166,6 @@ namespace Imago
 
             float c = w * 0.5f, e = -3f * u, top = -3f * u, bot = h + 3f * u;
             float nx = c + CockpitData.Node[0] * u, xc = X(CockpitData.Corn[2]), xs = X(CockpitData.Cons[2]);
-            bool srgb = GL.sRGBWrite;
-            GL.sRGBWrite = false;                                  // цвета рамы уже «как на экране»
             GL.PushMatrix();
             GL.LoadPixelMatrix(0f, w, h, 0f);
             frame.SetPass(0);
@@ -184,7 +182,6 @@ namespace Imago
             }
             GL.End();
             GL.PopMatrix();
-            GL.sRGBWrite = srgb;
         }
 
         float X(float x) { return (x + CockpitData.W) * u; }
@@ -308,11 +305,10 @@ namespace Imago
         void Dials(HeroHealth hh)
         {
             if (dials == null) return;
-            bool low = hh.hp < 35f && !hh.Dead, srgb = GL.sRGBWrite;
+            bool low = hh.hp < 35f && !hh.Dead;
             dials.SetFloat("_T", clock % 1000f); dials.SetFloat("_Px", u);
             dials.SetVector(FrontId, Cap(front + Live.Front)); dials.SetVector(LeftId, Cap(left + Live.Left)); dials.SetVector(RightId, Cap(right + Live.Right));
             dials.SetVector("_Bl", new Vector4(tilt, wave, low ? 1f : 0f, beat));
-            GL.sRGBWrite = false;
             GL.PushMatrix();
             GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
             dials.SetPass(0);
@@ -357,17 +353,16 @@ namespace Imago
             glow = 1f;
             GL.End();
             GL.PopMatrix();
-            GL.sRGBWrite = srgb;
         }
 
         void Label(float x, float y, float w, string s, float size, Color c, TextAnchor at = TextAnchor.UpperLeft)
         {
             st.fontSize = Mathf.Max(8, Mathf.RoundToInt(size)); st.alignment = at;
-            GUI.color = c;
+            GUI.color = Ink.Gui(c);
             GUI.Label(new Rect(x, y, w, size * 1.5f), Lang.T(s), st);
         }
 
-        static void Fill(float x, float y, float w, float h, Color c) { GUI.color = c; GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture); }
+        static void Fill(float x, float y, float w, float h, Color c) { GUI.color = Ink.Gui(c); GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture); }
 
         /// <summary>Рисует поверх кадра; зовёт RetroCamera по порядку.</summary>
         public void Paint()
@@ -415,7 +410,7 @@ namespace Imago
             {
                 float a = i * 72f * Mathf.Deg2Rad, x = cx + Mathf.Sin(a) * R * 0.685f, y = cy - Mathf.Cos(a) * R * 0.685f, pw = R * 0.60f;
                 bool on = i == pick;
-                if (icons != null) { GUI.color = new Color(1.4f, 1.4f, 1.4f, on ? 1f : 0.86f); GUI.DrawTextureWithTexCoords(new Rect(x - pw * 0.5f, y - pw * 0.25f - 13f * k, pw, pw * 0.5f), icons, Icon(i, weapons.kinds[i])); }
+                if (icons != null) { GUI.color = new Color(1f, 1f, 1f, on ? 1f : 0.86f); GUI.DrawTextureWithTexCoords(new Rect(x - pw * 0.5f, y - pw * 0.25f - 13f * k, pw, pw * 0.5f), icons, Icon(i, weapons.kinds[i])); }
                 Label(x - 90f * k, y + pw * 0.25f - 14f * k, 180f * k, (i + 1) + "  " + Lang.T(HeroGuns.ShortNames[i, weapons.kinds[i]]), 17f * k, on ? Color.white : Soft, TextAnchor.UpperCenter);
                 if (i == weapons.slot) Fill(x - 40f * k, y + pw * 0.25f + 9f * k, 80f * k, 2f * k, Gold);
             }

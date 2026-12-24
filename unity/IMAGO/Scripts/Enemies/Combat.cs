@@ -179,11 +179,11 @@ namespace Imago
             // полоса здоровья
             float bw = Mathf.Max(180f, w * 0.22f), bh = Mathf.Max(14f, h * 0.022f);
             float x = 24f, y = h - bh - 28f;
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.6f));
             GUI.DrawTexture(new Rect(x - 3f, y - 3f, bw + 6f, bh + 6f), t);
-            GUI.color = new Color(0.25f, 0.05f, 0.04f, 0.9f);
+            GUI.color = Ink.Gui(new Color(0.25f, 0.05f, 0.04f, 0.9f));
             GUI.DrawTexture(new Rect(x, y, bw, bh), t);
-            GUI.color = hp > 35f ? new Color(0.92f, 0.86f, 0.8f, 1f) : new Color(1f, 0.25f, 0.18f, 1f);
+            GUI.color = Ink.Gui(hp > 35f ? new Color(0.92f, 0.86f, 0.8f, 1f) : new Color(1f, 0.25f, 0.18f, 1f));
             GUI.DrawTexture(new Rect(x, y, bw * Mathf.Clamp01(hp / maxHp), bh), t);
             GUI.color = old;
             var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, (int)(h / 46f)), fontStyle = FontStyle.Bold };
@@ -195,7 +195,7 @@ namespace Imago
         {
             if (Dead)
             {
-                GUI.color = new Color(0.05f, 0.01f, 0.01f, 0.88f * Dying01);
+                GUI.color = Ink.Gui(new Color(0.05f, 0.01f, 0.01f, 0.88f * Dying01));
                 GUI.DrawTexture(new Rect(0f, 0f, w, h), t);
                 GUI.color = old;
             }

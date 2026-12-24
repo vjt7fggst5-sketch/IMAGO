@@ -241,7 +241,7 @@ namespace Imago
             Color old = GUI.color;
             if (ImagoArena.Help)
             {
-                GUI.color = new Color(0f, 0f, 0f, 0.85f);
+                GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.85f));
                 GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), txt, style);
                 GUI.color = old;
                 GUI.Label(r, txt, style);
@@ -283,8 +283,8 @@ namespace Imago
                 string c = s.Substring(i, 1);
                 float q = Wide(c);
                 var r = new Rect(at - 20f * k, y0 - 2f * k, q + 40f * k, 18f * k);
-                GUI.color = new Color(0f, 0f, 0f, 0.8f * a); GUI.Label(new Rect(r.x, r.y + 1.2f * k, r.width, r.height), c, bossStyle);
-                GUI.color = new Color(1f, 0.95f, 0.90f, a); GUI.Label(r, c, bossStyle);
+                GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.8f * a)); GUI.Label(new Rect(r.x, r.y + 1.2f * k, r.width, r.height), c, bossStyle);
+                GUI.color = Ink.Gui(new Color(1f, 0.95f, 0.90f, a)); GUI.Label(r, c, bossStyle);
                 at += q + gap;
             }
             GUI.color = old;
