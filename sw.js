@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.1.2';
+const VERSION = '3.2.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -10,29 +10,36 @@ const REVS = {
  "arena/atlas.webp": "9585125c400f",
  "arena/atlas_en.webp": "e7f2cde41d3a",
  "arena/barrels.json": "cc6a1ff14380",
- "arena/boxes.bin": "2405aca1555b",
+ "arena/boxes.bin": "223eef1b026e",
  "arena/emis.png": "2df7c10f3676",
  "arena/emis_en.png": "08029f3f0b62",
- "arena/glass.bin": "6eaa42b4cdac",
- "arena/lights.bin": "2e5c8654e47c",
- "arena/map.jpg": "b0cec1770100",
- "arena/mesh.bin": "f11ce3ee930c",
- "arena/meta.json": "fd6de9b1b790",
- "arena/nav.bin": "9a379980baee",
- "arena/panos.json": "cc93e55f06f3",
- "arena/panos.webp": "b101c834f4b3",
+ "arena/frac-1.webp": "de167b0b03b5",
+ "arena/frac-2.webp": "6eaa009d8a09",
+ "arena/frac-3.webp": "69b2ccc134f6",
+ "arena/frac.bin": "cdbf337d3451",
+ "arena/glass.bin": "54c5cf4c965d",
+ "arena/lights.bin": "0031f38bdd92",
+ "arena/map.jpg": "b7be97d3af2e",
+ "arena/mesh.bin": "b5589ed47f78",
+ "arena/meta.json": "b331b17a820f",
+ "arena/nav.bin": "3c05da84c696",
+ "arena/panos.json": "64bf673ef83d",
+ "arena/panos.webp": "0ef1061b84ff",
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
- "arena/spawn.txt": "33e3faee2bfd",
- "arena/under.bin": "b7c6b2162d09",
- "arena/windows.bin": "6a9db0e41764",
+ "arena/spawn.txt": "ef93514e7341",
+ "arena/tv.bin": "cbdcd6c6a0d8",
+ "arena/tv.webp": "2eeadddc9186",
+ "arena/tv_en.webp": "d6cf215795bc",
+ "arena/under.bin": "c69a31fb64e4",
+ "arena/windows.bin": "45c30059164d",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",
  "audio/fight1.mp3": "4ea967acb916",
  "audio/fight2.mp3": "8f39fcddb388",
  "audio/music.json": "2df25171f3d3",
- "audio/sfx.bin": "188e2845bcc5",
+ "audio/sfx.bin": "d404e13f1f11",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
  "models/crack-1.webp": "f4f72044cfe8",
@@ -95,8 +102,8 @@ const REVS = {
  "models/marble.jpg": "a53f7342ea68",
  "models/organs.bin": "e80e7b4e7868",
  "models/pawn.glb": "4235b627ec7f",
- "models/probes.json": "94e6d0f5e0ea",
- "models/probes.webp": "e82387db0d26"
+ "models/probes.json": "d7f4316d3bc7",
+ "models/probes.webp": "2b4205fd46e0"
 };
 
 const SHELL_FILES = [
@@ -134,7 +141,7 @@ const SHELL_FILES = [
   'js/fx/layer.js',
   'js/map/arena-load.js',
   'js/map/map.js',
-  'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/gloss.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
+  'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/frac.js', 'js/map/tv.js', 'js/map/tvdata.js', 'js/game/shatter.js', 'js/map/gloss.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
   'js/game/anatomy.js', 'js/game/gfx.js', 'js/game/icon-map.js', 'js/game/organ-view.js', 'js/map/pads.js', 'js/map/sunshade.js', 'img/icons.webp', 'img/guns.webp', 'js/game/cockpit.js', 'js/game/cockpit-data.js', 'js/game/dials.js', 'js/game/dials-font.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',
   'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',

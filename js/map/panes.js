@@ -7,8 +7,8 @@ export function parseWindows(b){
 export function listPanes(w){
   const n = w.n, out = new Array(w.ids), S3 = (a, i, k) => [a[i] * k, a[i + n] * k, a[i + 2 * n] * k];
   for (let i = 0; i < n; i++){
-    const o = S3(w.O, i, 1), u = S3(w.U, i, 1 / 2000), v = S3(w.V, i, 1 / 2000), W = Math.hypot(...u), H = Math.hypot(...v), id = w.id[i], P = out[id]; if (P && P.w * P.h >= W * H) continue;
-    out[id] = {id, w: W, h: H, o, u: u.map(x => x / W), v: v.map(x => x / H), c: o.map((x, k) => x + (u[k] + v[k]) / 2), n: [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]].map(x => x / W / H), st: w.st[i] & 15, cell: w.cell[i], b: 0, lamp: 1};
+    const o = S3(w.O, i, 1), u = S3(w.U, i, 1 / 2000), v = S3(w.V, i, 1 / 2000), W = Math.hypot(...u), H = Math.hypot(...v), id = w.id[i], P = out[id], f = w.fl[i] & 12; if (P && (P.lod !== f && (P.lod === 4 || f === 8) || P.lod === f && P.w * P.h >= W * H)) continue;      // за створку отвечает та, что видна вблизи
+    out[id] = {id, i, lod: f, w: W, h: H, o, u: u.map(x => x / W), v: v.map(x => x / H), c: o.map((x, k) => x + (u[k] + v[k]) / 2), n: [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]].map(x => x / W / H), st: w.st[i] & 15, cell: w.cell[i], b: 0, lamp: 1};
   }
   return out;
 }

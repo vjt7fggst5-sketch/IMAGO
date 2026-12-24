@@ -1,5 +1,15 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.2.0', date: '24 December 2026', items: [
+    'Every screen in the city is now a real TV: thin, curved, with live programmes, depth behind the glass and a news ticker.',
+    'TVs can be smashed: cracks, coloured lines, then the screen dies.',
+    'Windows break piece by piece: first cracks and a bullet hole, then shards drop out one by one.',
+    'Window cracks are redrawn at the same quality as the cockpit glass.',
+    'Car side glass crumbles into small dice, windshields hold in a web of cracks.',
+    'New sounds: a hit on glass, a crack creeping, a shard hitting the ground, a screen dying.',
+    'The metro entrance canopy stands on columns and has a glass roof.',
+    'Fixed: at some windows the bullet hit an invisible pane next to the real one.',
+  ]},
   {v: '3.1.2', date: '24 December 2026', items: [
     'Graphics: “Sharpness and smoothness” is now simply “Sharpness”',
   ]},

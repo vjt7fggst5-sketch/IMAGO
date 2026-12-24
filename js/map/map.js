@@ -8,6 +8,9 @@ import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
 import {makeLive, makePost, LIVE_GLSL} from './glow.js';
 import {makeWindows} from './windows.js';
 import {makeClear, parseGlass} from './clear.js';
+import {makeFrac, loadFrac} from './frac.js';
+import {parseFrac, makeSets} from '../game/shatter.js';
+import {makeTv, parseTv, loadTvPic} from './tv.js';
 import {makeGloss} from './gloss.js';
 import {loadProbes, probeTick} from './probes.js';
 import {makeSun, SHADOW_GLSL} from './sunshade.js';
@@ -159,6 +162,10 @@ export async function createMap(root, onProgress){
   const win = await Promise.all([makeWindows(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, half: slow, cells, uniforms: {uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), loadProbes(renderer)]).then(q => q[0]).catch(e => { console.warn('окна', e); return null; });
   // прозрачные стёкла: пустые этажи, Зал, машины, челнок (clear.js)
   const glass = await fetch('arena/glass.bin').then(r => { if (!r.ok) throw new Error('нет стёкол'); return r.arrayBuffer(); }).then(inflate).then(b => { const panes = parseGlass(b); return {...makeClear(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, panes, uniforms: {uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), panes}; }).catch(e => { console.warn('стёкла', e); return null; });
+  // битое стекло: куски, трещины, острые края в рамах (frac.js)
+  const frac = await Promise.all([fetch('arena/frac.bin').then(r => { if (!r.ok) throw new Error('нет узоров'); return r.arrayBuffer(); }), loadFrac()]).then(([b]) => { const pats = parseFrac(b), sets = makeSets(pats), u = worldMat.uniforms; return Object.assign(makeFrac(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, small: slow, sets, look: win ? win.look : null, uPan: win ? win.mat.uniforms.uPan : {value: null}, rooms: win ? win.panes.filter(p => p && p.st === 5 && Math.abs(p.c[0]) < 124 && Math.abs(p.c[2]) < 124) : [], clear: glass ? glass.panes.filter(p => p.st > 0) : [], uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), {pats}); }).catch(e => { console.warn('битое стекло', e); return null; });
+  // телевизоры города: передачи, помехи, трещины (tv.js)
+  const tv = await Promise.all([fetch('arena/tv.bin').then(r => { if (!r.ok) throw new Error('нет экранов'); return r.arrayBuffer(); }).then(inflate), loadTvPic(`arena/tv${EN}.webp`, slow ? 0.75 : 1)]).then(([b, pic]) => { const u = worldMat.uniforms, tvs = parseTv(b); return {...makeTv(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, tvs, pic, uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), tvs}; }).catch(e => { console.warn('телевизоры', e); return null; });
   // прибор i: 1 — горит, 0,5 — мигает, 0 — погас. Меняем только его вершины в видеопамяти
   const lamp = (i, v) => { for (const [c, q] of fixt[i].q){ const a = litAt.get(c); if (!a) continue; for (let k = 0; k < 4; k++) a.array[q * 16 + k * 4 + 3] = Math.round(v * 255); a.addUpdateRange ? a.addUpdateRange(q * 16, 16) : (a.updateRange.offset = 0, a.updateRange.count = -1); a.needsUpdate = true; } };
   let nearD = matchMedia('(pointer: coarse)').matches ? 36 : 60;
@@ -569,7 +576,7 @@ export async function createMap(root, onProgress){
     fx(time);
     if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
-    lod(); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, stage.clientHeight * renderer.getPixelRatio()); if (win) win.mat.uniforms.uPx.value = px; if (glass) glass.mat.uniforms.uPx.value = px; if (!(fight && fight.on)) probeTick([camera.position.x, camera.position.y, -camera.position.z], 0.016, null);
+    lod(); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, stage.clientHeight * renderer.getPixelRatio()); if (win) win.mat.uniforms.uPx.value = px; if (glass) glass.mat.uniforms.uPx.value = px; if (tv) tv.U.uPx.value = px; if (frac){ frac.U.uPx.value = px; if (!(fight && fight.on)) frac.tick([camera.position.x, camera.position.y, -camera.position.z], 0.016, uTime.value); } if (!(fight && fight.on)) probeTick([camera.position.x, camera.position.y, -camera.position.z], 0.016, null);
     if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
     if (!window.__skipRender) { post.render(scene, camera, time, fight && fight.on ? fight.fx : null); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
@@ -580,7 +587,7 @@ export async function createMap(root, onProgress){
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, live, post, win, glass, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, win, glass, frac, tv, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
