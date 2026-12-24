@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.9.2', date: '24 December 2026', items: [
+    'Cracks in the glass fade on their own: they stay for a second and close up in a couple more, no healing needed. Under constant fire the glass cracks at most once every 6 seconds; only a hole from a very heavy hit always shows.',
+  ]},
   {v: '2.9.1', date: '24 December 2026', items: [
     'The Mage\'s wall: shards no longer hang in the air after it shatters.',
   ]},
