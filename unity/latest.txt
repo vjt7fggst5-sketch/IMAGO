@@ -1,4 +1,4 @@
-3.1.1
-ddfb9b1a2c770c3dad1cf46d8e1eedaeeab1bef48d9a874fb985484ce099a30a
-The whole menu is dark, weapon pictures are no longer washed out, short Shepherd button
-Меню затемнено целиком, картинки оружия больше не засвечены, короткая кнопка «Пастырь»
+3.1.2
+8e4fc9a8b596e5baf806fd7f182ea885ee0a0b74e9166e7c41c6b08738bca97c
+Graphics: short Sharpness section, all labels fit
+Графика: короткий раздел «Чёткость», все надписи влезают

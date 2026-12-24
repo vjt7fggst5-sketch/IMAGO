@@ -341,7 +341,7 @@ namespace Imago
                 bool hot = Hot(me), on = i == cur;
                 Slab(bx, y, bw, h, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
                 if (hot) { Box(bx, y + h - 3f, bw, 3f, Gold); if (tips != null) hint = tips[i]; }
-                Txt(bx, y, bw, h, names[i], Fit(names[i], 16f, bw - 20f, mid), on || hot ? Cream : Soft, mid);
+                Txt(bx, y, bw, h, names[i], Fit(names[i], 16f, bw - 10f, mid), on || hot ? Cream : Soft, mid);
                 Put(bx, y, bw, h, me, () => set(n));
             }
         }
@@ -351,7 +351,7 @@ namespace Imago
             float x = lx + 330f, n = Mathf.InverseLerp(a, b, v);
             bool hot = Hot(id);
             if (hot) { Slab(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
-            Txt(lx + 16f, y, 310f, 32f, name, 19f, hot ? Cream : Soft, left);
+            Txt(lx + 16f, y, 310f, 32f, name, Fit(name, 19f, 304f, left), hot ? Cream : Soft, left);
             Box(x, y + 13f, sw, 6f, Groove); Box(x, y + 13f, sw * n, 6f, Accent); Box(x + sw * n - 6f, y + 4f, 12f, 24f, hot ? Gold : Cream);
             Txt(x + sw + 24f, y, 120f, 32f, shown, 19f, Cream, left);
             var s = Put(x, y - 4f, sw, 40f, id, null);
@@ -363,7 +363,7 @@ namespace Imago
         {
             bool hot = focus.StartsWith(id) && (focus.Length == id.Length + 1);
             if (hot) { Slab(lx, y - 6f, sw + 480f, 44f, Plate); hint = tip; }
-            Txt(lx + 16f, y, 310f, 32f, name, 19f, hot ? Cream : Soft, left);
+            Txt(lx + 16f, y, 310f, 32f, name, Fit(name, 19f, 304f, left), hot ? Cream : Soft, left);
             Pick(lx + 330f, y - 2f, sw, 36f, id, names, cur, set, null);
         }
 
@@ -631,7 +631,7 @@ namespace Imago
                 float y0 = 182f + i * 46f;
                 Slab(M, y0, 236f, 40f, on ? Chosen : hot ? Lit : Plate);
                 if (hot) Box(M, y0, 4f, 40f, Gold);
-                Txt(M + 18f, y0, 214f, 40f, Gfx.Groups[i].name, 16f, on || hot ? Cream : Soft, left);
+                Txt(M + 18f, y0, 214f, 40f, Gfx.Groups[i].name, Fit(Gfx.Groups[i].name, 16f, 206f, left), on || hot ? Cream : Soft, left);
                 Put(M, y0, 236f, 40f, id, () => { tab = n; });
             }
             lx = M + 256f; sw = Mathf.Min(420f, W - M - lx - 480f);

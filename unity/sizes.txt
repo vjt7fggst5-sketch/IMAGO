@@ -156,7 +156,7 @@
 791890 ./Resources/Hive/hive_flesh.bytes
 1888325 ./Resources/Hive/hive_model.bytes
 948738 ./Resources/Hive/hive_tex.bytes
-51277 ./Resources/Lang/en.txt
+51240 ./Resources/Lang/en.txt
 172311 ./Resources/Mage/mage_clips.bytes
 791890 ./Resources/Mage/mage_flesh.bytes
 947298 ./Resources/Mage/mage_model.bytes
@@ -202,7 +202,7 @@
 13037 ./Scripts/Hero/Casings.cs
 2436 ./Scripts/Hero/CockpitData.cs
 5714 ./Scripts/Hero/DialFont.cs
-44387 ./Scripts/Hero/GameMenu.cs
+44470 ./Scripts/Hero/GameMenu.cs
 13061 ./Scripts/Hero/GunModel.cs
 6787 ./Scripts/Hero/HeroAim.cs
 16583 ./Scripts/Hero/HeroChain.cs
@@ -220,7 +220,7 @@
 5162 ./Scripts/Rendering/CityProbes.cs
 97026 ./Scripts/Rendering/Energy.cs
 4856 ./Scripts/Rendering/EnergyNoise.cs
-25996 ./Scripts/Rendering/Gfx.cs
+25974 ./Scripts/Rendering/Gfx.cs
 3351 ./Scripts/Rendering/Live.cs
 2593 ./Scripts/Rendering/Mats.cs
 3379 ./Scripts/Rendering/Palette.cs

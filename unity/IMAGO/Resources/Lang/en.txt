@@ -571,7 +571,7 @@ IMAGO · Что нового	IMAGO · What's new
 Пастырь повержен	The Shepherd is slain
 Ещё раз	Again
 Готовлю бой	Preparing the fight
-Чёткость и плавность	Sharpness and smoothness
+Чёткость	Sharpness
 Чёткость картинки	Render scale
 100% — родные точки экрана. Больше — ещё глаже края, меньше — быстрее	100% is native resolution. Higher gives smoother edges, lower is faster
 Держать плавность	Keep it smooth
