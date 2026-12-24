@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.9.1', date: '24 December 2026', items: [
+    'The Mage\'s wall: shards no longer hang in the air after it shatters.',
+  ]},
   {v: '2.9.0', date: '24 December 2026', items: [
     'Lose a lot of health at once and the cockpit glass cracks. Shards bend the city behind them, the crack walls catch the sun, and the heaviest hits punch a hole. The frame and gauges stay intact: it is only the glass.',
     'The crack appears on the side the hit came from and never covers the crosshair. Heal up and it slowly knits back together, from the tips to the centre. You can turn it off in settings: Cracks in the glass.',
