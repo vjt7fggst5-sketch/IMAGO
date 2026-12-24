@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.2.2';
+const VERSION = '3.2.3';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -23,8 +23,8 @@ const REVS = {
  "arena/mesh.bin": "04ad218a0ca2",
  "arena/meta.json": "a483edf33cbd",
  "arena/nav.bin": "3c05da84c696",
- "arena/panos.json": "64bf673ef83d",
- "arena/panos.webp": "0ef1061b84ff",
+ "arena/panos.json": "d5ec94df8db4",
+ "arena/panos.webp": "2c2b4389fa7a",
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
  "arena/spawn.txt": "ef93514e7341",
@@ -102,8 +102,8 @@ const REVS = {
  "models/marble.jpg": "a53f7342ea68",
  "models/organs.bin": "e80e7b4e7868",
  "models/pawn.glb": "4235b627ec7f",
- "models/probes.json": "d7f4316d3bc7",
- "models/probes.webp": "2b4205fd46e0"
+ "models/probes.json": "bf8b47951785",
+ "models/probes.webp": "f569cdafe9ed"
 };
 
 const SHELL_FILES = [

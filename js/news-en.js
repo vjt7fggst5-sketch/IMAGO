@@ -1,5 +1,9 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.2.3', date: '24 December 2026', items: [
+    'Reflections in windows and on weapons were captured again, with the new signs in them.',
+    'Cracks and screens are computed more reliably on iPhone.',
+  ]},
   {v: '3.2.2', date: '24 December 2026', items: [
     'City screens: neon signs only, no news and no ads.',
     'The panel looks real: backlight, bezel, red, green and blue dots up close.',

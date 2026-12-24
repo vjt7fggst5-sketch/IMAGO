@@ -45,7 +45,7 @@ const SHADE = (FOG, LIVE) => `
     }
     // голый край куска: стекло толстое, торец светится зеленоватым
     float rim = 0.0; if (fE.z > 0.0 && near > 0.0){
-      vec3 M = normalize(vSx * fE.x + vSy * fE.y); float d = vRim * fE.z, me = dot(e, M), ne = max(abs(dot(e, N)), 0.12), wide = min(0.007 * abs(me) / ne, 0.022), rip = texture2D(uSmog, vg * 5.3 + fA.w).g - 0.5, see = smoothstep(wide * (1.0 + rip * 0.7) + fp * 0.8, wide * (1.0 + rip * 0.7) - fp * 0.4, d), lip = smoothstep(fp * 1.7, fp * 0.5, d) + 0.7 * smoothstep(fp * 1.1, 0.0, abs(d - wide)) * step(fp * 1.5, wide);
+      vec3 M = normalize(vSx * fE.x + vSy * fE.y); float d = vRim * fE.z, me = dot(e, M), ne = max(abs(dot(e, N)), 0.12), wide = min(0.007 * abs(me) / ne, 0.022), rip = textureLod(uSmog, vg * 5.3 + fA.w, 0.0).g - 0.5, see = smoothstep(wide * (1.0 + rip * 0.7) + fp * 0.8, wide * (1.0 + rip * 0.7) - fp * 0.4, d), lip = smoothstep(fp * 1.7, fp * 0.5, d) + 0.7 * smoothstep(fp * 1.1, 0.0, abs(d - wide)) * step(fp * 1.5, wide);
       vec3 wn = normalize(M * (me < 0.0 ? -1.0 : 1.0) + N * face * (0.25 + rip * 0.45)), E = city(reflect(-e, wn), 0.10); E = E * E * 1.4 + E * 0.22; float li = max(dot(M, uSun), 0.0) * smoothstep(0.25, 0.60, lum), up = 0.35 + 0.65 * smoothstep(-0.4, 0.9, abs(M.y) * 0.6 + rip);
       float w = see * 0.72; col = mix(col, vec3(0.10, 0.19, 0.17) * (vLt * 0.9 + 0.05) + E * (0.75 + 0.35 * rip) + uSunC * li * 0.30, w); al = mix(al, 1.0, w * 0.85); float k = clamp(lip, 0.0, 1.0) * up; col += (vec3(0.34, 0.46, 0.43) * (vLt * 0.8 + 0.04) + E * 0.9 + uSunC * li * 0.7) * k * (0.60 - 0.24 * vFly); al = max(al, k * 0.55); rim = max(w, k);
     }
