@@ -31,7 +31,7 @@ export function makeWaves(G, points, crowd = 1, maxAlive = 70){
       G.onWave(w.wave, w.isBoss, ro); G.hero.addShake(w.isBoss ? 0.6 : 0.35);
     }};
   const centers = [], used = new Set();
-  function cleared(){ const h = G.hero; if (h.alive) h.restore(); w.st = 'break'; w.t = 0; G.onCleared(w.wave); }
+  function cleared(){ const h = G.hero; if (h.alive) h.restore(); if (G.city) G.city.refill(); w.st = 'break'; w.t = 0; G.onCleared(w.wave); }
   // точка появления: на улице — только уличные; если герой в метро — сначала метро, в запас улица (Послушники сбегут по лестнице сами)
   const DEEP = -1.2, deep = () => G.hero.feet[1] < DEEP;
   function pick(bits, r0, r1, strict = false){

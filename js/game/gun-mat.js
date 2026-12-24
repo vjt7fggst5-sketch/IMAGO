@@ -70,17 +70,32 @@ export const FRAG = `
       bool rub = mt > 2.5 && mt < 3.5; base *= clamp(col, 0.0, 1.25) * (0.74 + 0.40 * gm) * (0.92 + 0.16 * d.a); if (uVar > 1.5 && mt < 0.5) base *= vec3(1.0) + (gm - 0.5) * vec3(0.30, -0.10, 0.45);
       float ed = clamp(vE.x * smoothstep(0.38, 0.62, d.a * 0.6 + gm * 0.5) * 0.7 + smoothstep(0.22, 0.75, sc) * 0.75, 0.0, 1.0) * (rub ? 0.12 : 1.0); base = mix(base, uVar > 0.5 && uVar < 1.5 ? vec3(0.80, 0.68, 0.50) : vec3(0.70, 0.70, 0.72), ed); metal = mix(metal, 1.0, ed); rough = mix(rough, 0.27, ed);
       float gr = clamp(smoothstep(0.70, 0.25, ao + (d.a - 0.5) * 0.30) + smoothstep(0.62, 0.88, gm) * 0.45, 0.0, 1.0); base = mix(base, vec3(0.105, 0.085, 0.070), gr * 0.72); metal *= 1.0 - gr * 0.7; rough = mix(rough, 0.86, gr * 0.7); }
+    #ifdef DRUM
+    if (metal < 0.5 && base.r > base.g * 2.0){ base *= vec3(0.60, 0.52, 0.50) * (0.80 + 0.35 * d2.a); rough = min(1.0, rough + 0.16); } { float ds = smoothstep(0.30, 0.0, vO.y) * 0.5 + smoothstep(0.55, 0.85, d2.a) * 0.45; base = mix(base, vec3(0.16, 0.10, 0.065), clamp(ds, 0.0, 0.7)); rough = mix(rough, 0.9, ds * 0.7); }
+    #endif
+    #ifdef HULL
+    base = mix(base * 0.30, vec3(0.045, 0.040, 0.038), 0.45 + 0.45 * smoothstep(-0.2, 0.6, vO.z) * d.a); rough = 0.85; metal *= 0.4;
+    #endif
     if (dcal > 0.5){ float k = dcal > 1.5 ? 1.0 : smoothstep(0.30, 0.62, dc.a + (d.a - 0.5) * 0.30) * 0.94; if (dcal > 1.5) n = normalize(vN); base = mix(base, dc.rgb * col * (0.84 + 0.22 * d.a), k); metal *= 1.0 - k; rough = mix(rough, 0.50, k); }      // наклейка: краска поверх той же поверхности
     vec3 w = normalize(cam * n), ew = cam * e, r = reflect(-ew, w); float nv = clamp(dot(w, ew), 0.001, 1.0), nl = max(dot(w, uSun), 0.0); rough = clamp(rough, 0.10, 1.0);
     vec3 al = lin(base), F0 = mix(vec3(0.045), al, metal), dif = al * (1.0 - metal);
     vec3 irr = lin(cityDif(w)) * 1.35 + lin(vec3(0.24, 0.25, 0.29)) + lin(uAmb) * 1.2;
     vec4 q4 = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q4.x * q4.x, exp2(-9.28 * nv)) * q4.x + q4.y; vec2 AB = vec2(-1.04, 1.04) * a4 + q4.zw; float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
     vec3 L = dif * irr * ao * 2.2 + (lin(city(r, rough)) * 2.6 + lin(uAmb) * 0.6) * (F0 * AB.x + AB.y) * so;
-    vec3 h = normalize(ew + uSun); float a2 = rough * rough; a2 *= a2; float nh = max(dot(w, h), 0.0), D = a2 / (3.1416 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)), Vv = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1e-4); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(h, ew), 0.0), 5.0); vec3 S = lin(uSunC) * 2.6 * uSunK * mix(0.35, 1.0, ao);
+    vec3 h = normalize(ew + uSun); float a2 = rough * rough; a2 *= a2; float nh = max(dot(w, h), 0.0), D = a2 / (3.1416 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)), Vv = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1e-4); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(h, ew), 0.0), 5.0); vec3 S = lin(uSunC) * 2.6 *
+    #ifdef DRUM
+    vH.y
+    #else
+    uSunK
+    #endif
+    * mix(0.35, 1.0, ao);
     L += (dif + min(D * Vv, 14.0) * F * 0.8) * nl * S;
     { vec3 lp = uMz - vO; float dd = length(lp), fa = 1.0 / (1.0 + dd * dd * 90.0), ln = max(dot(normalize(n), normalize(vM * lp)), 0.0) * 0.75 + 0.25; vec3 fc = lin(uFc) * (uFl * 9.0 + uChg * 2.2 * (0.6 + 0.4 * sin(uT * 23.0))) * fa * ln * ao; L += fc * (dif * 1.0 + F0 * 0.7 + 0.015); }      // вспышка у дула и накопленный заряд освещают само оружие
     #ifdef CASE
     if (mt > 6.5) L += vec3(1.0, 0.20, 0.03) * vH.x * vH.x * 2.4 * (0.5 + 0.5 * gm0);      // горячая латунь остывает
+    #endif
+    #ifdef DRUM
+    L += vec3(1.0, 0.16, 0.02) * vH.x * (0.10 + 0.30 * d.a);      // вот-вот рванёт
     #endif
     vec3 c = soft(L * 2.35);
     #ifndef FP

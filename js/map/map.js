@@ -6,6 +6,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
 import {makeLive, makePost, LIVE_GLSL} from './glow.js';
+import {makeWindows} from './windows.js';
+import {loadProbes, probeTick} from './probes.js';
 import {makeSun, SHADOW_GLSL} from './sunshade.js';
 import {GFX, GUARD, FRAME_MEM, makeHold, lighten} from '../game/gfx.js';
 import {makeBeams} from './beam.js';
@@ -96,9 +98,9 @@ export async function createMap(root, onProgress){
     vertexShader: `
       attribute vec4 light;
       uniform vec2 uSnap;
-      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW;
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; varying float vA;
       void main(){
-        vUv = uv; vL = light.rgb * 2.0;
+        vUv = uv; vL = light.rgb * 2.0; vA = light.a;
         vW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vD = length(mv.xyz);
@@ -108,11 +110,11 @@ export async function createMap(root, onProgress){
       }`,
     fragmentShader: `
       uniform sampler2D map; uniform sampler2D emis; uniform float uEmis; uniform vec3 uFogC; uniform float uDens; uniform vec3 uSun; uniform vec3 uSunC; uniform float uTime; uniform sampler2D uSmog;
-      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; uniform sampler2D uGrain; uniform float uGrainK; uniform float uWet;
+      varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; varying float vA; uniform sampler2D uGrain; uniform float uGrainK; uniform float uWet;
       ${FOG_GLSL} ${LIVE_GLSL} ${SHADOW_GLSL}
       void main(){
         vec3 t = texture2D(map, vUv).rgb, n = normalize(cross(dFdx(vW), dFdy(vW))), p = vW + cameraPosition; if (dot(n, vW) > 0.0) n = -n; float refl = 0.0;
-        vec4 em = texture2D(emis, vUv); float e = em.r;
+        vec4 em = texture2D(emis, vUv); float e = em.r, on = vA > 0.9 ? 1.0 : vA < 0.1 ? 0.0 : step(0.45, fract(sin(floor(uTime * 24.0) + floor(p.x * 0.5) + floor(p.z * 0.5)) * 43.7));      // разбитая лампа: мигает и гаснет
         #ifdef CUT
         if (em.g > 0.62) discard;                                       // дыра в решётке; издали она сама закрывается
         #endif
@@ -127,7 +129,7 @@ export async function createMap(root, onProgress){
           float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
           t *= 1.32 * mix(1.0, 0.80, damp) * mix(1.0, 0.62, k); refl = (k * (0.42 + 0.58 * f * f) + (1.0 - k) * damp * 0.22 * f * f * f) * smoothstep(75.0, 30.0, vD) * mix(0.30, 1.0, smoothstep(0.12, 0.36, max(vL.r, max(vL.g, vL.b))));      // под мостом неба не видно — отражать почти нечего
         }
-        vec3 c = e > 0.965 ? t * vL * 1.35 : t * (lt + e * uEmis * 1.25);         // лампы светят своим цветом, окна и вывески — рисунком
+        vec3 c = e > 0.965 ? t * vL * mix(0.085, 1.35, on) : t * (lt + e * uEmis * 1.25 * on);         // лампы светят своим цветом, окна и вывески — рисунком
         c = throughAir(c, vW, vD); if (e < 0.2) c = min(c, 1.0 + lv * 0.3); gl_FragColor = vec4(c, 1.0 - refl * 0.8 * uWet);
       }`
   });
@@ -135,10 +137,10 @@ export async function createMap(root, onProgress){
   // Куски карты: крупные формы видны всегда; мелочь (карнизы, болты, решётки) — только рядом, издалека вместо неё упрощённая замена.
   const {chunks, maxQuads} = parseMesh(await inflate(meshBuf));
   const index = new THREE.BufferAttribute(quadIndex(maxQuads), 1), cells = new Map();
-  let quads = 0;
+  let quads = 0; const fixt = await fetch('arena/lights.bin').then(r => { if (!r.ok) throw new Error('нет списка ламп'); return r.arrayBuffer(); }).then(inflate).then(b => JSON.parse(new TextDecoder().decode(b))).catch(e => { console.warn('лампы', e); return []; }), litIn = new Set(fixt.flatMap(l => l.q.map(q => q[0]))), litAt = new Map(); let ci = -1;
   const free = function(){ this.array = null; };                     // после отправки в видеопамять копия в памяти страницы не нужна
   for (const ch of chunks){
-    const g = new THREE.BufferGeometry(), at = (n, a, k, u) => { const b = new THREE.BufferAttribute(a, k, u); b.onUpload(free); g.setAttribute(n, b); };
+    ci++; const g = new THREE.BufferGeometry(), at = (n, a, k, u) => { const b = new THREE.BufferAttribute(a, k, u); if (n === 'light' && litIn.has(ci)) litAt.set(ci, b); else b.onUpload(free); g.setAttribute(n, b); };
     at('position', ch.pos, 4, false); at('uv', ch.uv, 2, true); at('light', ch.light, 4, true);
     g.setIndex(index); g.setDrawRange(0, ch.nQuads * 6);
     const lo = new THREE.Vector3(...ch.min), hi = new THREE.Vector3(...ch.max), s = ch.scale;
@@ -149,6 +151,10 @@ export async function createMap(root, onProgress){
       c.box.expandByPoint(lo).expandByPoint(hi); (ch.flags & NEAR ? c.near : c.far).push(m);
     }
   }
+  // окна с комнатами (windows.js): без них карта всё равно открывается
+  const win = await Promise.all([makeWindows(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, half: slow, cells, uniforms: {uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), loadProbes(renderer)]).then(q => q[0]).catch(e => { console.warn('окна', e); return null; });
+  // прибор i: 1 — горит, 0,5 — мигает, 0 — погас. Меняем только его вершины в видеопамяти
+  const lamp = (i, v) => { for (const [c, q] of fixt[i].q){ const a = litAt.get(c); if (!a) continue; for (let k = 0; k < 4; k++) a.array[q * 16 + k * 4 + 3] = Math.round(v * 255); a.addUpdateRange ? a.addUpdateRange(q * 16, 16) : (a.updateRange.offset = 0, a.updateRange.count = -1); a.needsUpdate = true; } };
   let nearD = matchMedia('(pointer: coarse)').matches ? 36 : 60;
   const lod = () => { for (const c of cells.values()){ const on = c.box.distanceToPoint(camera.position) < nearD; for (const m of c.near) m.visible = on; for (const m of c.far) m.visible = !on; } };
 
@@ -557,7 +563,7 @@ export async function createMap(root, onProgress){
     fx(time);
     if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
-    lod();
+    lod(); if (win) win.mat.uniforms.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, stage.clientHeight * renderer.getPixelRatio()); if (!(fight && fight.on)) probeTick([camera.position.x, camera.position.y, -camera.position.z], 0.016, null);
     if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
     if (!window.__skipRender) { post.render(scene, camera, time, fight && fight.on ? fight.fx : null); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
@@ -568,7 +574,7 @@ export async function createMap(root, onProgress){
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, live, post, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, win, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },

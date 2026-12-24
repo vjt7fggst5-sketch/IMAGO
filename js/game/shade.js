@@ -1,6 +1,6 @@
 // Тени под врагами и героем: мягкое пятно у ног и длинная тень от закатного солнца. Одним вызовом на всех. Земля и солнце — из физики (rays).
 import * as THREE from 'three';
-const MAX = 96, QUAD = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]);
+const MAX = 160, QUAD = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]);
 
 export function makeShade(scene, G, sun){
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(QUAD, 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -28,6 +28,7 @@ export function makeShade(scene, G, sun){
         put(e.p[0], e.shY, e.p[2], 0.86 * soft * f * f, r, 0, r, 0); if (!long) continue;
         e.shK = (e.shK || 0) + ((e.shL > 0 ? 1 : 0) - (e.shK || 0)) * Math.min(1, dt * 8); if (e.shL) e.shLl = e.shLl ? e.shLl + (e.shL - e.shLl) * Math.min(1, dt * 8) : e.shL; const l = e.shLl || 0; if (l && e.shK > 0.02) put(e.p[0] + sx * l * 0.5, e.shY, e.p[2] + sz * l * 0.5, 0.88 * (e.sun === undefined ? 1 : e.sun) * e.shK, sx * l * 0.5, sz * l * 0.5, (e.radius || 0.5) * 1.15, 1);
       }
+      if (G.city) for (const b of G.city.barrels) if (b.live && Math.abs(b.p[0] - G.hero.eye[0]) + Math.abs(b.p[2] - G.hero.eye[2]) < 80){ put(b.p[0], b.p[1], b.p[2], 0.92, 0.66, 0, 0.66, 0); if (b.sun){ const l = Math.min(1.0 * cot, 2.6); put(b.p[0] + sx * l * 0.5, b.p[1], b.p[2] + sz * l * 0.5, 0.80, sx * (l * 0.5 + 0.2), sz * (l * 0.5 + 0.2), 0.60, 1); } }
       const p = G.hero.feet; if (p){ look(me, p[0], p[1], p[2], 1.7, dt); if (me.shY > -900){ const up = Math.max(0, p[1] - me.shY), f = Math.max(0, 1 - up / 14); put(p[0], me.shY, p[2], 0.55 * soft * f, 0.62 + up * 0.05, 0, 0.62 + up * 0.05, 0); } }
       g.instanceCount = n; m.visible = n > 0; if (n){ A.needsUpdate = B.needsUpdate = true; }
     },

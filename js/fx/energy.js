@@ -430,3 +430,34 @@ export function well(b, p, t, k, R, seed, C){
   for (let i = 0; i < 44; i++){ const u = (rnd(i * 2.7) + t * (0.7 + 0.5 * rnd(i * 3.1))) % 1, a = rnd(i * 1.3) * 6.28 + u * u * 7, r = R * 0.85 * Math.pow(1 - u, 1.3) + 0.8, z = (rnd(i * 5.1) - 0.3) * 3.4 * (1 - u); b.spark([p[0] + Math.cos(a) * r, p[1] + z, p[2] + Math.sin(a) * r], norm([-Math.sin(a) - Math.cos(a) * 0.8, -z * 0.2, Math.cos(a) - Math.sin(a) * 0.8]), 0.5 + 0.6 * u, 0.026, 1 - u * k, A, B); }
   for (let i = 0; i < 6; i++) if (rnd(st + i * 3) < 0.6){ const q = add(p, norm(add(sph(st, i), [0, -0.6, 0])), 1.6 + 2.2 * rnd(st + i)); b.ribbon(boltPath(q, add(p, norm(sub(q, p)), 0.85), st + i, 0.24, 4), w => 0.08 * w + 0.01, K.BOLT, 0.08, rnd(st + i), 1.1 * k, A, B); }
 }
+
+// ================================================================ ПАСТЫРЬ: новые атаки
+// Луч из пальца. on 0 — целится (тонкая дрожащая нить, свет копится на пальце, aim 0…1), on 1 — режет
+export function bossRay(b, a, c, n, t, on, aim, C = PAL.psy){
+  const [A, B] = C, v = sub(c, a), l = len(v), d = norm(v), bs = basis(d), st = Math.floor(t * 30), P = []; for (let i = 0; i <= 14; i++) P.push(add(a, d, l * i / 14));
+  if (!on){ const k = aim * aim; b.sprite(a, 0.5 + 1.1 * k, K.GLOW, 0, 0, 0.5 + 0.7 * k, A, B); b.streak(a, 1.8 * k, 0.12 * k, 0, 0.8, A, B); for (let i = 0; i < 14; i++){ const u = (rnd(i * 3.1) + t * 1.8) % 1, o = sph(4, i); b.spark(add(a, o, 1.5 * (1 - u) * (0.4 + 0.6 * k)), o.map(x => -x), 0.22 * (1 - u), 0.014, u * 0.6, A, B); }
+    if (aim > 0.25){ const w = cl((aim - 0.25) / 0.3) * (0.7 + 0.3 * rnd(st)); b.ribbon(P, () => 0.020 + 0.028 * k, K.BEAM, 0.15, 0.3, 0.85 * w, A, B, 0.2); b.sprite(c, 0.45 * w, K.GLOW, 0, 0, 0.9 * w, A, B); } return; }
+  b.ribbon(P, () => 0.52 + 0.10 * rnd(st), K.BOLT, 0.40, rnd(st), 0.26, B, B); b.ribbon(P, () => 0.20 + 0.03 * Math.sin(t * 70), K.BEAM, 0.12, rnd(3), 1.35, A, B, 0.4); b.ribbon(P, () => 0.055, K.BEAM, 0, 0.2, 2.2, [1, 1, 1], A);
+  for (let j = 0; j < 3; j++){ const H = [], m = Math.min(70, Math.ceil(l / 0.7)); for (let i = 0; i <= m; i++){ const q = i / m, an = q * l * 1.25 + j * TAU / 3 - t * 24, r = 0.17 + 0.05 * Math.sin(q * l * 2 + t * 13 + j); H.push(at(a, bs, Math.cos(an) * r, Math.sin(an) * r, l * q)); } b.ribbon(H, () => 0.030, K.BOLT, 0.20, j * 0.3, 0.85, A, B); }
+  b.sprite(a, 1.3, K.GLOW, 0, 0, 0.9, A, B); star(b, a, 0.7 + 0.2 * rnd(st), 0.3, st, 1.0, C); b.streak(a, 3.4, 0.24, 0, 1.0, A, B); for (let i = 0; i < 3; i++) b.decal(add(a, d, 0.5 + ((t * 5 + i / 3) % 1) * 3.2), 0.35 + 0.5 * ((t * 5 + i / 3) % 1), K.RING, (t * 5 + i / 3) % 1, i * 0.3, 0.8, A, B, 0.5, d);
+  const g = add(c, n, 0.06); b.decal(g, 1.7 + 0.2 * rnd(st), K.CRACK, 0.25, 0.3, 1.1, A, B, 0.5, n); b.decal(g, 2.1, K.GLOW, 0, 0, 0.9, A, B, 0, n); star(b, add(c, n, 0.15), 1.7 + 0.5 * rnd(st + 1), 0.35, st + 3, 1.2, C); b.sprite(add(c, n, 0.2), 3.0, K.GLOW, 0, 0, 0.9, A, B);
+  for (let i = 0; i < 7; i++){ const u = (rnd(i * 5.7) + t * 2.6) % 1, o = norm(add(sph(7, i), n, 1.1)); b.sprite(add(c, o, 0.2 + 1.5 * u), 0.55 + 0.7 * u, K.FIRE, 0.12 + 0.86 * u, rnd(i), 0.95, A, B, 0.6, i * 1.7); } for (let i = 0; i < 26; i++){ const u = (rnd(i * 2.3) + t * 2.2) % 1, o = norm(add(sph(9 + Math.floor(t * 2.2 + rnd(i * 2.3)), i), n, 0.9)); b.spark(add(add(c, o, 3.0 * u), [0, -1, 0], 2.4 * u * u), o, 0.34 * (1 - u), 0.022, u, A, B); }
+  b.bend(add(c, n, 0.4), 2.6, HEAT, 0.3, 0.16); for (let i = 1; i < 5; i++) b.bend(add(a, d, l * i / 5), 1.1, HEAT, 0.3, 0.10, i * 0.2);
+}
+// Черта на полу: где пройдёт луч. L — точки на полу по порядку, k 0…1 — насколько проступила; по ней бегут метки в ту сторону, куда поведёт
+export function sweepPath(b, L, t, k, C = PAL.psy){
+  if (k <= 0.01) return; const [A, B] = C, n = L.length - 1; b.ribbon(L, q => (0.16 + 0.05 * Math.sin(t * 14)) * cl((k * 1.3 - q) * 6), K.BEAM, 0.25, 0.2, 0.75 * k, A, B, 0.2); b.ribbon(L, q => 0.75 * cl((k * 1.3 - q) * 6), K.BOLT, 0.45, 0.4, 0.28 * k, B, B);
+  for (let i = 0; i < 4; i++){ const u = ((t * 1.1 + i / 4) % 1) * n, j = Math.min(n - 1, Math.floor(u)), f = u - j, p = L[j].map((x, m) => x + (L[j + 1][m] - x) * f); b.sprite([p[0], p[1] + 0.12, p[2]], 0.5, K.GLOW, 0, 0, 0.9 * k, A, B); b.decal([p[0], p[1] + 0.03, p[2]], 0.42, K.RING, 0.4, i * 0.2, 0.9 * k, A, B); }
+}
+// Копьё с неба: t < 0 — ещё не видно, 0…T — круг на полу стягивается, T — удар
+export function spear(b, p, t, T, R, seed, C = PAL.psy){
+  if (t < 0) return; const [A, B] = C, g = y => [p[0], p[1] + y, p[2]];
+  if (t < T){ const k = t / T, s = Math.pow(1 - k, 1.6), f = cl(k * 6); b.decal(g(0.04), R / 0.86, K.RING, 0.42, rnd(seed), 1.15 * f, A, B, 0.45); b.decal(g(0.05), R * (0.25 + 1.0 * s) / 0.86, K.RING, 0.2, rnd(seed + 1), 1.0 * f, A, B, 0.3); b.decal(g(0.03), R * 1.05, K.RUNE, 0.35, rnd(seed), 0.75 * f, A, B, 0.3); b.decal(g(0.03), R * 0.95, K.GLOW, 0, 0, 0.35 * f + 0.65 * k * k, B, B);
+    const w = 0.03 + 0.05 * k * k; b.ribbon([g(0), g(9), g(26)], () => w, K.BEAM, 0.3, 0.1, 0.35 + 0.6 * k, A, B, 0.1); for (let i = 0; i < 6; i++){ const u = (rnd(seed + i) + t * 1.4) % 1, a = rnd(seed + i * 3) * TAU; b.spark([p[0] + Math.cos(a) * R * 0.85, p[1] + 1.8 * u, p[2] + Math.sin(a) * R * 0.85], [0, 1, 0], 0.22, 0.014, u, A, B); }
+    if (k > 0.80){ const q = (k - 0.80) / 0.20, y = 26 * (1 - q * q); shard(b, g(y), 1, C, seed); } return; }
+  const u = t - T; if (u > 0.75) return; const k = u / 0.75; b.ribbon([g(0), g(8), g(20)], q => 0.85 * Math.pow(1 - k, 1.5) * (1 - 0.6 * q), K.BEAM, Math.pow(k, 0.7) * 0.95, rnd(seed), 1.5, A, B, 0.3); if (u < 0.14) b.ribbon([g(0), g(10), g(24)], () => 0.30 * (1 - u / 0.14), K.BEAM, 0, 0.2, 2.8, [1, 1, 1], A);
+  if (u < 0.35) shard(b, g(0.2 - 0.6 * (u / 0.35)), 1 - u / 0.35, C, seed); b.decal(g(0.04), R * 1.5, K.CRACK, k, rnd(seed), 1.1, A, B, 0.7); b.decal(g(0.05), R * (0.6 + 2.2 * (1 - Math.pow(1 - k, 2))) / 0.86, K.RING, k, rnd(seed + 2), 1.1, A, B, 0.2); b.decal(g(0.03), R * 1.6, K.GLOW, 0, 0, 0.9 * (1 - k), A, B);
+  if (u < 0.22){ star(b, g(0.4), 2.4 * (0.7 + u * 3), u / 0.22, seed, 1.25, C); b.sprite(g(0.5), 4.2, K.GLOW, 0, 0, 1.2 * (1 - u / 0.22), A, B); } fire(b, g(0.1), u, 0.55, seed + 4, 6, 0.85, C, 1.4); sparks(b, g(0.1), [0, 1, 0], u, 0.7, seed, 26, 8, C, 0.8, 12, 0.020, p[1]); b.bend(g(0.5), 1.4 + 6 * u, WAVE, Math.min(1, u / 0.4), 0.12);
+}
+// гранёное остриё с хвостом (копьё в полёте)
+function shard(b, p, k, C, seed){ const [A, B] = C, f = 1.9; b.mesh(OCTA, x => [p[0] + x[0] * 0.17 * k, p[1] + f * 0.5 + x[1] * f * 0.5, p[2] + x[2] * 0.17 * k], K.CRYSTAL, 0, rnd(seed), 0.9, A, B, 0.9); b.ribbon([[p[0], p[1] + 0.4, p[2]], [p[0], p[1] + 5, p[2]], [p[0], p[1] + 11, p[2]]], q => 0.36 * k * (1 - q), K.STREAK, 0.2, rnd(seed), 1.0, A, B); b.sprite(p, 1.5 * k, K.GLOW, 0, 0, 1.0 * k, A, B); }

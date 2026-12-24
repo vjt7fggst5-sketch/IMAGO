@@ -9,6 +9,7 @@ export const CASE = {
   big: {i: 1, s: 1.55, L: 0.124, r: 0.0183, e: 0.46, snd: 'brassbig', v: 0.7, w: 17, cool: 1.7},      // гильза «Жерновов»
   cup: {i: 2, L: 0.060, r: 0.0210, e: 0.40, snd: 'shellcase', v: 0.5, w: 15, cool: 1.6},     // стакан ракеты «Роя»
   cell: {i: 3, L: 0.190, r: 0.0370, e: 0.32, snd: 'cellcase', v: 1.0, w: 7, cool: 0.7},      // пустая батарея плазменной пушки
+  hull: {i: 5, L: 0.96, r: 0.33, e: 0.28, snd: 'barrelhit', v: 1.0, w: 4, cool: 0.35},      // корпус взорванной бочки
   small: {i: 4, L: 0.044, r: 0.0100, e: 0.45, snd: 'brass', v: 0.4, w: 22, cool: 1.6},      // ячейка пистолета
 };
 export function makeCasings(G){

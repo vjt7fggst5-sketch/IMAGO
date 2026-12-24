@@ -71,18 +71,18 @@ export function castEnemies(G, o, d, maxT, r = 0){
 export function raySphere(o, d, c, r){ const x = o[0] - c[0], y = o[1] - c[1], z = o[2] - c[2], b = x * d[0] + y * d[1] + z * d[2], q = x * x + y * y + z * z - r * r; if (q <= 0) return 0; const h = b * b - q; return h < 0 || b > 0 ? -1 : -b - Math.sqrt(h); }
 /** Выстрел-луч: первое, во что попал. {t, p, n, e?, vol?, shot?, wall?, world} */
 export function hitscan(G, o, d, maxT, r = 0){
-  const w = G.rays.ray(o, d, maxT), W = w ? {t: w.t, p: w.p.slice(), n: w.n.slice(), world: true, wall: w.idx >= G.rays.W.n ? G.walls.find(q => q.slot === w.idx - G.rays.W.n) || null : null} : null;
+  const w = G.rays.ray(o, d, maxT), W = w ? {t: w.t, p: w.p.slice(), n: w.n.slice(), world: true, wall: w.idx >= G.rays.W.n ? G.wallAt(w.idx - G.rays.W.n) : null} : null;
   const L = castEnemies(G, o, d, W ? W.t : maxT, r); return L.length ? L[0] : W;
 }
 /** Нанести урон тому, что вернул hitscan. */
 export function strike(G, h, amount, d, kind = 'bullet', precise = false){
-  const H = {amount, point: h.p, dir: d, kind, precise}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else return false; return true;
+  const H = {amount, point: h.p, dir: d, kind, precise}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else { if (h.world && G.city) G.city.hit(h.p, h.n || [0, 1, 0], amount, kind, d); return false; } return true;
 }
 /** Взрыв: урон всем в радиусе (к краю слабеет до edge). Возвращает, скольких задел. */
 export function blast(G, p, R, dmg, o = {}){
   let n = 0; for (const e of G.enemies.slice()){ if (e.dead || e.gone || e === o.skip) continue; const c = e.center, v = sub(c, p), l = Math.max(0, len(v) - e.radius); if (l > R || (o.los !== false && !G.rays.clear(add(p, UP, 0.15), c))) continue; const d = norm(v); n++;
     e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast'}, 1, e === o.weak); }
-  if (G.shells) G.shells.push(p, R * 1.3, 5 + Math.min(5, dmg / 40));
+  if (G.city) G.city.blast(p, R, dmg); if (G.shells) G.shells.push(p, R * 1.3, 5 + Math.min(5, dmg / 40));
   for (const w of G.walls.slice()) if (len(sub(w.p, p)) < R + 2) w.hit({amount: dmg, point: w.p, dir: UP, kind: 'blast'});
   for (const s of G.shots) if (s.shootHp > 0 && len(sub(s.p, p)) < R) s.hit({amount: 999});
   return n;
@@ -102,7 +102,7 @@ export class Shot {
     this.p = p1; if (this.t > this.life || p1[1] < -60) this.explode(p1, UP, false);
   }
   explode(at, n, hero){
-    if (this.dead) return; this.dead = true; const G = this.G, h = G.hero, p = at.slice(), sd = Math.random() * 90, C = this.pal;
+    if (this.dead) return; this.dead = true; const G = this.G, h = G.hero, p = at.slice(), sd = Math.random() * 90, C = this.pal; if (G.city && !hero) G.city.blast(p, this.splash > 0 ? this.splash * 0.8 : 0.7, this.dmg);
     if (this.splash > 0){
       if (!hero && len(sub(h.chest, p)) < this.splash + 0.5 && G.rays.clear(add(p, n, 0.3), h.chest)) h.damage(this.dmg * 0.6, p, this.knock); const R = this.splash;
       G.fx.play(1.3, (b, t) => E.slam(b, p, t, R, 0.28, sd, PAL.ember, 0.8)); G.gore.puff(p, 0.8, R * 2.2, [0.35, 0.3, 0.28], 0.6, 0.9, [0, 0.8, 0]); G.sfx.play('rockhit', p, 1, range(0.9, 1.1));
@@ -113,8 +113,8 @@ export class Shot {
 
 // ---------------------------------------------------------------- волна по полу
 export class Shockwave {
-  constructor(G, p, speed, max, dmg, knock = 9){ this.G = G; this.p = p.slice(); this.speed = speed; this.max = max; this.dmg = dmg; this.knock = knock; this.r = 0.6; this.done = false; this.dead = false; G.waves2.push(this);
-    const life = max / speed, sd = Math.random() * 90, size = clamp(max / 14, 0.8, 1.7), q = this.p; G.fx.play(life + 0.9, (b, t) => E.slam(b, q, t, max, life, sd, PAL.ember, size)); G.sfx.play('groundslam', p, 1, range(0.94, 1.05)); const d = len(sub(G.hero.feet, p)); if (d < 25) G.hero.addShake(0.45 * (1 - d / 25)); }
+  constructor(G, p, speed, max, dmg, knock = 9, pal = PAL.ember){ this.G = G; this.p = p.slice(); this.speed = speed; this.max = max; this.dmg = dmg; this.knock = knock; this.r = 0.6; this.done = false; this.dead = false; G.waves2.push(this);
+    const life = max / speed, sd = Math.random() * 90, size = clamp(max / 14, 0.8, 1.7), q = this.p; G.fx.play(life + 0.9, (b, t) => E.slam(b, q, t, max, life, sd, pal, size)); G.sfx.play('groundslam', p, 1, range(0.94, 1.05)); const d = len(sub(G.hero.feet, p)); if (d < 25) G.hero.addShake(0.45 * (1 - d / 25)); }
   tick(dt){ const h = this.G.hero, r0 = this.r; this.r += this.speed * dt; if (!this.done && h.alive){ const d = sub(h.feet, this.p), l = flat(d); if (l >= r0 - 0.7 && l <= this.r + 0.3 && d[1] > -0.8 && d[1] < 0.8) this.done = h.damage(this.dmg, this.p, this.knock) || this.done; } if (this.r >= this.max) this.dead = true; }
 }
 
