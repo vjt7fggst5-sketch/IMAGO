@@ -12,11 +12,11 @@ const VERT = `
   }`;
 const FRAG = (FOG, LIVE) => `
   uniform sampler2D uSmog, uGrain; uniform vec3 uFogC, uSun, uSunC; uniform float uDens, uTime, uPx;
-  varying vec3 vW; varying float vD; varying vec2 vQ; varying vec3 vLt; varying vec3 vX, vY; flat varying vec4 fB, fK; flat varying vec2 fS;
+  varying vec3 vW; varying vec2 vQ; varying vec3 vLt; varying vec3 vX, vY; flat varying vec4 fB, fK; flat varying vec2 fS;
   ${FOG} ${LIVE} ${PROBE_GLSL}
   float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
   void main(){
-    float kind = fK.x, st = fK.y, sd = fK.z, broke = fB.x; vec3 e = -vW / vD, X = normalize(vX), Y0 = normalize(vY), n = normalize(cross(X, Y0)), Y = cross(n, X); float face = dot(n, e) < 0.0 ? -1.0 : 1.0;
+    float vD = length(vW), kind = fK.x, st = fK.y, sd = fK.z, broke = fB.x; vec3 e = -vW / vD, X = normalize(vX), Y0 = normalize(vY), n = normalize(cross(X, Y0)), Y = cross(n, X); float face = dot(n, e) < 0.0 ? -1.0 : 1.0;
     float fp = vD * uPx / max(0.25, abs(dot(e, n))); vec2 S = fS;
     if (broke > 0.0) discard;      // разбито: дальше куски (frac.js)
     vec3 N2 = n * face; float bul = kind > 1.5 ? 0.30 : kind > 0.5 ? 0.46 : 0.0;      // гнутое стекло машин и кабины: отражение едет по кривизне

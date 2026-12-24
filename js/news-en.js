@@ -1,11 +1,15 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.2.2', date: '24 December 2026', items: [
+    'City screens: neon signs only, no news and no ads.',
+    'The panel looks real: backlight, bezel, red, green and blue dots up close.',
+  ]},
   {v: '3.2.1', date: '24 December 2026', items: [
     'Screens: fixed a possible picture glitch on iPhone.',
     'Quarantine plates on the houses are now TVs too.',
   ]},
   {v: '3.2.0', date: '24 December 2026', items: [
-    'Every screen in the city is now a real TV: thin, curved, with live programmes, depth behind the glass and a news ticker.',
+    'Every screen in the city is now a real TV: thin, curved, with pixels you can see up close.',
     'TVs can be smashed: cracks, coloured lines, then the screen dies.',
     'Windows break piece by piece: first cracks and a bullet hole, then shards drop out one by one.',
     'Window cracks are redrawn at the same quality as the cockpit glass.',
