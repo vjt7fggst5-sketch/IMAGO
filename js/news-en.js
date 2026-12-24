@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.1.2', date: '24 December 2026', items: [
+    'Graphics: “Sharpness and smoothness” is now simply “Sharpness”',
+  ]},
   {v: '3.1.1', date: '24 December 2026', items: [
     'The “Straight to the Shepherd” button is now simply “Shepherd”',
   ]},
