@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.0.1', date: '24 December 2026', items: [
+    'A boulder that hits you no longer covers the screen with smoke, so you can see the next one and dodge',
+  ]},
   {v: '3.0.0', date: '24 December 2026', items: [
     'All 15 weapons repainted: real metal, worn edges, scratches, bolts, plates. The city around you reflects in the metal. Squall, Millstones and Swarm are rebuilt from scratch',
     'Shell casings: every weapon has its own, they fly out, tumble, ring on the floor and fade away',

@@ -356,14 +356,14 @@ export function burst(b, p, dir, t, r, C, seed = 1){         // запуск и�
 }
 
 // ---------------------------------------------------------------- УДАР ОБ ПОЛ (Агнец, удар вниз героя): трещины, вал пыли, огонь из щелей, камешки. R — докуда идёт волна
-export function slam(b, p, t, R, dur, seed = 1, C = PAL.ember, size = 1){
+export function slam(b, p, t, R, dur, seed = 1, C = PAL.ember, size = 1, own = false){      // own — у самых глаз героя: без вспышки и клубов, чтобы не слепило
   if (t < 0 || t > dur + 1.1) return; const [A, B] = C, u = t / dur, g = y => [p[0], p[1] + y, p[2]];
   b.decal(g(0.02), 2.6 * size, K.CRACK, cl(t / (dur + 0.9)), 0.25 + rnd(seed) * 0.4, 1.0, A, B, 0.9); b.decal(g(0.03), 3.0 * size, K.GLOW, 0, 0, 0.8 * Math.pow(1 - cl(t / 0.8), 2), B, B);
-  if (u < 1){ const r = Math.max(0.3, R * u); b.decal(g(0.05), r / 0.86, K.RING, u * u, rnd(seed), 1.35, A, B, cl(r / 5)); dust(b, p, r * 0.97, u, seed, Math.round(cl(R * 3.6, 16, 40)), 0.52 * size, 0.62); dust(b, p, r * 0.62, cl(u * 1.15), seed + 3, Math.round(cl(R * 2, 10, 22)), 0.42 * size, 0.45); b.bend(g(0.4 * size), 2 * r + 1.2, WAVE, u, 0.10); }
-  if (t < 0.26){ const k = t / 0.26; star(b, g(0.35), (3.1 + 1.5 * k) * size, k, seed, 1.35, C); b.sprite(g(0.3), 5.5 * size, K.GLOW, 0, 0, 1.4 * (1 - k), A, B); } fire(b, g(0.1), t, 0.6, seed + 77, 7, 1.15 * size, C, 1.3 * size);
-  for (let i = 0; i < 7; i++){ const a = i / 7 * TAU + rnd(seed + i) * 0.7, l = (0.5 + 1.2 * rnd(seed + i * 3)) * size, q = cl((t - 0.05 * i * rnd(seed + i * 5)) / 0.55); if (q > 0 && q < 1) b.sprite([p[0] + Math.cos(a) * l, p[1] + (0.12 + 0.75 * q) * size, p[2] + Math.sin(a) * l], (0.55 + 0.6 * q) * size, K.FIRE, 0.10 + 0.90 * q, rnd(seed + i), 0.95, A, B, 0.8, (rnd(i) - 0.5) * 1.5); }      // пламя вырывается из трещин
+  if (u < 1){ const r = Math.max(0.3, R * u); b.decal(g(0.05), r / 0.86, K.RING, u * u, rnd(seed), 1.35, A, B, cl(r / 5)); dust(b, p, r * 0.97, u, seed, Math.round(cl(R * 3.6, 16, 40)), 0.52 * size, 0.62); if (!own) dust(b, p, r * 0.62, cl(u * 1.15), seed + 3, Math.round(cl(R * 2, 10, 22)), 0.42 * size, 0.45); b.bend(g(0.4 * size), 2 * r + 1.2, WAVE, u, 0.10); }
+  if (t < 0.26 && !own){ const k = t / 0.26; star(b, g(0.35), (3.1 + 1.5 * k) * size, k, seed, 1.35, C); b.sprite(g(0.3), 5.5 * size, K.GLOW, 0, 0, 1.4 * (1 - k), A, B); } if (!own) fire(b, g(0.1), t, 0.6, seed + 77, 7, 1.15 * size, C, 1.3 * size);
+  for (let i = 0; i < 7; i++){ const a = i / 7 * TAU + rnd(seed + i) * 0.7, l = (0.5 + 1.2 * rnd(seed + i * 3)) * size * (own ? 1.8 : 1), q = cl((t - 0.05 * i * rnd(seed + i * 5)) / 0.55); if (q > 0 && q < 1) b.sprite([p[0] + Math.cos(a) * l, p[1] + (0.12 + 0.75 * q) * size, p[2] + Math.sin(a) * l], (0.55 + 0.6 * q) * size, K.FIRE, 0.10 + 0.90 * q, rnd(seed + i), 0.95, A, B, 0.8, (rnd(i) - 0.5) * 1.5); }      // пламя вырывается из трещин
   for (let i = 0; i < 16; i++){ const d = norm(add(sph(seed + 41, i), [0, 1, 0], 1.3)), v = (3.2 + 4.2 * rnd(seed + i * 2.2)) * Math.sqrt(size), q = add(add(p, d, v * t), [0, -1, 0], 6.5 * t * t), z = (0.035 + 0.055 * rnd(seed + i * 3.9)) * size, a = t * (6 + 9 * rnd(seed + i)), c = Math.cos(a), s = Math.sin(a); if (q[1] < p[1] || t > 1.1) continue; b.mesh(OCTA, x => [q[0] + (x[0] * c - x[1] * s) * z, q[1] + (x[0] * s + x[1] * c) * z, q[2] + x[2] * z * 1.4], K.CRYSTAL, 0, rnd(i), 0.12, [0.62, 0.56, 0.52], [0.24, 0.21, 0.20], 1); }      // камешки
-  sparks(b, g(0.1), [0, 1, 0], t, 0.9, seed, 34, 8 * size, C, 0.9, 12, 0.021, p[1]); embers(b, g(0.1), t, 1.3, seed + 13, 12, 1.5 * size, C, 1.3); smoke(b, p, t, 1.5, seed + 3, 11, 1.05 * size, PAL.dust, 0.62, 2.0);
+  sparks(b, g(0.1), [0, 1, 0], t, 0.9, seed, 34, 8 * size, C, 0.9, 12, 0.021, p[1]); embers(b, g(0.1), t, 1.3, seed + 13, 12, 1.5 * size, C, 1.3); if (!own) smoke(b, p, t, 1.5, seed + 3, 11, 1.05 * size, PAL.dust, 0.62, 2.0);
 }
 
 // ---------------------------------------------------------------- ДУЛО: вспышка и языки пламени вперёд (t 0…0.06)
