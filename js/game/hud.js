@@ -27,7 +27,7 @@ export function makeHud(root, coarse){
   function fit(W, Hh){
     const cs = getComputedStyle(probe), ins = coarse ? {t: Hh > W ? parseFloat(cs.height) || 0 : 0, l: parseFloat(cs.width) || 0, r: parseFloat(cs.paddingRight) || 0} : {t: 0, l: 0, r: 0}, k = [W, Hh, ins.t, ins.l, ins.r, !!hud.ck, !!hud.dials].join(); if (k === size) return; size = k; L = layout(W, Hh, coarse, ins); if (hud.ck) hud.ck.fit(L);
     if (hud.dials){ hud.dials.fit(L); D.skip = 0; }
-    const b = L.screens.btn; if (b){ const r = L.wide ? b.r : 17, y = L.wide ? b.y : L.brow + 26; pz.style.cssText = `left:${(b.x - r).toFixed(1)}px;top:${(y - r).toFixed(1)}px;width:${(r * 2).toFixed(1)}px;height:${(r * 2).toFixed(1)}px`; }
+    const b = L.screens.btn; if (b){ const r = L.wide ? b.r : 17, y = L.wide ? b.y : L.brow + 26, d = window.devicePixelRatio || 1, px = v => Math.max(1, Math.round(v * d)) / d, q = L.wide ? [px(r * 0.30), px(r * 0.94), px(r * 0.30)] : [4, 13, 4]; pz.style.cssText = `left:${(b.x - r).toFixed(2)}px;top:${(y - r).toFixed(2)}px;width:${(r * 2).toFixed(2)}px;height:${(r * 2).toFixed(2)}px;--pw:${q[0]}px;--ph:${q[1]}px;gap:${q[2]}px`; }      // значок целыми точками экрана: обе палочки одинаковые
     H.classList.toggle('wide', L.wide); H.classList.toggle('mob', coarse); for (const [n, v] of [['--brow', L.brow], ['--low', L.low], ['--u', L.u]]) H.style.setProperty(n, v.toFixed(3) + 'px'); wheel.fit(W, Hh);
   }
   // состояние приборов: кровь — пружинка (плещется от поворотов, прыжков и ударов), вспышки «готово», пульс

@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '2.8.2';
+const VERSION = '2.8.3';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -9,15 +9,15 @@ const KEEP = [SHELL, DATA, CDN];
 const REVS = {
  "arena/atlas.webp": "9585125c400f",
  "arena/atlas_en.webp": "e7f2cde41d3a",
- "arena/boxes.bin": "125636257c13",
+ "arena/boxes.bin": "1dc4e680a972",
  "arena/emis.png": "2df7c10f3676",
  "arena/emis_en.png": "08029f3f0b62",
- "arena/map.jpg": "5f597e552cec",
- "arena/mesh.bin": "28eed1635c7c",
- "arena/meta.json": "4992fe4ce6f3",
+ "arena/map.jpg": "100a6801341e",
+ "arena/mesh.bin": "44d188b60db8",
+ "arena/meta.json": "fd6de9b1b790",
  "arena/nav.bin": "eebea4056fc2",
- "arena/spawn.txt": "a5a12c662327",
- "arena/under.bin": "d680c538b770",
+ "arena/spawn.txt": "323196759efb",
+ "arena/under.bin": "8c7866ede607",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",
