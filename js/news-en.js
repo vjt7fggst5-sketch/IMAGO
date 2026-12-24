@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.1.0', date: '24 December 2026', items: [
+    'Buildings you can enter and the Council Hall now have clear glass: you see through it, and it cracks and breaks from bullets, blasts and jumping through',
+    'Cars are rebuilt: new shape and front, four rotors, a cabin with seats, glossy paint, clear glass',
+    'The shuttle is rebuilt: hull, cockpit, wings, engines. You enter through a breach in the side with a ramp, and you can walk inside',
+    'The fallen tower has new windows on top, with rooms behind the glass',
+    'Council Hall: columns no longer cover the windows, the round emblem sits above the main door, a second one is inside',
+  ]},
   {v: '3.0.1', date: '24 December 2026', items: [
     'A boulder that hits you no longer covers the screen with smoke, so you can see the next one and dodge',
   ]},

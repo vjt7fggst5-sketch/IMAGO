@@ -12,3 +12,15 @@ export function listPanes(w){
   }
   return out;
 }
+/** Разбор arena/glass.bin — прозрачные стёкла (clear.js): c — середина, q — углы, e — углы в плоскости стекла, u, v, n — оси, kind — вид, st — состояние. */
+export function parseGlass(b){
+  const dv = new DataView(b), n = dv.getUint32(4, true); let o = 8; const P = new Float32Array(b.slice(o, o += n * 48)), L = new Uint8Array(b.slice(o, o += n * 12)), kind = new Uint8Array(b.slice(o, o += n)), st = new Uint8Array(b.slice(o, o += n)), ob = new Uint16Array(b.slice(o, o += n * 2)), out = [];
+  for (let i = 0; i < n; i++){
+    const c = [0, 1, 2, 3].map(k => [P[i * 12 + k * 3], P[i * 12 + k * 3 + 1], P[i * 12 + k * 3 + 2]]), mid = [0, 1, 2].map(k => (c[0][k] + c[1][k] + c[2][k] + c[3][k]) / 4), d = (a, b_) => a.map((x, k) => x - b_[k]), len = v => Math.hypot(...v);
+    const U = [0, 1, 2].map(k => (c[3][k] - c[0][k] + c[2][k] - c[1][k]) / 2), V = [0, 1, 2].map(k => (c[1][k] - c[0][k] + c[2][k] - c[3][k]) / 2), w = len(U), h = len(V), u = U.map(x => x / w); let v = V.map(x => x / h); const nn = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], nl = len(nn), N = nn.map(x => x / nl);
+    v = [N[2] * u[1] - N[1] * u[2], N[0] * u[2] - N[2] * u[0], N[1] * u[0] - N[0] * u[1]];      // v ровно поперёк u
+    const e = c.map(q => { const r = d(q, mid); return [r[0] * u[0] + r[1] * u[1] + r[2] * u[2], r[0] * v[0] + r[1] * v[1] + r[2] * v[2]]; });
+    out.push({id: i, clear: true, c: mid, q: c, e, u, v, n: N, w, h, st: st[i], kind: kind[i], ob: ob[i], b: st[i] === 1 ? 1 : 0, light: [0, 1, 2, 3].map(k => [L[i * 12 + k * 3], L[i * 12 + k * 3 + 1], L[i * 12 + k * 3 + 2]])});
+  }
+  return out;
+}

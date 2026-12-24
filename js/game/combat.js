@@ -99,6 +99,7 @@ export class Shot {
     this.v[1] -= this.g * dt; const p0 = this.p, p1 = add(p0, this.v, dt), d = sub(p1, p0), l = len(d);
     if (h.alive){ const f = h.feet, a = add(f, UP, 0.4), b = add(f, UP, Math.max(0.45, h.height - 0.3)); if (segSegDist(p0, p1, a, b) < this.r + 0.45 && G.rays.clear(p0, [f[0], Math.min(b[1], Math.max(a[1], p0[1])), f[2]]) && h.damage(this.dmg, add(p0, norm(this.v), -2), this.knock)){ this.explode(p1, norm(this.v).map(x => -x), true); return; } }
     if (l > 1e-4){ const u = d.map(x => x / l), f = G.rays.ray(p0, u, l, this.r * 0.6), F = f ? {t: f.t, p: f.p.slice(), n: f.n.slice()} : null, z = G.rays.ray(p0, u, l), w = z && (!F || z.t < F.t) ? z : F; if (w){ const n = w.n.slice(), q = add(w.p, n, 0.1); this.explode(q, n, false); return; } }      // толстый луч не видит стену, в которой начался, — поэтому ещё и тонкий
+    if (G.city && l > 1e-4) G.city.through(p0, d.map(x => x / l), l);
     this.p = p1; if (this.t > this.life || p1[1] < -60) this.explode(p1, UP, false);
   }
   explode(at, n, hero){

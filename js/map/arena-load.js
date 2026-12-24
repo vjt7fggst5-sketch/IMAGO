@@ -70,7 +70,7 @@ export async function inflate(buf) {
   return gunzip(buf);
 }
 
-export const NEAR = 4, FAR = 8, VIEWER = 2, CUT = 16;      // CUT — решётка со сквозными дырами
+export const NEAR = 4, FAR = 8, VIEWER = 2, CUT = 16, GLOSS = 32;      // CUT — решётка со сквозными дырами, GLOSS — краска, хром и стекловидный корпус со своими нормалями (gloss.js)
 
 // Сетка IMA2 (пишет arena/kit.py export). Возвращает { chunks: [{ flags, nQuads, origin, scale, cell, min, max, pos Uint16 x4, uv Uint16 x2 (0…1), light Uint8 x4 (0…1) }], maxQuads }.
 // Настоящее место вершины = origin + pos * scale (уже с перевёрнутой z).
@@ -84,6 +84,9 @@ export function parseMesh(buf) {
   const wide = d => { const b = o; o += N * d * 2; return (i, k) => { const j = b + k * N + i, z = U[j] | U[j + N * d] << 8; return (z >> 1) ^ -(z & 1); }; };
   const slim = d => { const b = o; o += N * d; return b; };
   const p = [wide(3), wide(3), wide(3), wide(3)], u = [wide(2), wide(2), wide(2), wide(2)], c = [slim(3), slim(3), slim(3), slim(3)];
+  // хвост: у блестящих граней — нормали четырёх углов (восьмигранник, 2 × 16 бит), материал и своя краска
+  let gN = 0, gA = 0, gM = 0, gT = 0, gi = 0;
+  if (o < buf.byteLength && String.fromCharCode(U[o], U[o + 1], U[o + 2], U[o + 3]) === 'GLSS') { gN = dv.getUint32(o + 4, true); gA = o + 8; gM = gA + gN * 16; gT = gM + gN; o = gT + gN * 3; }
   if (o !== buf.byteLength) throw new Error('arena mesh: длина файла не сходится');
   const chunks = []; let q0 = 0, mx = 0;
   for (const h of H) {
@@ -105,7 +108,10 @@ export function parseMesh(buf) {
       for (let k = 0; k < 3; k++) { const t = k * N + j, wrap = k ? s8 : v => v & 255; const a = A[k] = wrap(A[k] + U[c[0] + t]), d1 = U[c[1] + t], d3 = U[c[2] + t]; V[k] = a; V[3 + k] = wrap(a + d1); V[6 + k] = wrap(a + d1 + d3 + U[c[3] + t]); V[9 + k] = wrap(a + d3); }
       for (let v = 0; v < 4; v++) { const y = V[v * 3] * 2, co = V[v * 3 + 1] * 2, cg = V[v * 3 + 2] * 2, t = y - cg, g = y + cg, r = t + co, b = t - co, e = w + v * 4; light[e] = r < 0 ? 0 : r > 255 ? 255 : r; light[e + 1] = g < 0 ? 0 : g > 255 ? 255 : g; light[e + 2] = b < 0 ? 0 : b > 255 ? 255 : b; light[e + 3] = 255; }
     }
-    chunks.push({ flags: h.flags, nQuads: n, origin: [h.org[0], h.org[1], -h.org[2] - 65535 * h.sc], scale: h.sc, cell: h.cell, min: [h.lo[0], h.lo[1], -h.hi[2]], max: [h.hi[0], h.hi[1], -h.lo[2]], pos, uv, light }); q0 += n;
+    let nrm = null, tint = null;
+    if (h.flags & GLOSS) { nrm = new Int16Array(n * 8); tint = new Uint8Array(n * 16);
+      for (let i = 0; i < n; i++, gi++) for (let v = 0; v < 4; v++) { const e = (i * 4 + v) * 4; for (let k = 0; k < 2; k++) nrm[(i * 4 + v) * 2 + k] = dv.getInt16(gA + ((v * 2 + k) * gN + gi) * 2, true); for (let k = 0; k < 3; k++) tint[e + k] = U[gT + k * gN + gi]; tint[e + 3] = U[gM + gi]; } }
+    chunks.push({ nrm, tint, flags: h.flags, nQuads: n, origin: [h.org[0], h.org[1], -h.org[2] - 65535 * h.sc], scale: h.sc, cell: h.cell, min: [h.lo[0], h.lo[1], -h.hi[2]], max: [h.hi[0], h.hi[1], -h.lo[2]], pos, uv, light }); q0 += n;
   }
   return { chunks, maxQuads: mx };
 }
