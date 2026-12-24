@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.1.1', date: '24 December 2026', items: [
+    'The “Straight to the Shepherd” button is now simply “Shepherd”',
+  ]},
   {v: '3.1.0', date: '24 December 2026', items: [
     'Buildings you can enter and the Council Hall now have clear glass: you see through it, and it cracks and breaks from bullets, blasts and jumping through',
     'Cars are rebuilt: new shape and front, four rotors, a cabin with seats, glossy paint, clear glass',
