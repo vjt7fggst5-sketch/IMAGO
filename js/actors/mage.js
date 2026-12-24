@@ -9,47 +9,18 @@ import {A, BONES, stance, walk, lightning, wall, heal, fist} from '../anim/mage-
 import {loadModel, fetchBuffer, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
 import * as E from '../fx/energy.js';
 import {makeLayer, V} from '../fx/layer.js';
-const wallTexUrl = 'models/mage-wall.jpg';
+import {slabGeo, marbleTex, slabFrag, SLAB_VERT} from '../map/marble.js';
 
 const DUR = {lightning: A.LIGHTNING_T, wall: A.WALL_T, heal: A.HEAL_T, fist: A.FIST_T};
 const HIT = {lightning: A.LIGHTNING_HIT, wall: A.WALL_HIT, fist: A.FIST_HIT};
-const WALL_W = 3.4, WALL_H = 2.5, WALL_D = 0.55;
+const WALL_H = 2.46;
 
-// мраморная стена: гранёная плита; текстура — куски мрамора самих персонажей (без мяса), развёртка по граням
-// в метрах (одинаковая плотность на лице и торцах), свет «запечён» в цвета граней, как у моделей
+// мраморная стена: та же плита, что и в бою (js/map/marble.js), чуть меньше
+const SLAB_K = 0.82;
 function makeWall(){
-  const geo = new THREE.BoxGeometry(WALL_W, WALL_H, WALL_D, 6, 4, 1).toNonIndexed();
-  const pos = geo.getAttribute('position');
-  const rnd = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.71) * 43758.5; return s - Math.floor(s); };
-  for (let i = 0; i < pos.count; i++){
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const k = 0.07;
-    pos.setXYZ(i, x + (rnd(x, y, z) - 0.5) * k, y + (rnd(y, z, x) - 0.5) * k * (y > 1.2 ? 2.2 : 1), z + (rnd(z, x, y) - 0.5) * k);
-  }
-  const col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2), L = new THREE.Vector3(-0.4, 0.75, 0.55).normalize();
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  const SU = 1 / WALL_W, SV = 1 / (WALL_W * 0.75);           // текстура 4:3 на ширину стены
-  for (let i = 0; i < pos.count; i += 3){
-    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
-    const v = (0.7 + 0.32 * Math.max(0, n.dot(L))) * (0.95 + 0.05 * rnd(a.x, a.y, a.z));
-    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
-    for (let j = 0; j < 3; j++){
-      const k = i + j, x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
-      col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = v;
-      let u, w;
-      if (az >= ax && az >= ay){ u = x * SU + 0.5; w = y * SV + 0.5; if (n.z < 0) u = 1 - u; }          // лицо и спина
-      else if (ax >= ay){ u = z * SU + 0.5 + (n.x > 0 ? 0.13 : 0.31); w = y * SV + 0.5; }              // торцы
-      else { u = x * SU + 0.5; w = z * SV + 0.18; }                                                       // верх и низ
-      uv[k * 2] = u; uv[k * 2 + 1] = w;
-    }
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const tex = new THREE.TextureLoader().load(wallTexUrl);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map: tex, vertexColors: true}));
-  m.visible = false;
+  const V3 = (x, y, z) => ({value: new THREE.Vector3(x, y, z)}), m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({uniforms: {uStone: {value: marbleTex()}, uSun: {value: new THREE.Vector3(-0.42, 0.70, 0.58).normalize()}, uSunC: V3(0.62, 0.57, 0.52), uSkyC: V3(0.52, 0.54, 0.60), uGndC: V3(0.13, 0.12, 0.13), uHorC: V3(0.36, 0.34, 0.37), uAmbK: {value: 0.92}, uBase: {value: 0}}, vertexShader: SLAB_VERT, fragmentShader: slabFrag('', '1.0', 'vec3(0.0)', 'c')}));
+  m.scale.setScalar(SLAB_K); m.visible = false; m.frustumCulled = false; fetchBuffer('models/mage-wall.bin').then(b => { m.geometry = slabGeo(b); }).catch(() => {});
+  m.onBeforeRender = (r, s, cam) => { m.material.uniforms.uBase.value = -cam.matrixWorld.elements[13]; m.material.uniformsNeedUpdate = true; };
   return m;
 }
 

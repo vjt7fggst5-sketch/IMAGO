@@ -41,7 +41,7 @@ export function makeGore(rays, big = true){
     /** Кровь прямо на стену за раной (выстрел навылет) — если стена близко. */
     behind(p, d, size, max = 5){ const h = rays.ray(p, d, max); if (h) g.mark(h.p, h.n, size * (0.7 + 0.6 * rnd()) * (1 - h.t / max * 0.4), 0, g.time + h.t / 30, 1.15); },
     /** Мясо или мрамор: kind 0 — мясо, 1 — мрамор, 2 — кость. */
-    gib(p, v, size, kind){ if (gibs.length >= MAXG) gibs.shift(); const q = {kind, size, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 : 9) + rnd() * 4, ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
+    gib(p, v, size, kind, slab = 0){ if (gibs.length >= MAXG) gibs.shift(); const q = {kind, size, slab, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 : 9) + rnd() * 4, ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
     /** Орган, мышца, кость или осколок скорлупы (имя формы — anatomy.js). */
     organ(name, p, v, scale, soft){ if (gibs.length >= MAXG) gibs.shift(); const size = SIZE[name] * scale * (0.88 + 0.24 * rnd()), q = {kind: soft ? 0 : 1, o: name, soft, size, shape: 0, seed: rnd() * 60, p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + KEEP * (0.8 + 0.5 * rnd()), ax: norm(ball()), w: 3 + rnd() * 9, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, Q: [0, 0, 0, 1], sq: 1, trail: soft ? g.time + 0.05 : g.time + 0.1}; q.a = q.a0; next(q); gibs.push(q); },
     /** Каждый кадр: только куски — у них отскоки. */

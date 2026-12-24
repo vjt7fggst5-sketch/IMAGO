@@ -21,7 +21,7 @@ function buildHome(){
   for (const id of ORDER){
     const b = BEASTS[id], boss = id === 'hive';
     const a = document.createElement('a');
-    a.className = 'card' + (boss ? ' wide boss' : '');
+    a.className = 'card' + (boss ? ' boss' : '');
     a.href = '#b/' + id;
     a.innerHTML = '<img alt="" loading="lazy" width="600" height="780"><div class="ct"><span class="kicker"></span><h4></h4></div>';
     a.querySelector('img').src = b.img;

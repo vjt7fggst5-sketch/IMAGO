@@ -47,7 +47,7 @@ export async function makeCockpit(renderer, touch, neon = []){
   const side = (o, col, k, f, r) => { const F = Math.max(0, f), a = F * F * k, b = Math.max(0, -r) * k, c = Math.max(0, r) * k; for (let j = 0; j < 3; j++){ o.F[j] += col[j] * a; o.L[j] += col[j] * b; o.R[j] += col[j] * c; } };
   const pw = q => { const t = s.boot - q; return t < 0 ? 0 : t > 0.42 ? 1 : Math.sin(t * 95) > -0.2 ? 0.35 + t * 1.4 : 0.06; };
   return {
-    visible: true, U, boot(){ s.boot = 0; }, power: q => pw(q),
+    visible: true, U, boot(){ s.boot = 0; }, light: {front: U.uFront.value, sky: U.uSky.value, get sun(){ return s.sun; }}, power: q => pw(q),
     fit(L){
       const n = L.Q.length, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), am = new Float32Array(n * 4), idx = new Uint16Array(n * 6);
       L.Q.forEach((q, i) => { const [x0, y0, x1, y1] = q.r, [sx, sy, sw, sh] = q.s, a = (sx + 0.25) / D.w, b = (sx + sw - 0.25) / D.w, v0 = sy / D.h, v1 = (sy + sh) / D.h; pos.set([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0], i * 12); uv.set(q.m ? [b, v0, a, v0, a, v1, b, v1] : [a, v0, b, v0, b, v1, a, v1], i * 8); am.fill(q.m, i * 4, i * 4 + 4); idx.set([0, 1, 2, 0, 2, 3].map(k => k + i * 4), i * 6); });

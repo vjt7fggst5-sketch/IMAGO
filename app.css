@@ -65,8 +65,6 @@ button{font:inherit;color:inherit}
 .card .ct{position:absolute;left:12px;right:10px;bottom:11px;z-index:1}
 .card h4{margin:0;font-size:18px;font-weight:800}
 .card .kicker{font-size:10.5px}
-.card.wide{grid-column:1/-1;aspect-ratio:16/10}
-.card.wide img{object-position:50% 30%}
 .card.boss .kicker{color:#ff6a4f}
 .home-foot{padding:26px 20px calc(30px + var(--bot));color:var(--faint);font-size:13px;text-align:center}
 .home-foot p{margin:8px 0 0}

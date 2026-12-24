@@ -31,11 +31,12 @@ export const TUNE = tr([
     ['far', 'Мелочи видны на', 'Болты, решётки, карнизы. Дальше — упрощённые', 'S', 24, 240, 6, v => v >= 240 ? T('весь город') : Math.round(v) + T(' м')],
     ['grain', 'Зерно поверхностей', 'Царапины и поры вблизи', 'B', ON],
     ['ash', 'Пепел и искры', '', 'S', 0, 2, 0.1, pct]]],
-  ['Кровь', [
+  ['Кровь и стекло', [
     ['blood', 'Сколько крови', '', 'S', 0.2, 2, 0.1, pct],
     ['gibs', 'Органов и кусков разом', '', 'B', [['60', 60], ['150', 150], ['300', 300], ['600', 600]]],
     ['keep', 'Сколько лежат', '', 'B', [['10 с', 10], ['30 с', 30], ['2 мин', 120], ['Весь бой', 3600]]],
-    ['lens', 'Кровь на стекле', '', 'B', ON]]],
+    ['lens', 'Кровь на стекле', '', 'B', ON],
+    ['crack', 'Трещины на стекле', 'От сильного урона. Лечишься — стекло медленно срастается', 'B', ON]]],
   ['Камера', [
     ['fov', 'Угол обзора', 'Больше — шире видно и быстрее кажется бег', 'S', 70, 110, 1, v => Math.round(v) + '°'],
     ['shake', 'Тряска', 'От выстрелов, ударов и взрывов', 'S', 0, 1.5, 0.05, pct],
@@ -43,7 +44,7 @@ export const TUNE = tr([
   ['Цвет', [
     ['bright', 'Яркость', '', 'S', 0.7, 1.5, 0.05, pct], ['contrast', 'Контраст', '', 'S', 0.8, 1.3, 0.05, pct], ['color', 'Сочность', '', 'S', 0, 1.6, 0.05, pct]]],
 ]);
-const BASE = {fx: 1, warp: 1, hold: 1, fps: 0, sharp: 0.25, lens: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
+const BASE = {fx: 1, warp: 1, hold: 1, fps: 0, sharp: 0.25, lens: 1, crack: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
 export const PRESETS = PHONE ? [
   {...BASE, fx: 0.7, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
   {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shq: 4096, shfar: 56, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [

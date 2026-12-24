@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '2.9.0', date: '24 December 2026', items: [
+    'Lose a lot of health at once and the cockpit glass cracks. Shards bend the city behind them, the crack walls catch the sun, and the heaviest hits punch a hole. The frame and gauges stay intact: it is only the glass.',
+    'The crack appears on the side the hit came from and never covers the crosshair. Heal up and it slowly knits back together, from the tips to the centre. You can turn it off in settings: Cracks in the glass.',
+    'New sound: thick glass cracking and crumbs falling.',
+    'The Mage\'s wall is real marble now: white with grey veins, polished, with a rough broken edge. It casts a shadow and shatters into slabs of the same stone.',
+    'The Shepherd\'s card in the bestiary is the same size as the others.',
+  ]},
   {v: '2.8.3', date: '24 December 2026', items: [
     'The pause button sits exactly in the middle of its plate and no longer covers the glowing line',
     'The blue gravity lifts no longer cut into walls and floors: all four were moved — at the station, by the crane, inside the tower and on the canyon bridge',

@@ -3,6 +3,7 @@
 // 2) Кадр: отражения в лужах, свечение вокруг ярких мест, цвет. Лужу помечает шейдер мира: в прозрачности кадра — сколько отражать.
 // Тот же расчёт — в Unity (Resources/ImagoLive.hlsl, ImagoPost.shader, ImagoPuddle.shader). Меняешь здесь — поменяй и там.
 import * as THREE from 'three';
+import {GLASS, glassU} from './glass.js';
 
 export const LAMPS = 16;                                         // мест под лампочки; сколько из них горит — настройка
 // w — точка относительно камеры, n — куда смотрит поверхность
@@ -85,6 +86,7 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   uniform highp sampler2D tD; uniform mat4 uInv; uniform mat4 uProj; uniform mat4 uCam; uniform vec3 uSun; uniform vec3 uSunC; uniform sampler2D uSmog;
   #endif
   varying vec2 vUv;
+  uniform float uKn; ${GLASS}
   float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   #ifdef MIRROR
   vec3 at(vec2 uv, float d){ vec4 p = uInv * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
@@ -112,7 +114,9 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
     #ifdef WARP
     vec2 bend = texture2D(tW, vUv).xy; vec2 bq = min(vUv, 1.0 - vUv); bend *= smoothstep(0.0, 0.07, bq.x) * smoothstep(0.0, 0.07, bq.y); float bl = length(bend); if (bl > 0.045) bend *= 0.045 / bl; uv = clamp(uv + bend, vec2(0.001), vec2(0.999));      // воздух искажён волной или жаром
     #endif
+    Crack kr; bool gl = uKn > 0.5; if (gl){ kr = crack(vUv); uv = clamp(uv + kr.off * vec2(0.5 / uKs.x, 0.5), vec2(0.001), vec2(0.999)); }      // стекло кабины треснуло: осколки сдвигают картинку
     vec4 s = texture2D(tA, uv); vec3 c = s.rgb; if (!(c.r + c.g + c.b < 9999.0)) c = vec3(0.0);
+    if (gl && dot(kr.off, kr.off) > 1e-7){ vec2 dp = kr.off * vec2(0.05 / uKs.x, 0.05); c.r = min(texture2D(tA, clamp(uv + dp, vec2(0.001), vec2(0.999))).r, 60.0); c.b = min(texture2D(tA, clamp(uv - dp, vec2(0.001), vec2(0.999))).b, 60.0); }
     #ifdef WARP
     if (bl > 0.0015){ c.r = texture2D(tA, clamp(uv + bend * 0.07, vec2(0.001), vec2(0.999))).r; c.b = texture2D(tA, clamp(uv - bend * 0.07, vec2(0.001), vec2(0.999))).b; }      // сильный излом чуть расслаивает цвет
     #endif
@@ -133,6 +137,7 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
     #ifdef RAYS
     { float ry = texture2D(tR, uv).r; c = max(c + uRayC * ry * (ry > 0.0 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.9) : 0.55), c * 0.80); }
     #endif
+    if (gl) c = glassShade(c, kr, vUv);
     c += texture2D(tB, vUv).rgb * uBloom;
     float m = max(c.r, max(c.g, c.b)); if (m > 1.0) c = mix(c / m, vec3(1.0), smoothstep(1.0, 3.6, m) * 0.75);      // слишком яркое белеет, а не сереет
     float l = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(vec3(l), c, 1.13 * uTone.z);                                          // цвет чуть сочнее
@@ -166,7 +171,7 @@ export function makePost(renderer, world, uSmog, sh, mem = 1e12){
     if (q.rays){ def.RAYS = 1; const z = q.rays > 1 ? 2 : 4; M.rays = mat(RAYS(sh), {...depthU, uSun: world.uSun, uShS: world.uShS, uShD: world.uShD, uShSm: world.uShSm, uShDm: world.uShDm, uShK: world.uShK, uShN: world.uShN}, {TAPS: q.rays > 1 ? 28 : 14}); M.r = [small(z), small(z)]; }
     if (q.ao || q.rays) M.soft = mat(SOFTEN, {...depthU, tA: T(), uDir: P2()}, {REACH: 3}); if (q.blur){ M.smear = mat(SMEAR, {...depthU, tA: T(), uWas: V(was), uK: V(0.5)}); outT = new THREE.WebGLRenderTarget(cw, ch, {type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(outT); wasOk = false; }
     if (q.fx){ def.FX = 1; M.f = small(1 / Math.min(1, Math.max(0.35, Q.fx))); if (q.warp){ def.WARP = 1; M.w = small(2); } }
-    bright.defines = q.fx ? {FX: 1} : {}; bright.uniforms.tF = V(q.fx ? M.f.texture : null); bright.needsUpdate = true; if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...(q.fx ? {tF: V(M.f.texture)} : {}), ...(q.warp ? {tW: V(M.w.texture)} : {}), ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
+    bright.defines = q.fx ? {FX: 1} : {}; bright.uniforms.tF = V(q.fx ? M.f.texture : null); bright.needsUpdate = true; if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...glassU, ...(q.fx ? {tF: V(M.f.texture)} : {}), ...(q.warp ? {tW: V(M.w.texture)} : {}), ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
   }
   function drop(){ if (rt){ if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); } for (const t of X) t.dispose(); for (const k of ['ao', 'rays', 'soft', 'smear']) if (M[k]) M[k].dispose(); if (fin) fin.dispose(); X = []; D = []; S = []; M = {}; rt = fin = outT = null; }
   const pass = (m, to) => { mesh.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, soften = R => { const u = M.soft.uniforms; u.tA.value = R[0].texture; u.uDir.value.set(1 / R[0].width, 0); pass(M.soft, R[1]); u.tA.value = R[1].texture; u.uDir.value.set(0, 1 / R[0].height); pass(M.soft, R[0]); };

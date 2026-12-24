@@ -7,6 +7,7 @@ import {makeEnemyView} from './enemy-view.js';
 import {makeGoreView} from './gore-view.js';
 import {makeWeaponView} from './weapon-view.js';
 import {makeVisor} from './visor.js';
+import {makeGlass, loadGlass} from '../map/glass.js';
 import {makeShade} from './shade.js';
 import {makeHud, makeScreens, SET, saveSet, fromWave} from './hud.js';
 import {makeCockpit} from './cockpit.js';
@@ -52,28 +53,28 @@ export async function createFight(X){
     const ui = {coarse, sfx: audio, view: null, marker: (w, k) => hud.marker(w, k), onWave: (i, boss) => { if (boss){ hud.boss('ПАСТЫРЬ'); audio.ui('bossin'); } audio.music(boss ? 'boss' : i < 2 ? 'fight1' : 'fight2'); }, onCleared: () => {},
       onDeath: () => { letGo(); audio.music('dead'); setTimeout(() => { if (on && G.hero.dead) end('dead'); }, 2300); }, onWin: () => { shut(false); audio.music('calm'); audio.ui('win'); setTimeout(() => { if (on && G.waves.st === 'won') end('won'); }, 4000); }, onBoss: () => {}, onBossPhase: () => { hud.boss('ПАСТЫРЬ В ЯРОСТИ'); audio.boss2(); }, onWeapon: () => { if (views) views.gun.changed(); }};
     const wv = await makeWeaponView(X, U, coarse); ui.view = wv; G = createGame({world: X.world, meta: X.META, nav, under, spawn, glbs}, ui); G.guns.vars = (SET.vars || [0, 0, 0, 0, 0]).slice(0, 5); wv.bind(G); scr.progress(0.88); await new Promise(r => setTimeout(r, 20));
-    views = {gun: wv, enemy: await makeEnemyView(scene, U, glbs, G.kinds, X.sunMap), gore: await makeGoreView(scene, U, G, fist, X.sunMap), visor: null, shade: makeShade(scene, G, sun)}; views.visor = makeVisor(views.gore.fx.scene); api.fx = views.gore.fx; scr.progress(0.94, 'Настраиваю звук…'); await audio.load(k => scr.progress(0.94 + 0.06 * k)); wv.icons(hud); hud.ck = await makeCockpit(X.renderer, coarse, X.META.neon || []); const dl = makeDials(hud.el.querySelector('.fh-ck'), coarse); await dl.load.catch(() => {}); hud.dials = dl; try { await document.fonts.load('20px Pribor', 'А0'); } catch (_){} api.G = G; first = false; setLook(X.q); await warm();
+    views = {gun: wv, enemy: await makeEnemyView(scene, U, glbs, G.kinds, X.sunMap), gore: await makeGoreView(scene, U, G, fist, X.sunMap), visor: null, shade: makeShade(scene, G, sun)}; views.visor = makeVisor(views.gore.fx.scene); views.glass = makeGlass(views.gore.fx.scene, audio); await loadGlass(X.renderer).catch(e => { console.warn('стекло', e); views.glass.on = -1; }); api.fx = views.gore.fx; scr.progress(0.94, 'Настраиваю звук…'); await audio.load(k => scr.progress(0.94 + 0.06 * k)); wv.icons(hud); hud.ck = await makeCockpit(X.renderer, coarse, X.META.neon || []); const dl = makeDials(hud.el.querySelector('.fh-ck'), coarse); await dl.load.catch(() => {}); hud.dials = dl; try { await document.fonts.load('20px Pribor', 'А0'); } catch (_){} api.G = G; first = false; setLook(X.q); await warm();
   }
   // прогрев: один кадр, где есть всё — враги, органы, оружие, магия. Видеокарта соберёт все шейдеры сейчас, а не посреди боя
   let warming = false;
   async function warm(){
     scr.progress(1, 'Разогреваю видеокарту…'); await new Promise(r => setTimeout(r, 60)); const V = views, vis = [V.enemy, V.gore, V.gun, V.shade];
-    try { warming = true; for (const v of vis) v.show(true); V.visor.mesh.visible = true; V.enemy.warm = V.gore.warm = V.gun.warm = true; G.gore.gib([0, -99, 0], [0, 0, 0], 0.001, 0); G.setAim(X.yaw, X.pitch); draw(0, 0.016); X.paint(); } catch (e){ console.warn('прогрев', e); }
-    V.enemy.warm = V.gore.warm = V.gun.warm = warming = false; for (const v of vis) v.show(on); V.visor.mesh.visible = on; G.gore.clear();
+    try { warming = true; for (const v of vis) v.show(true); V.visor.mesh.visible = V.glass.mesh.visible = true; V.enemy.warm = V.gore.warm = V.gun.warm = true; G.gore.gib([0, -99, 0], [0, 0, 0], 0.001, 0); G.setAim(X.yaw, X.pitch); draw(0, 0.016); X.paint(); } catch (e){ console.warn('прогрев', e); }
+    V.enemy.warm = V.gore.warm = V.gun.warm = warming = false; for (const v of vis) v.show(on); V.visor.mesh.visible = on; V.glass.clear(); G.gore.clear();
   }
-  function begin(wave){ audio.unlock(); G.start(wave, SET.diff); X.setLook(G.hero.S.yaw, 0); X.reset(); views.visor.clear(); letGo(); hud.boss('ПАСТЫРЬ'); hud.boot(); scr.show(''); paused = false; audio.music('calm'); audio.pause(false); lock(); }
+  function begin(wave){ audio.unlock(); G.start(wave, SET.diff); X.setLook(G.hero.S.yaw, 0); X.reset(); views.visor.clear(); views.glass.clear(); letGo(); hud.boss('ПАСТЫРЬ'); hud.boot(); scr.show(''); paused = false; audio.music('calm'); audio.pause(false); lock(); }
   const lock = () => { if (!coarse && canvas.requestPointerLock){ try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_){} } };
   function pause(){ if (!on || paused || scr.cur) return; if (G.hero.dead || G.waves.st === 'won') { return; } paused = true; letGo(); scr.show('pause', G); audio.pause(true); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
   function resume(){ scr.show(''); paused = false; audio.pause(false); lock(); }
   function end(n){ paused = true; letGo(); const s = Math.round(G.score); if (s > SET.best){ SET.best = s; saveSet(); } scr.show(n, G); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
   // настройки графики, которые живут в бою: кровь, куски, тени, стекло
-  function setLook(q){ if (!views || !G || !q) return; G.gore.set(q.blood, q.gibs, q.keep); views.shade.mode = q.shadow > 1 ? 2 : q.shadow; views.visor.lens = q.lens; }
+  function setLook(q){ if (!views || !G || !q) return; G.gore.set(q.blood, q.gibs, q.keep); views.shade.mode = q.shadow > 1 ? 2 : q.shadow; views.visor.lens = q.lens; if (views.glass.on >= 0) views.glass.on = q.crack; }
   function calm(){ G.start(0, SET.diff); G.waves.st = 'idle'; audio.music('calm'); }
   async function open(){
     on = true; paused = true; root.classList.add('fighting'); X.herd.visible = false; X.controls.enabled = false; if (X.hero) X.hero.show(true); hud.show(true);
     if (first){ try { ready = ready || load(); await ready; } catch (e){ ready = null; close(); throw e; } } if (!on) return; views.enemy.show(true); views.shade.show(true); views.gore.show(true); views.visor.mesh.visible = true; views.gun.show(true); calm(); X.setLook(G.hero.S.yaw, 0); X.reset(); scr.show('start', G);
   }
-  function close(){ if (!on) return; on = false; paused = true; letGo(); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); scr.show(''); hud.show(false); root.classList.remove('fighting'); X.herd.visible = true; X.controls.enabled = true; if (X.hero) X.hero.show(false); if (views){ views.enemy.show(false); views.shade.show(false); views.gore.show(false); views.visor.mesh.visible = false; views.gun.show(false); } audio.stop(); X.leave(); }
+  function close(){ if (!on) return; on = false; paused = true; letGo(); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); scr.show(''); hud.show(false); root.classList.remove('fighting'); X.herd.visible = true; X.controls.enabled = true; if (X.hero) X.hero.show(false); if (views){ views.enemy.show(false); views.shade.show(false); views.gore.show(false); views.visor.mesh.visible = false; views.glass.clear(); views.gun.show(false); } audio.stop(); X.leave(); }
   function arsenal(){ backTo = scr.cur; scr.show('arsenal', G); }
 
   const dark = {fall: 0};
@@ -86,7 +87,7 @@ export async function createFight(X){
   }
   function idle(dt){ G.setAim(X.yaw, X.pitch); views.gun.before(dt); X.feel(G.hero.S, dt, 0, 0, views.gun, 0); draw(0, dt); T += dt; }
   function draw(dt, real){
-    camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); views.enemy.update(G, camera, sun, dt); views.gun.after(dt, camera); views.gore.update(camera, dt, (b, t) => { G.guns.draw(b, t); views.gun.draw(b, t); }); X.live.set(views.gore.batch.lamps, views.gore.batch.nl, camera); views.shade.update(dt); views.visor.update(G, real, camera.aspect); const [w, h] = X.size; hud.update(G, real, camera, w, h); if (hud.ck) hud.ck.update(G, real, sun, views.gore.batch.lamps, views.gore.batch.nl, hud.mv, 1); audio.tick(G, real);
+    camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); views.enemy.update(G, camera, sun, dt); views.gun.after(dt, camera); views.gore.update(camera, dt, (b, t) => { G.guns.draw(b, t); views.gun.draw(b, t); }); X.live.set(views.gore.batch.lamps, views.gore.batch.nl, camera); views.shade.update(dt); views.visor.update(G, real, camera.aspect); const [w, h] = X.size; hud.update(G, real, camera, w, h); if (hud.ck){ hud.ck.update(G, real, sun, views.gore.batch.lamps, views.gore.batch.nl, hud.mv, 1); views.glass.update(G, dt, camera, X.U.uSun.value, hud.ck.light, X.canvas.height); } audio.tick(G, real);
     for (const q of G.gore.splats || []) if (views.visor.lens) views.visor.splat(...q); if (G.gore.splats) G.gore.splats.length = 0;
   }
   const api = {X, look: setLook, get shadows(){ return warming || !!G && (G.enemies.length > 0 || G.gore.gibs.length > 0); }, meter(f, low, size){ hud.meter(f, low, size); scr.meter(f, low, size); }, overlay(){ if (on && hud.ck && G){ hud.ck.render(); hud.dial(); } }, get on(){ return on; }, get paused(){ return paused; }, get wheel(){ return !!(G && G.wheel); }, fx: null, wheelMove(dx, dy){ hud.wheel.move(dx, dy, false); }, get sens(){ return SET.sens * sticky; }, G: null, open, close, pause, frame, begin, hud, audio, scr, get views(){ return views; }, inp};
