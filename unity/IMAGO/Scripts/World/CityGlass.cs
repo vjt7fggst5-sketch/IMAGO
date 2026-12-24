@@ -56,6 +56,10 @@ namespace Imago
                 int r = 0, g = 0, b = 0;
                 for (int k = 0; k < 4; k++) { r += raw[aL + i * 12 + k * 3]; g += raw[aL + i * 12 + k * 3 + 1]; b += raw[aL + i * 12 + k * 3 + 2]; }
                 light[i] = new Color32((byte)(r / 4), (byte)(g / 4), (byte)(b / 4), 255);
+                p.sd = p.s2 = (uint)(i * 2654435761L) % 4093 / 7f;
+                p.li = new Color32[4];
+                for (int k = 0; k < 4; k++) p.li[k] = new Color32(raw[aL + i * 12 + k * 3], raw[aL + i * 12 + k * 3 + 1], raw[aL + i * 12 + k * 3 + 2], 255);
+                if (p.st != 0) continue;                       // разбитые и треснувшие рисует CityFrac
                 int key = ((Mathf.FloorToInt(mid.x / 20f) + 32) * 64 + Mathf.FloorToInt(mid.y / 24f) + 8) * 64 + Mathf.FloorToInt(mid.z / 20f) + 32;
                 List<int> l;
                 if (!cells.TryGetValue(key, out l)) cells[key] = l = new List<int>();

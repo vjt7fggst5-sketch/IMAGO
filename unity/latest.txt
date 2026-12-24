@@ -1,4 +1,4 @@
-3.1.2
-8e4fc9a8b596e5baf806fd7f182ea885ee0a0b74e9166e7c41c6b08738bca97c
-Graphics: short Sharpness section, all labels fit
-Графика: короткий раздел «Чёткость», все надписи влезают
+3.2.3
+7cc8a704c8d028cd2c74c5d2280b3ca6892012290c736a1cb81b74924f46dd6b
+City screens, breaking glass, metro canopy
+Экраны города, стекло по кускам, навес метро

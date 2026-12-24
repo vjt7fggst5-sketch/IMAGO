@@ -69,7 +69,7 @@ namespace Imago
             chipR.sharedMaterial = chipMat; chipR.shadowCastingMode = ShadowCastingMode.Off; chipR.receiveShadows = false; chipR.enabled = false;
         }
 
-        static Texture2D Grey(string path, int w, int h)      // серый рисунок, сжатый gzip: в видеопамяти 8 МБ вместо 32
+        public static Texture2D Grey(string path, int w, int h)      // серый рисунок, сжатый gzip: в видеопамяти 8 МБ вместо 32
         {
             var ta = Resources.Load<TextAsset>(path);
             if (ta == null) { Debug.LogError("IMAGO: нет " + path); return null; }

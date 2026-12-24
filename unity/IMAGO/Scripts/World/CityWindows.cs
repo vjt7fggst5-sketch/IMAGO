@@ -18,7 +18,12 @@ namespace Imago
             public int id, st, cell;
             public Vector3 o, u, v, n, c;
             public float w, h;
-            public bool broken, lamp = true;
+            public bool broken, lamp = true;              // broken — стекло уже бьют (целого больше нет)
+            public bool gone;                             // не осталось ни одного куска
+            public GlassBreak f, spare;                   // разлом, если по стеклу попали; spare — давно разбитое с самого начала
+            public int lod;                               // 4 — видна вблизи, 8 — издали
+            public float sd, s2, view, y0, y1 = 1f;       // зёрна и вид улицы — чтобы куски выглядели точно как целое стекло
+            public Color32[] li;                          // свет: у окна низ и верх, у прозрачного — четыре угла
             // только у прозрачных стёкол (CityGlass): вид, четыре угла в мире и в плоскости стекла, было ли разбито с самого начала
             public bool clear, home;
             public int kind;
@@ -28,6 +33,7 @@ namespace Imago
 
         public static CityWindows I;
         public Pane[] Panes = new Pane[0];
+        public Texture2D Pan;                              // двенадцать чётких видов улицы
         public int Count;
         const int Side = 192;                              // состояние створок — картинка 192 × 192: разбита ли, куда попали, горит ли лампа
         Color32[] state;
@@ -53,7 +59,7 @@ namespace Imago
             var ta = Resources.Load<TextAsset>("Arena/windows");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет окон города (шейдер IMAGO/Window или Resources/Arena/windows.bytes)"); return; }
             mat = new Material(sh) { name = "IMAGO_Windows" };
-            mat.SetTexture("_RoomL", CityProbes.Picture("Arena/rooms_l", true)); mat.SetTexture("_RoomS", CityProbes.Picture("Arena/rooms_s", true)); mat.SetTexture("_Pan", CityProbes.Picture("Arena/panos", false));
+            mat.SetTexture("_RoomL", CityProbes.Picture("Arena/rooms_l", true)); mat.SetTexture("_RoomS", CityProbes.Picture("Arena/rooms_s", true)); mat.SetTexture("_Pan", Pan = CityProbes.Picture("Arena/panos", false));
 
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))
             using (var ms = new MemoryStream()) { gz.CopyTo(ms); raw = ms.ToArray(); }
@@ -72,11 +78,17 @@ namespace Imago
                 U[i] = S3(aU, i); V[i] = S3(aV, i); id[i] = System.BitConverter.ToInt32(raw, aId + i * 4);
                 float w = U[i].magnitude, h = V[i].magnitude;
                 Pane p = Panes[id[i]];
-                if (p != null && p.w * p.h >= w * h) continue;
-                Panes[id[i]] = new Pane { id = id[i], w = w, h = h, o = O[i], u = U[i] / w, v = V[i] / h, c = O[i] + (U[i] + V[i]) * 0.5f, n = Vector3.Cross(V[i], U[i]).normalized, st = raw[aSt + i] & 15, cell = System.BitConverter.ToInt32(raw, aCell + i * 4) };
+                int lodI = raw[aFl + i] & 12;
+                if (p != null && ((p.lod != lodI && (p.lod == 4 || lodI == 8)) || (p.lod == lodI && p.w * p.h >= w * h))) continue;      // за створку отвечает та, что видна вблизи
+                Panes[id[i]] = p = new Pane { id = id[i], lod = lodI, w = w, h = h, o = O[i], u = U[i] / w, v = V[i] / h, c = O[i] + (U[i] + V[i]) * 0.5f, n = Vector3.Cross(V[i], U[i]).normalized, st = raw[aSt + i] & 15, cell = System.BitConverter.ToInt32(raw, aCell + i * 4) };
+                float H = S(aW, i + n) / 1000f;
+                p.sd = Hash(p.cell + 1); p.s2 = p.sd * 7f + S(aR, i) / 16384f * 31f; p.y0 = S(aR, i + n) / 16384f * H; p.y1 = S(aR, i + 3 * n) / 16384f * H;
+                p.li = new[] { new Color32(raw[aLo + i], raw[aLo + i + n], raw[aLo + i + 2 * n], 255), new Color32(raw[aHi + i], raw[aHi + i + n], raw[aHi + i + 2 * n], 255) };
+                p.gone = p.st == 6;
             }
 
             var memo = new Dictionary<int, int>();
+            foreach (Pane p in Panes) if (p != null) p.view = View(p, memo);
             int s = 0;
             Count = n;
             while (s < n)
@@ -92,7 +104,7 @@ namespace Imago
                     Vector3 N = Vector3.Cross(V[i], U[i]).normalized;
                     float w = U[i].magnitude, h = V[i].magnitude, W = S(aW, i) / 1000f, H = S(aW, i + n) / 1000f, seed = Hash(cell + 1);
                     float x0 = S(aR, i) / 16384f, y0 = S(aR, i + n) / 16384f, x1 = S(aR, i + 2 * n) / 16384f, y1 = S(aR, i + 3 * n) / 16384f;
-                    int view = View(Panes[id[i]], memo);
+                    float view = Panes[id[i]].view;
                     var lo = new Color32(raw[aLo + i], raw[aLo + i + n], raw[aLo + i + 2 * n], (byte)st); var hi = new Color32(raw[aHi + i], raw[aHi + i + n], raw[aHi + i + 2 * n], (byte)st);
                     for (int k = 0; k < 4; k++)
                     {

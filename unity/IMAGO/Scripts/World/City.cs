@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace Imago
 {
     /// <summary>
-    /// Город отвечает на бой: окна лопаются, лампы и вывески гаснут, бочки с топливом взрываются. Между группами врагов бочки за спиной героя
+    /// Город отвечает на бой: стёкла трескаются и сыплются по кускам (GlassBreak), телевизоры и лампы гаснут, бочки с топливом взрываются. Между группами врагов бочки за спиной героя
     /// встают на место, в новом бою всё целое. Перенос js/game/city.js.
     /// </summary>
     public class City : MonoBehaviour
@@ -35,7 +35,6 @@ namespace Imago
 
         class Lamp { public CityProbes.Fixture f; public int i, shot = -1; public float hp; public bool on = true; public Vector3 Mid { get { return (f.lo + f.hi) * 0.5f; } } }
         class Job { public float t; public System.Action f; }
-        class Break { public CityWindows.Pane p; public float t; }
 
         static readonly Color Ember = new Color(1f, 0.6f, 0.25f, 1f);
         const float Cell = 6f;
@@ -45,7 +44,9 @@ namespace Imago
         readonly List<CityWindows.Pane> nearP = new List<CityWindows.Pane>();
         readonly List<Lamp> nearL = new List<Lamp>();
         readonly HashSet<int> seen = new HashSet<int>();
-        readonly List<Break> act = new List<Break>();
+        readonly List<GlassBreak> act = new List<GlassBreak>();
+        readonly Dictionary<int, List<CityTv.Tv>> tvGrid = new Dictionary<int, List<CityTv.Tv>>();
+        readonly List<CityTv.Tv> nearT = new List<CityTv.Tv>();
         readonly List<Job> later = new List<Job>();
         readonly HashSet<CityWindows.Pane> used = new HashSet<CityWindows.Pane>();
         readonly List<Lamp> dead = new List<Lamp>();
@@ -54,6 +55,9 @@ namespace Imago
         CityWindows win;
         CityGlass glass;
         CityShards shards;
+        CityFrac frac;
+        CityTv tv;
+        float chime;                                       // чтобы осколки не звенели все разом
         bool was;
         Vector3 wasAt;
         int turn;
@@ -93,9 +97,14 @@ namespace Imago
                     }
         }
 
-        public void Build(CityWindows windows, CityGlass clear)
+        public void Build(CityWindows windows, CityGlass clear, CityFrac broken, CityTv screens)
         {
-            I = this; win = windows; glass = clear;
+            I = this; win = windows; glass = clear; frac = broken; tv = screens;
+            foreach (CityTv.Tv p in tv.All)
+            {
+                var a = new Vector3(Mathf.Abs(p.u.x) * p.w * 0.5f + Mathf.Abs(p.v.x) * p.h * 0.5f, Mathf.Abs(p.u.y) * p.w * 0.5f + Mathf.Abs(p.v.y) * p.h * 0.5f, Mathf.Abs(p.u.z) * p.w * 0.5f + Mathf.Abs(p.v.z) * p.h * 0.5f) + Vector3.one * 0.4f;
+                Put(tvGrid, p.c - a, p.c + a, p);
+            }
             shards = gameObject.AddComponent<CityShards>();
             shards.Build();
             foreach (CityWindows.Pane p in win.Panes)
@@ -162,41 +171,108 @@ namespace Imago
 
         // ---------------------------------------------------------------- окна
 
-        void Smash(CityWindows.Pane p, Vector3 at, Vector3 d, float force)
+        static bool Old(CityWindows.Pane p) { return p.clear ? p.st > 0 : p.st == 5; }
+
+        // свет в комнате гаснет вместе с окном
+        void Darken(CityWindows.Pane p, float chance)
         {
-            if (p.broken) return;
-            p.broken = true; used.Add(p);
-            Vector3 q = at - p.o;
-            float x = Mathf.Clamp01(Vector3.Dot(q, p.u) / p.w), y = Mathf.Clamp01(Vector3.Dot(q, p.v) / p.h);
-            Vector3 hit = p.o + p.u * (x * p.w) + p.v * (y * p.h), eye = Eye;
-            Show(p, 1, x); Show(p, 2, y);
-            act.Add(new Break { p = p });
-            float area = p.w * p.h, cam = (hit - eye).magnitude;
-            Snd.At("window", hit, Mathf.Min(1.1f, 0.55f + area * 0.16f) * (cam > 60f ? 0.6f : 1f), Random.Range(0.92f, 1.12f) * (area > 4f ? 0.9f : 1f), 0.05f);
-            if (cam < 90f)
+            if (p.clear || (p.st != 1 && p.st != 2) || Random.value >= chance) return;
+            foreach (CityWindows.Pane o in rooms[p.cell])
             {
-                int n = Mathf.RoundToInt(Mathf.Min(46f, 8f + area * 9f) * (cam > 40f ? 0.5f : 1f));
-                float side = Vector3.Dot(d, p.n) > 0f ? 1f : -0.35f, first = 1e9f;
-                Vector3 fall = hit;
+                if (!o.lamp) continue;
+                o.lamp = false; used.Add(o); win.Set(o.id, 3, 0.5f);
+                int id = o.id;
+                Later(Random.Range(0.25f, 0.8f), () => win.Set(id, 3, 0f));
+            }
+        }
+
+        /// <summary>Удар по стеклу p в точку at вдоль d. mode: 0 — пуля, 1 — тяжёлое, 2 — тело, 3 — взрыв.</summary>
+        void Strike(CityWindows.Pane p, Vector3 at, Vector3 d, float force, int mode)
+        {
+            if (p.gone || frac.Pats == null) return;
+            Vector3 r = at - p.c, eye = Eye;
+            float x = Mathf.Clamp(Vector3.Dot(r, p.u), -p.w * 0.5f + 0.01f, p.w * 0.5f - 0.01f), y = Mathf.Clamp(Vector3.Dot(r, p.v), -p.h * 0.5f + 0.01f, p.h * 0.5f - 0.01f);
+            Vector3 hit = p.c + p.u * x + p.v * y;
+            float cam = (hit - eye).magnitude, area = p.w * p.h, far = cam > 60f ? 0.6f : 1f;
+            GlassBreak b = p.f;
+            bool first = b == null;
+            if (first)
+            {
+                if (Old(p)) { if (p.spare == null) p.spare = GlassBreak.FromSet(p, frac.Sets); b = p.spare; if (b.At(x, y) == null && mode < 2) return; }
+                else b = new GlassBreak(p, frac.Pats, GlassBreak.TypeOf(p), x, y);
+            }
+            int res = b.Hit(x, y, d, force, mode, p.n.y > 0.6f && !p.clear);
+            if (res == 0) return;
+            if (first)
+            {
+                p.f = b; p.broken = true; used.Add(p);
+                if (cam < 110f) frac.Open(b, eye);
+                if (Old(p)) frac.Again(p);
+                Show(p, 0, 1f);
+            }
+            else if (b.fresh) frac.Grow(b);
+            b.fresh = false;
+            if (!act.Contains(b)) act.Add(b);
+            if (res == 2) { Snd.At("window", hit, Mathf.Min(1.1f, 0.55f + area * 0.16f) * far, Random.Range(0.92f, 1.12f) * (area > 4f ? 0.9f : 1f), 0.05f); Darken(p, 0.75f); }
+            else if (cam < 70f)
+            {
+                Snd.At("glasshit", hit, (b.fell ? 0.55f : 0.85f) * far, Random.Range(0.92f, 1.14f), 0.03f);
+                if (!b.fell && b.type != GlassBreak.Dice) Later(0.04f, () => Snd.At("glasscrk", hit, 0.55f * far, Random.Range(0.9f, 1.15f), 0.08f));
+            }
+            if (cam < 40f) Gore.Puff(hit + p.n * 0.05f, 0.05f, 0.28f + 0.2f * force, new Color(0.72f, 0.74f, 0.76f, 0.16f), 0.5f, d * 0.8f + Vector3.up * 0.2f);
+            if (cam < 45f)
+            {
+                int n = Mathf.RoundToInt(7f * Mathf.Min(1.5f, force));
                 for (int i = 0; i < n; i++)
                 {
-                    Vector3 s = p.o + p.u * (Random.value * p.w) + p.v * (Random.value * p.h), r = s - hit;
-                    float l = Mathf.Max(0.001f, r.magnitude), k = force * (2.6f / (0.5f + l));
-                    Vector3 v = r / l * (k * 0.6f) + p.n * ((side < 0f && i % 3 != 0 ? 1.1f : 1.6f * side) * (0.5f + Random.value) * (0.6f + k * 0.5f)) + d * (i % 3 == 0 ? 2.2f * force : 0.3f) + Vector3.up * Random.Range(-0.4f, 1f);
-                    Vector3 land;
-                    float t = shards.Put(s + p.n * 0.05f, v, p.kind == 1 ? Random.Range(0.035f, 0.085f) * (i % 5 != 0 ? 1f : 1.8f) : Random.Range(0.07f, 0.20f) * (i % 4 != 0 ? 1f : 2.1f), out land);      // закалённое стекло машин — мелкой крошкой
-                    if (t < first) { first = t; fall = land; }
+                    Vector3 land, v = Vector3.Scale(d, new Vector3(Random.Range(1f, 4.5f), Random.Range(1f, 4.5f), Random.Range(1f, 4.5f))) * (p.clear ? 1f : -0.6f) + p.n * (p.clear ? Random.Range(-0.8f, 0.8f) : Random.Range(0.6f, 2f)) + new Vector3(Random.Range(-1f, 1f), Random.Range(-0.3f, 1.6f), Random.Range(-1f, 1f));
+                    shards.Put(hit + p.n * (p.clear ? 0f : 0.06f) + Random.insideUnitSphere * 0.05f, v, Random.Range(0.012f, 0.045f), out land);
                 }
-                if (first < 2.5f) { Vector3 f = fall; Later(first + 0.03f, () => Snd.At("windowfall", f, 0.5f + 0.1f * area, Random.Range(0.9f, 1.15f), 0.06f)); }
             }
-            if (!p.clear && (p.st == 1 || p.st == 2) && Random.value < 0.6f * force)                     // в комнате погас свет
-                foreach (CityWindows.Pane o in rooms[p.cell])
+        }
+
+        static readonly float[] Pull = { 5f, 2.6f, 1.2f, 0.5f }, Kick = { 2.2f, 3.4f, 4.6f, 6f };
+
+        // кусок c отвалился: куда летит, сколько лететь, что будет, когда упадёт
+        void Shed(GlassBreak b, GlassBreak.Cell c)
+        {
+            CityWindows.Pane p = b.p;
+            GlassBreak.How h = c.how;
+            Vector3 cen = p.c + p.u * c.c.x + p.v * c.c.y;
+            float cam = (cen - Eye).magnitude, size = Mathf.Sqrt(c.A), dx = c.c.x - h.x, dy = c.c.y - h.y, l = Mathf.Max(1e-3f, new Vector2(dx, dy).magnitude), k = h.mode == 4 ? 0f : h.force * Mathf.Exp(-l * Pull[h.mode]);
+            float side = !p.clear ? 1f : h.aimed ? (Vector3.Dot(h.dir, p.n) > 0f ? 1f : -1f) * (Random.value < 0.8f ? 1f : -0.6f) : Random.value < 0.5f ? 1f : -1f;
+            if (b.left <= 0) p.gone = true;
+            if (cam > 95f) return;
+            Vector3 v = p.n * (side * (0.12f + 0.55f * Random.value * Random.value + (h.mode == 3 ? 2.6f : 1.1f) * k));
+            if (h.aimed && h.mode < 4) v += h.dir * (k * Kick[h.mode] * Random.Range(0.6f, 1.2f));
+            v += p.u * (dx / l * k * Random.Range(0.4f, 1.8f)) + p.v * (dy / l * k * Random.Range(0.3f, 1.5f)) + Vector3.up * (-0.05f + 0.7f * k * Random.value);
+            if (!p.clear) { float o = Vector3.Dot(v, p.n); if (o < 0.3f) v += p.n * (0.3f - o + 0.35f * Random.value); }      // комната за стеклом нарисована — кусок всегда падает на улицу
+            float heavy = 1f / (1f + size * 2.2f);
+            Vector3 w = p.u * ((Random.value < 0.5f ? -1f : 1f) * Random.Range(0.5f, 2.6f) * heavy) + p.n * (Random.Range(-1.6f, 1.6f) * heavy) + new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * (k * 5f * heavy), start = p.clear ? cen : cen + p.n * 0.05f, land, n;
+            float t;
+            bool ok = CityShards.Arc(start, v, 3f, out t, out land, out n);
+            float T = ok ? Mathf.Max(0.04f, t - 0.28f * size / Mathf.Max(2.2f, Mathf.Abs(v.y - CityFrac.Gravity * t))) : 3f;
+            frac.Fall(b, c, v, w, T);
+            if (!ok || cam > 70f) return;
+            float A = c.A;
+            bool dice = b.type == GlassBreak.Dice;
+            Later(T, () =>
+            {
+                if (chime <= 0f)
                 {
-                    if (!o.lamp) continue;
-                    o.lamp = false; used.Add(o); win.Set(o.id, 3, 0.5f);
-                    int id = o.id;
-                    Later(Random.Range(0.25f, 0.8f), () => win.Set(id, 3, 0f));
+                    chime = 0.035f;
+                    if (A > 0.012f) Snd.At("glassdrop", land, Mathf.Min(1f, 0.32f + size * 0.75f) * (cam > 40f ? 0.6f : 1f), Random.Range(0.88f, 1.18f) * (A > 0.12f ? 0.86f : 1f), 0.02f);
+                    else Snd.At("windowfall", land, 0.35f, Random.Range(0.95f, 1.25f), 0.06f);
                 }
+                if (cam >= 55f) return;
+                int N = Mathf.RoundToInt(Mathf.Min(15f, 2f + A * (dice ? 190f : 75f)) * (cam > 30f ? 0.5f : 1f));
+                for (int i = 0; i < N; i++)
+                {
+                    float a = Random.value * 6.283f, s = Random.value * size * 0.55f;
+                    Vector3 dir = Mathf.Abs(n.y) > 0.7f ? new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) : new Vector3(Mathf.Cos(a) * (1f - Mathf.Abs(n.x)), Mathf.Sin(a), Mathf.Cos(a) * (1f - Mathf.Abs(n.z))).normalized;
+                    shards.Bit(land + dir * s + n * 0.03f, dir * Random.Range(0.3f, 2.3f) + n * Random.Range(0.4f, 2f), dice ? Random.Range(0.012f, 0.028f) : Random.Range(0.025f, 0.05f + size * 0.22f), n);
+                }
+            });
         }
 
         void Show(CityWindows.Pane p, int k, float v) { if (p.clear) glass.Set(p.id, k, v); else win.Set(p.id, k, v); }
@@ -216,7 +292,7 @@ namespace Imago
         }
 
         /// <summary>Отрезок o + d·L пробивает прозрачные стёкла: бьются все, что на пути. Пули, стрелы, сам герой в рывке.</summary>
-        public static void Through(Vector3 o, Vector3 d, float L, float force, float pad)
+        public static void Through(Vector3 o, Vector3 d, float L, float force, float pad, int mode = 0)
         {
             if (I == null) return;
             int last = -1;
@@ -229,13 +305,13 @@ namespace Imago
                     for (int i = 0; i < l.Count; i++)
                     {
                         CityWindows.Pane p = l[i];
-                        if (p.broken) continue;
+                        if (p.gone) continue;
                         float s = Vector3.Dot(d, p.n);
                         if (Mathf.Abs(s) < 1e-5f) continue;
                         float at = Vector3.Dot(p.c - o, p.n) / s;
                         if (at < 0f || at > L) continue;
                         Vector3 q = o + d * at, r = q - p.c;
-                        if (Inside(p, Vector3.Dot(r, p.u), Vector3.Dot(r, p.v), pad)) I.Smash(p, q, d, force);
+                        if (Inside(p, Vector3.Dot(r, p.u), Vector3.Dot(r, p.v), pad)) I.Strike(p, q, d, force, mode);
                     }
                 last = k;
                 if (t >= L) break;
@@ -249,10 +325,10 @@ namespace Imago
             for (int i = 0; i < nearP.Count; i++)
             {
                 CityWindows.Pane p = nearP[i];
-                if (p.broken || p.kind != 0) continue;
+                if (p.gone || p.kind != 0) continue;
                 Vector3 q = c - p.c;
                 float k = Vector3.Dot(q, p.n);
-                if (Mathf.Abs(k) < r && Inside(p, Vector3.Dot(q, p.u), Vector3.Dot(q, p.v), 0.1f)) Smash(p, c - p.n * k, v.sqrMagnitude > 0.25f ? v.normalized : p.n, 0.6f + Mathf.Min(1f, v.magnitude * 0.06f));
+                if (Mathf.Abs(k) < r && Inside(p, Vector3.Dot(q, p.u), Vector3.Dot(q, p.v), 0.1f)) Strike(p, c - p.n * k, v.sqrMagnitude > 0.25f ? v.normalized : p.n, 0.6f + Mathf.Min(1f, v.magnitude * 0.06f), 2);
             }
         }
 
@@ -283,6 +359,43 @@ namespace Imago
                 k.on = false; dead.Add(k); SetLamp(k, 0.5f);
                 Later(0.4f, () => SetLamp(k, k.on ? 1f : 0f));
             }
+        }
+
+        // ---------------------------------------------------------------- телевизоры: сначала трещины и полосы, потом гаснет насовсем
+
+        void Telly(CityTv.Tv p, Vector3 at, float dmg, bool big)
+        {
+            if (p.shot == shot && dmg < 40f) return;
+            p.shot = shot;
+            Vector3 r = at - p.c;
+            float x = Mathf.Clamp(Vector3.Dot(r, p.u), -p.w * 0.5f + 0.03f, p.w * 0.5f - 0.03f), y = Mathf.Clamp(Vector3.Dot(r, p.v), -p.h * 0.5f + 0.03f, p.h * 0.5f - 0.03f);
+            Vector3 hit = p.c + p.u * x + p.v * y + p.n * 0.04f;
+            float cam = (hit - Eye).magnitude, far = cam > 60f ? 0.6f : 1f;
+            Color tint = CityTv.Tint(p);
+            tv.Hit(p, x, y, big || dmg > 40f);
+            Snd.At("glasshit", hit, 0.7f * far, Random.Range(0.72f, 0.9f), 0.04f);
+            if (cam < 70f) Fx.Sparks(hit, p.n, tint, big ? 9 : 4, 5f);
+            if (cam < 45f)
+                for (int i = 0, n = big ? 12 : 3; i < n; i++) { Vector3 land; shards.Put(hit + Random.insideUnitSphere * 0.06f, p.n * Random.Range(0.6f, 2.8f) + new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(-0.3f, 1.6f), Random.Range(-1.2f, 1.2f)), Random.Range(0.012f, 0.045f), out land); }
+            if (p.dead) return;
+            p.hp -= dmg;
+            if (p.hp > 0f) return;
+            p.dead = true;
+            tv.Kill(p);
+            Snd.At("tvdie", hit, 1.05f * far, Random.Range(0.92f, 1.08f) * (p.w > 4f ? 0.85f : 1f), 0.05f);
+            Fx.Sparks(hit, p.n, Color.Lerp(tint, Color.white, 0.5f), 26, 8f);
+            Gore.Puff(hit, 0.2f, 1.3f, new Color(0.26f, 0.25f, 0.27f, 0.45f), 1.6f, p.n * 0.5f + Vector3.up * 0.9f);
+            foreach (Lamp l in lamps)                                                         // полоска света под экраном гаснет вместе с ним
+            {
+                if (!l.on || l.f.k != 0) continue;
+                Vector3 q = l.Mid - p.c;
+                if (Mathf.Abs(Vector3.Dot(q, p.n)) > 0.5f || Mathf.Abs(Vector3.Dot(q, p.u)) > p.w * 0.5f || Mathf.Abs(Vector3.Dot(q, p.v)) > p.h * 0.5f + 0.3f) continue;
+                Lamp k = l;
+                k.on = false; dead.Add(k); SetLamp(k, 0.5f);
+                Later(0.6f, () => SetLamp(k, k.on ? 1f : 0f));
+            }
+            Vector3 low = hit - p.v * (y + p.h * 0.5f);
+            Later(Random.Range(0.35f, 0.7f), () => { Fx.Sparks(low, Vector3.down, tint, 10, 5f); Snd.At("spark", low, 0.4f * far, Random.Range(1f, 1.3f), 0.05f); });
         }
 
         void Knock(Lamp l, Vector3 p, Vector3 n, float dmg)
@@ -316,7 +429,7 @@ namespace Imago
             I.shot++;
             if (L <= 0f) return;
             Vector3 o = end - d * L;
-            Through(o, d, L + 0.25f, dmg > 40f ? 1.2f : 0.8f, 0.04f);
+            Through(o, d, L + 0.25f, Mathf.Clamp(0.45f + dmg / 45f, 0.5f, 1.3f), 0.04f, dmg > 40f ? 1 : 0);
             I.seen.Clear();
             int last = -1;
             for (float t = 0f; ; t += Cell / 3f)
@@ -348,8 +461,8 @@ namespace Imago
             for (int i = 0; i < I.nearP.Count; i++)
             {
                 CityWindows.Pane q = I.nearP[i];
-                if (q.broken || !OnPane(q, p) || Vector3.Dot(q.n, n) < 0.6f) continue;
-                I.Smash(q, p, d, heavy ? 1.3f : 0.8f);
+                if (q.gone || !OnPane(q, p) || Vector3.Dot(q.n, n) < 0.6f) continue;
+                I.Strike(q, p, d, heavy ? 1.3f : Mathf.Clamp(0.45f + dmg / 45f, 0.5f, 1.2f), heavy || dmg > 40f ? 1 : 0);
                 break;
             }
             Near(I.clearGrid, p, 0.4f, I.nearP);
@@ -357,7 +470,16 @@ namespace Imago
             {
                 CityWindows.Pane q = I.nearP[i];
                 Vector3 r = p - q.c;
-                if (!q.broken && Mathf.Abs(Vector3.Dot(r, q.n)) < (q.kind > 0 ? 0.34f : 0.12f) && Inside(q, Vector3.Dot(r, q.u), Vector3.Dot(r, q.v), 0.05f)) I.Smash(q, p, d, 0.8f);
+                if (!q.gone && Mathf.Abs(Vector3.Dot(r, q.n)) < (q.kind > 0 ? 0.34f : 0.12f) && Inside(q, Vector3.Dot(r, q.u), Vector3.Dot(r, q.v), 0.05f)) I.Strike(q, p, d, 0.8f, heavy ? 1 : 0);
+            }
+            Near(I.tvGrid, p, 0.4f, I.nearT);
+            for (int i = 0; i < I.nearT.Count; i++)
+            {
+                CityTv.Tv q = I.nearT[i];
+                Vector3 r = p - q.c;
+                if (Vector3.Dot(q.n, n) < 0.5f || Mathf.Abs(Vector3.Dot(r, q.n) + (q.flat ? 0f : 0.015f * q.w)) > 0.45f + 0.02f * q.w || Mathf.Abs(Vector3.Dot(r, q.u)) > q.w * 0.5f + 0.05f || Mathf.Abs(Vector3.Dot(r, q.v)) > q.h * 0.5f + 0.05f) continue;
+                I.Telly(q, p, dmg, heavy);
+                break;
             }
             Near(I.lampGrid, p, 0.3f, I.nearL);
             for (int i = 0; i < I.nearL.Count; i++) { Lamp l = I.nearL[i]; if (l.on && l.shot != I.shot && Away(l, p) < (l.f.k > 0 ? 0.16f : 0.14f)) I.Knock(l, p, n, dmg); }
@@ -374,7 +496,7 @@ namespace Imago
             for (int i = 0; i < g.nearP.Count; i++)
             {
                 CityWindows.Pane q = g.nearP[i];
-                if (q.broken || q.st >= 6 || Vector3.Dot(p - q.o, q.n) < -0.5f) continue;
+                if (q.gone || Vector3.Dot(p - q.o, q.n) < -0.5f) continue;
                 float l = (Closest(q, p) - p).magnitude;
                 if (l < R * 1.35f) W.Add(new KeyValuePair<float, CityWindows.Pane>(l, q));
             }
@@ -382,7 +504,7 @@ namespace Imago
             for (int i = 0; i < g.nearP.Count; i++)
             {
                 CityWindows.Pane q = g.nearP[i];
-                if (q.broken) continue;
+                if (q.gone) continue;
                 float l = (Closest(q, p) - p).magnitude;
                 if (l < R * 1.35f) W.Add(new KeyValuePair<float, CityWindows.Pane>(l, q));
             }
@@ -392,7 +514,15 @@ namespace Imago
                 CityWindows.Pane q = W[i].Value;
                 float l = W[i].Key;
                 Vector3 at = Closest(q, p);
-                g.Later(l / 55f, () => g.Smash(q, at, (at - p - q.n * 0.2f).normalized, Mathf.Clamp01(1.25f - 0.7f * l / R) + 0.2f));
+                g.Later(l / 55f, () => g.Strike(q, at, (at - p - q.n * 0.2f).normalized, Mathf.Clamp01(1.25f - 0.7f * l / R) + 0.2f, 3));
+            }
+            Near(g.tvGrid, p, R, g.nearT);
+            for (int i = 0; i < g.nearT.Count; i++)
+            {
+                CityTv.Tv q = g.nearT[i];
+                Vector3 r = p - q.c, at = q.c + q.u * Mathf.Clamp(Vector3.Dot(r, q.u), -q.w * 0.5f, q.w * 0.5f) + q.v * Mathf.Clamp(Vector3.Dot(r, q.v), -q.h * 0.5f, q.h * 0.5f);
+                float l = (at - p).magnitude;
+                if (l < R && Vector3.Dot(r, q.n) > -0.3f) g.Later(l / 55f, () => { g.shot++; g.Telly(q, at, dmg * (1.1f - l / R), true); });
             }
             if (dmg > 15f)
             {
@@ -462,7 +592,8 @@ namespace Imago
             if (I == null) return;
             City g = I;
             g.act.Clear(); g.later.Clear();
-            foreach (CityWindows.Pane p in g.used) { p.broken = false; p.lamp = true; g.Show(p, 0, 0f); if (!p.clear) g.win.Set(p.id, 3, 1f); }
+            foreach (CityWindows.Pane p in g.used) { p.broken = p.home; p.gone = !p.clear && p.st == 6; p.f = p.spare = null; p.lamp = true; g.Show(p, 0, 0f); if (!p.clear) g.win.Set(p.id, 3, 1f); }
+            g.frac.Clear(); g.tv.Restore();
             g.was = false;
             g.used.Clear();
             foreach (Lamp l in g.dead) { l.on = true; g.SetLamp(l, 1f); }
@@ -496,21 +627,15 @@ namespace Imago
             {
                 Vector3 at = hero.Feet + Vector3.up * 0.9f, step = at - wasAt;
                 float l = step.magnitude;
-                if (was && l > 1e-3f && l < 6f) Through(wasAt, step / l, l, 1.1f, 0.25f);
+                if (was && l > 1e-3f && l < 6f) Through(wasAt, step / l, l, 1.1f, 0.25f, 2);
                 Body(at, 0.5f, was ? step / dt : Vector3.zero);
                 was = true; wasAt = at;
             }
             else was = false;
             turn = (turn + 1) % 3;
             for (int i = turn; i < Enemy.All.Count; i += 3) { Enemy e = Enemy.All[i]; if (e != null && !e.dead && !e.Rising) Body(e.Center, Mathf.Min(1.1f, e.radius * 0.7f), Vector3.zero); }
-            for (int i = act.Count - 1; i >= 0; i--)
-            {
-                Break a = act[i];
-                a.t += dt;
-                float k = Mathf.Clamp01(a.t / 0.085f);
-                Show(a.p, 0, (0.35f + 0.65f * k) * (a.p.n.y > 0.6f ? 0.24f : 1f));                    // лежащее окно под ногами не проваливается: в толстом стекле пробоина
-                if (k >= 1f) act.RemoveAt(i);
-            }
+            chime -= dt;
+            for (int i = act.Count - 1; i >= 0; i--) if (!act[i].Tick(dt, Shed)) act.RemoveAt(i);
             for (int i = later.Count - 1; i >= 0; i--)
             {
                 if (i >= later.Count) continue;
@@ -599,8 +724,8 @@ namespace Imago
     /// <summary>Осколки стёкол: каждый летит по своей дуге (считает видеокарта, шейдер IMAGO/Shard), ложится плашмя и через несколько секунд исчезает.</summary>
     public class CityShards : MonoBehaviour
     {
-        const int Max = 700;
-        const float G = 15f, Long = 2.6f;
+        const int Max = 1400;
+        const float G = CityFrac.Gravity, Long = 2.6f;
         readonly List<Vector4> a = new List<Vector4>(), b = new List<Vector4>(), c = new List<Vector4>();
         Mesh mesh;
         Material mat;
@@ -611,11 +736,12 @@ namespace Imago
 
         public void Build()
         {
-            var v = new Vector3[Max * 3]; var t = new int[Max * 3];
+            var v = new Vector3[Max * 4]; var t = new int[Max * 6];
             for (int i = 0; i < Max; i++)
             {
-                v[i * 3] = new Vector3(-0.5f, -0.38f, 0f); v[i * 3 + 1] = new Vector3(0.55f, -0.22f, 0f); v[i * 3 + 2] = new Vector3(0.02f, 0.62f, 0f);
-                for (int k = 0; k < 3; k++) { t[i * 3 + k] = i * 3 + k; a.Add(Vector4.zero); b.Add(Vector4.zero); c.Add(Vector4.zero); }
+                v[i * 4] = new Vector3(-1f, -1f, 0f); v[i * 4 + 1] = new Vector3(1f, -1f, 1f); v[i * 4 + 2] = new Vector3(1f, 1f, 2f); v[i * 4 + 3] = new Vector3(-1f, 1f, 3f);      // z — номер угла
+                t[i * 6] = i * 4; t[i * 6 + 1] = i * 4 + 1; t[i * 6 + 2] = i * 4 + 2; t[i * 6 + 3] = i * 4; t[i * 6 + 4] = i * 4 + 2; t[i * 6 + 5] = i * 4 + 3;
+                for (int k = 0; k < 4; k++) { a.Add(Vector4.zero); b.Add(Vector4.zero); c.Add(Vector4.zero); }
             }
             mesh = new Mesh { name = "IMAGO_Shards" };
             mesh.MarkDynamic();
@@ -631,30 +757,49 @@ namespace Imago
             mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
 
-        /// <summary>Пустить осколок. Возвращает, через сколько секунд он ляжет, и где.</summary>
-        public float Put(Vector3 p, Vector3 v, float size, out Vector3 land)
+        /// <summary>Куда упадёт то, что бросили из p со скоростью v: через сколько секунд, где, какая там поверхность.</summary>
+        public static bool Arc(Vector3 p, Vector3 v, float max, out float t, out Vector3 land, out Vector3 n)
         {
             const float H = 0.13f;
-            float t = 0f;
-            Vector3 q = p, n = Vector3.up;
-            land = p;
-            bool hit = false;
-            while (t < Long)
+            Vector3 q = p;
+            t = 0f; n = Vector3.up; land = p;
+            while (t < max)
             {
                 float t1 = t + H;
                 Vector3 w = p + v * t1 + Vector3.down * (G * t1 * t1 * 0.5f), d = w - q;
                 float l = d.magnitude;
                 RaycastHit r;
-                if (l > 1e-4f && Physics.Raycast(q, d / l, out r, l, Layers.WorldMask, QueryTriggerInteraction.Ignore)) { t += H * r.distance / l; n = r.normal; land = r.point; hit = true; break; }
+                if (l > 1e-4f && Physics.Raycast(q, d / l, out r, l, Layers.WorldMask, QueryTriggerInteraction.Ignore)) { t += H * r.distance / l; n = r.normal; land = r.point; return true; }
                 q = w; t = t1;
             }
-            if (!hit) { t = Long; land = q; }
-            bool flat = hit && n.y > 0.5f;
+            t = max; land = q;
+            return false;
+        }
+
+        void Write(Vector3 p, Vector3 v, float size, float t, Vector3 n, bool flat)
+        {
             var A = new Vector4(p.x, p.y, p.z, now); var B = new Vector4(v.x, v.y, v.z, t); var C = new Vector4(size, Random.value * 90f, flat ? n.x : 0f, flat ? n.z : 0f);
-            for (int k = 0; k < 3; k++) { a[next * 3 + k] = A; b[next * 3 + k] = B; c[next * 3 + k] = C; }
+            for (int k = 0; k < 4; k++) { a[next * 4 + k] = A; b[next * 4 + k] = B; c[next * 4 + k] = C; }
             next = (next + 1) % Max;
             dirty = true;
+        }
+
+        /// <summary>Пустить осколок. Возвращает, через сколько секунд он ляжет, и где.</summary>
+        public float Put(Vector3 p, Vector3 v, float size, out Vector3 land)
+        {
+            float t;
+            Vector3 n;
+            bool hit = Arc(p, v, Long, out t, out land, out n);
+            Write(p, v, size, t, n, hit && n.y > 0.5f);
             return t;
+        }
+
+        /// <summary>Крошка от упавшего куска: подпрыгнула с пола и легла тут же, без поиска места.</summary>
+        public void Bit(Vector3 p, Vector3 v, float size, Vector3 n)
+        {
+            bool up = n.y > 0.5f;
+            float s = Mathf.Max(0f, v.y);
+            Write(p, v, size, up ? (s + Mathf.Sqrt(s * s + 2f * G * 0.03f)) / G : 0.7f, n, up);
         }
 
         public void Clear()

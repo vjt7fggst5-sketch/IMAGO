@@ -63,7 +63,13 @@ namespace Imago
                 var clear = new GameObject("City Glass").AddComponent<CityGlass>();      // прозрачные: пустые этажи, Зал, машины, челнок
                 clear.transform.SetParent(transform, false);
                 clear.Build();
-                gameObject.AddComponent<City>().Build(glass, clear);          // окна бьются, лампы гаснут, бочки взрываются
+                var broken = new GameObject("Broken Glass").AddComponent<CityFrac>();   // трещины и куски
+                broken.transform.SetParent(transform, false);
+                broken.Build(glass, clear);
+                var screens = new GameObject("City Screens").AddComponent<CityTv>();     // телевизоры с неоновыми вывесками
+                screens.transform.SetParent(transform, false);
+                screens.Build(broken);
+                gameObject.AddComponent<City>().Build(glass, clear, broken, screens);    // стёкла бьются, экраны и лампы гаснут, бочки взрываются
             }
             SkyBuilder.Build(transform, camT);
             FxBuilder.Build(transform, camT);

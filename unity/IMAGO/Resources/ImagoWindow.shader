@@ -116,21 +116,8 @@ Shader "IMAGO/Window"
                 d.z = max(d.z, 0.02);
                 float fp = dist * _ImagoPx / max(0.25, dot(e, fN)), broke = i.hit.x, pre = st > 4.5 ? 1.0 : 0.0, seed2 = sd * 7.0 + i.ax.w * 31.0;      // fp — метров в точке экрана
 
-                // ---- стекло: дыра с зубцами от места удара
-                float2 a = (vQ - (broke > 0.0 ? i.hit.yz : float2(0.35 + 0.3 * h1(seed2), 0.4 + 0.3 * h1(seed2 + 1.0)))) * fS;
-                float rim = 0.0, hole = 0.0, crack = 0.0;
-                if (broke > 0.0 || pre > 0.5)
-                {
-                    float am = max(broke, st > 5.5 ? 2.0 : pre), an = atan2(a.y, a.x) / 6.2831853 + 0.5, n = 17.0, k = an * n, j = floor(k), f = k - j;
-                    float g0 = h1(j + seed2), g1 = h1(md(j + 1.0, n) + seed2), g2 = h1(j + seed2 + 50.0), m = 0.25 + 0.5 * g2;
-                    float R0 = 0.62 * min(fS.x, fS.y) + 0.38 * max(fS.x, fS.y), r1 = R0 * (0.62 + 0.55 * g0), r2 = R0 * (0.62 + 0.55 * g1), rm = R0 * (0.20 + 0.42 * g2);
-                    float R = (f < m ? lerp(r1, rm, f / m) : lerp(rm, r2, (f - m) / (1.0 - m))) * am, r = length(a);
-                    hole = smoothstep(-0.004, 0.004, R - r);
-                    rim = (1.0 - hole) * smoothstep(0.018 + fp * 1.6, 0.0, r - R);
-                    float w = min(f, 1.0 - f) * 6.2831853 / n * r;
-                    crack = (1.0 - hole) * smoothstep(0.004 + fp * 1.1, 0.0, w) * 0.6;
-                    if (st > 5.5) { hole = 1.0; rim = 0.0; crack = 0.0; }
-                }
+                // ---- разбито: стекла нет, видна комната; куски и острые края рисует ImagoFrac. Издали остатки в раме ещё отражают улицу
+                float hole = max(broke > 0.0 ? 1.0 : 0.0, pre) * (st > 5.5 ? 1.0 : lerp(1.0, 0.66, smoothstep(26.0, 48.0, dist)));
 
                 // ---- комната: куда упирается взгляд
                 float3 p = float3(clamp(vP.x, 0.0, W), vP.y, 0.0);
@@ -219,7 +206,6 @@ Shader "IMAGO/Window"
                 float dirt = clamp(smoothstep(0.30, 0.0, edge) * 0.35 + smoothstep(0.45, 0.85, sm.r) * 0.45 + smoothstep(0.55, 0.9, gr.r) * smoothstep(0.2, 0.9, vQ.y) * 0.22, 0.0, 0.75);
                 float3 gls = room * (1.0 - F) * float3(0.80, 0.84, 0.82) + rf * (F * 3.2) + glint * (0.3 + F);
                 gls = lerp(gls, float3(0.32, 0.29, 0.255) * vLt, dirt * 0.42);
-                gls += (rim * float3(0.75, 0.95, 0.92) + crack * float3(0.55, 0.66, 0.68)) * (0.30 + lum * 0.7 + rf * 1.2) * smoothstep(0.055, 0.010, fp);
                 float3 col = lerp(gls, room * 1.05, hole);
                 col *= 0.35 + 0.65 * smoothstep(0.0, 0.03, edge);
                 col += ImagoLive(i.viewWS + GetCameraPositionWS(), fN) * ((0.05 + dirt * 0.12) * (1.0 - hole));
