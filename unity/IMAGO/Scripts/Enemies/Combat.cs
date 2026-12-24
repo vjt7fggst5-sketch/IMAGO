@@ -299,6 +299,7 @@ namespace Imago
                 Explode(hit.point + hit.normal * 0.1f, hit.normal, false);
                 return;
             }
+            if (len > 0.0001f) City.Through(p0, (p1 - p0) / len, len, 1f, 0.04f);                    // прозрачные стёкла на пути бьются
             transform.position = p1;
             if (faceVelocity && velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
             if (spin != Vector3.zero) transform.Rotate(spin * dt, Space.Self);

@@ -38,7 +38,8 @@ namespace Imago
     {
         public const int NoWallRun = 1;   // по коробке нельзя бежать по стене
         public const int NoPlayer = 2;    // коробка только для теней, игрок проходит
-        public const int NoLight = 4;     // невидимая стена границы
+        public const int NoLight = 4;     // герой упирается, а пули и взгляд проходят: граница карты, стёкла машин
+        public const int Gloss = 32;      // признак куска сетки: краска, хром, корпус челнока, тёмные стёкла
 
         public static ArenaBox[] Boxes = new ArenaBox[0];
         public static Texture2D Atlas;                     // рисунок карты, 8×10 плиток по 512
@@ -87,6 +88,7 @@ namespace Imago
             if (a != null) Atlas.anisoLevel = a.anisoLevel;
             if (e != null && Emission != null) Emission.anisoLevel = e.anisoLevel;
             foreach (Material m in new[] { Mats.World, Mats.WorldCut }) { m.SetTexture("_MainTex", Atlas); m.SetTexture("_EmisTex", Emission != null ? Emission : Texture2D.blackTexture); }
+            if (Mats.Gloss != null) Mats.Gloss.SetTexture("_MainTex", Atlas);
             if (a != null && a != Atlas) Object.Destroy(a);
             if (e != null && e != Emission) Object.Destroy(e);
         }
@@ -192,6 +194,14 @@ namespace Imago
             return (z >> 1) ^ -(z & 1);
         }
 
+        /// <summary>Нормаль из восьмигранной развёртки.</summary>
+        static Vector3 Octa(float x, float z)
+        {
+            float y = 1f - Mathf.Abs(x) - Mathf.Abs(z);
+            if (y < 0f) { float a = (1f - Mathf.Abs(z)) * (x >= 0f ? 1f : -1f), b = (1f - Mathf.Abs(x)) * (z >= 0f ? 1f : -1f); x = a; z = b; }
+            return new Vector3(x, y, z).normalized;
+        }
+
         static Vector3 At(float ox, float oy, float oz, float sc, int x, int y, int z)
         {
             return new Vector3(ox + (x & 65535) * sc, oy + (y & 65535) * sc, oz + (z & 65535) * sc);
@@ -239,6 +249,13 @@ namespace Imago
             for (int k = 0; k < 4; k++) { P[k] = o; o += total * 6; }
             for (int k = 0; k < 4; k++) { U[k] = o; o += total * 4; }
             for (int k = 0; k < 4; k++) { K[k] = o; o += total * 3; }
+            // хвост: у блестящих граней (краска машин, хром, корпус челнока) — нормали четырёх углов, материал и своя краска без света
+            int gn = 0, gnorm = 0, gmat = 0, gtint = 0, gi = 0;
+            if (o + 8 <= raw.Length && raw[o] == 'G' && raw[o + 1] == 'L' && raw[o + 2] == 'S' && raw[o + 3] == 'S')
+            {
+                gn = System.BitConverter.ToInt32(raw, o + 4);
+                gnorm = o + 8; gmat = gnorm + gn * 16; gtint = gmat + gn; o = gtint + gn * 3;
+            }
             if (o != raw.Length) { Debug.LogError("IMAGO: arena_mesh.bytes повреждён, длина не сходится."); return false; }
 
             var light = new float[256];                    // свет из файла: 0…2, в линейном проекте — в степень 2.2
@@ -269,6 +286,8 @@ namespace Imago
                 var cols = new Color[nv];
                 var norms = new Vector3[nv];
                 var tris = new int[nq * 6];
+                bool shiny = (flags & Gloss) != 0;
+                List<Vector4> paint = shiny ? new List<Vector4>(nv) : null;
                 bool road = false;                         // есть ли в куске асфальт: ему нужен второй материал — лужи
                 int px = 0, py = 0, pz = 0, tu = 0, tv = 0, cy = 0, co = 0, cg = 0;
                 for (int q = 0; q < nq; q++)
@@ -301,6 +320,12 @@ namespace Imago
                     n = n.normalized;
                     if (n.y > 0.94f && uvs[a].y > 0.9f && uvs[a].x < 0.375f) road = true;
                     norms[a] = n; norms[a + 1] = n; norms[a + 2] = n; norms[a + 3] = n;
+                    if (shiny)
+                    {
+                        var tint = new Vector4(raw[gtint + gi] / 127.5f, raw[gtint + gn + gi] / 127.5f, raw[gtint + 2 * gn + gi] / 127.5f, raw[gmat + gi]);
+                        for (int k = 0; k < 4; k++) { norms[a + k] = Octa(System.BitConverter.ToInt16(raw, gnorm + (k * 2 * gn + gi) * 2) / 32767f, System.BitConverter.ToInt16(raw, gnorm + ((k * 2 + 1) * gn + gi) * 2) / 32767f); paint.Add(tint); }
+                        gi++;
+                    }
                     tris[t] = a; tris[t + 1] = a + 1; tris[t + 2] = a + 2;
                     tris[t + 3] = a; tris[t + 4] = a + 2; tris[t + 5] = a + 3;
                 }
@@ -310,8 +335,9 @@ namespace Imago
                 mesh.normals = norms;
                 mesh.uv = uvs;
                 mesh.colors = cols;
+                if (shiny) mesh.SetUVs(1, paint);
                 List<int> lamps;
-                if (lit.TryGetValue(c, out lamps))
+                if (!shiny && lit.TryGetValue(c, out lamps))
                 {
                     var lamp = new Vector2[nv];
                     for (int k = 0; k < lamps.Count; k += 2) for (int j = 0; j < 4; j++) lamp[lamps[k] * 4 + j] = new Vector2(lamps[k + 1], 0f);
@@ -327,7 +353,7 @@ namespace Imago
                 go.isStatic = true;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = (flags & 16) != 0 ? Mats.WorldCut : mat;      // 16 — решётки со сквозными дырами
+                mr.sharedMaterial = shiny ? Mats.Gloss : (flags & 16) != 0 ? Mats.WorldCut : mat;      // 16 — решётки со сквозными дырами
                 if (road && (flags & 16) == 0) mr.sharedMaterials = new[] { mat, Mats.Puddle };
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 mr.receiveShadows = true;                  // тени врагов; сами дома теней не бросают — их свет запечён

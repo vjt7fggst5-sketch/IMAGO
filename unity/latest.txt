@@ -1,4 +1,4 @@
-3.0.3
-c2f642077a8ae043702c09da2695921817eb4dfb62e2168f2c8d70fe900abfcd
-Menus are solid black now, the cockpit frame and dials have their real colours.
-Меню теперь чёрное и сплошное, у кабины и приборов настоящие цвета.
+3.1.0
+bce81925c7c9efa2aca303d93a28c8a5ce0653eac311931f3a68f7dfbc9f46d1
+New cars and shuttle, clear breakable glass, rebuilt Council Hall front
+Новые машины и челнок, прозрачные бьющиеся стёкла, Зал Совета без колонн перед окнами

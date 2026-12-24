@@ -19,6 +19,11 @@ namespace Imago
             public Vector3 o, u, v, n, c;
             public float w, h;
             public bool broken, lamp = true;
+            // только у прозрачных стёкол (CityGlass): вид, четыре угла в мире и в плоскости стекла, было ли разбито с самого начала
+            public bool clear, home;
+            public int kind;
+            public Vector3[] q;
+            public Vector2[] e;
         }
 
         public static CityWindows I;

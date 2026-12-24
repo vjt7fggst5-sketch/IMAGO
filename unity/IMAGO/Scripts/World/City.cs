@@ -39,7 +39,7 @@ namespace Imago
 
         static readonly Color Ember = new Color(1f, 0.6f, 0.25f, 1f);
         const float Cell = 6f;
-        readonly Dictionary<int, List<CityWindows.Pane>> paneGrid = new Dictionary<int, List<CityWindows.Pane>>();
+        readonly Dictionary<int, List<CityWindows.Pane>> paneGrid = new Dictionary<int, List<CityWindows.Pane>>(), clearGrid = new Dictionary<int, List<CityWindows.Pane>>();
         readonly Dictionary<int, List<Lamp>> lampGrid = new Dictionary<int, List<Lamp>>();
         readonly Dictionary<int, List<CityWindows.Pane>> rooms = new Dictionary<int, List<CityWindows.Pane>>();
         readonly List<CityWindows.Pane> nearP = new List<CityWindows.Pane>();
@@ -52,7 +52,11 @@ namespace Imago
         readonly List<Lamp> lamps = new List<Lamp>();
         public readonly List<Barrel> barrels = new List<Barrel>();
         CityWindows win;
+        CityGlass glass;
         CityShards shards;
+        bool was;
+        Vector3 wasAt;
+        int turn;
         Color32[] lampState;
         Texture2D lampTex;
         bool lampDirty;
@@ -89,9 +93,9 @@ namespace Imago
                     }
         }
 
-        public void Build(CityWindows windows)
+        public void Build(CityWindows windows, CityGlass clear)
         {
-            I = this; win = windows;
+            I = this; win = windows; glass = clear;
             shards = gameObject.AddComponent<CityShards>();
             shards.Build();
             foreach (CityWindows.Pane p in win.Panes)
@@ -102,6 +106,12 @@ namespace Imago
                 List<CityWindows.Pane> r;
                 if (!rooms.TryGetValue(p.cell, out r)) rooms[p.cell] = r = new List<CityWindows.Pane>();
                 r.Add(p);
+            }
+            foreach (CityWindows.Pane p in glass.Panes)
+            {
+                if (p == null) continue;
+                Vector3 lo = Vector3.Min(Vector3.Min(p.q[0], p.q[1]), Vector3.Min(p.q[2], p.q[3])), hi = Vector3.Max(Vector3.Max(p.q[0], p.q[1]), Vector3.Max(p.q[2], p.q[3]));
+                Put(clearGrid, lo - Vector3.one * 0.3f, hi + Vector3.one * 0.3f, p);
             }
             lampState = new Color32[1024];
             for (int i = 0; i < lampState.Length; i++) lampState[i] = new Color32(255, 255, 255, 255);
@@ -159,7 +169,7 @@ namespace Imago
             Vector3 q = at - p.o;
             float x = Mathf.Clamp01(Vector3.Dot(q, p.u) / p.w), y = Mathf.Clamp01(Vector3.Dot(q, p.v) / p.h);
             Vector3 hit = p.o + p.u * (x * p.w) + p.v * (y * p.h), eye = Eye;
-            win.Set(p.id, 1, x); win.Set(p.id, 2, y);
+            Show(p, 1, x); Show(p, 2, y);
             act.Add(new Break { p = p });
             float area = p.w * p.h, cam = (hit - eye).magnitude;
             Snd.At("window", hit, Mathf.Min(1.1f, 0.55f + area * 0.16f) * (cam > 60f ? 0.6f : 1f), Random.Range(0.92f, 1.12f) * (area > 4f ? 0.9f : 1f), 0.05f);
@@ -174,12 +184,12 @@ namespace Imago
                     float l = Mathf.Max(0.001f, r.magnitude), k = force * (2.6f / (0.5f + l));
                     Vector3 v = r / l * (k * 0.6f) + p.n * ((side < 0f && i % 3 != 0 ? 1.1f : 1.6f * side) * (0.5f + Random.value) * (0.6f + k * 0.5f)) + d * (i % 3 == 0 ? 2.2f * force : 0.3f) + Vector3.up * Random.Range(-0.4f, 1f);
                     Vector3 land;
-                    float t = shards.Put(s + p.n * 0.05f, v, Random.Range(0.07f, 0.20f) * (i % 4 != 0 ? 1f : 2.1f), out land);
+                    float t = shards.Put(s + p.n * 0.05f, v, p.kind == 1 ? Random.Range(0.035f, 0.085f) * (i % 5 != 0 ? 1f : 1.8f) : Random.Range(0.07f, 0.20f) * (i % 4 != 0 ? 1f : 2.1f), out land);      // закалённое стекло машин — мелкой крошкой
                     if (t < first) { first = t; fall = land; }
                 }
                 if (first < 2.5f) { Vector3 f = fall; Later(first + 0.03f, () => Snd.At("windowfall", f, 0.5f + 0.1f * area, Random.Range(0.9f, 1.15f), 0.06f)); }
             }
-            if ((p.st == 1 || p.st == 2) && Random.value < 0.6f * force)                     // в комнате погас свет
+            if (!p.clear && (p.st == 1 || p.st == 2) && Random.value < 0.6f * force)                     // в комнате погас свет
                 foreach (CityWindows.Pane o in rooms[p.cell])
                 {
                     if (!o.lamp) continue;
@@ -187,6 +197,63 @@ namespace Imago
                     int id = o.id;
                     Later(Random.Range(0.25f, 0.8f), () => win.Set(id, 3, 0f));
                 }
+        }
+
+        void Show(CityWindows.Pane p, int k, float v) { if (p.clear) glass.Set(p.id, k, v); else win.Set(p.id, k, v); }
+
+        // точка (в плоскости стекла) внутри рамы? стекло бывает косым четырёхугольником
+        static bool Inside(CityWindows.Pane p, float x, float y, float pad)
+        {
+            Vector2 a0 = p.e[1] - p.e[0], b0 = p.e[2] - p.e[0];
+            float side = a0.x * b0.y - a0.y * b0.x < 0f ? -1f : 1f;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 a = p.e[i], d = p.e[(i + 1) % 4] - a;
+                float l = Mathf.Max(1e-5f, d.magnitude);
+                if ((d.x * (y - a.y) - d.y * (x - a.x)) / l * side < -pad) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Отрезок o + d·L пробивает прозрачные стёкла: бьются все, что на пути. Пули, стрелы, сам герой в рывке.</summary>
+        public static void Through(Vector3 o, Vector3 d, float L, float force, float pad)
+        {
+            if (I == null) return;
+            int last = -1;
+            for (float t = 0f; ; t += Cell / 3f)
+            {
+                Vector3 c = o + d * Mathf.Min(t, L);
+                int k = Key(c.x, c.y, c.z);
+                List<CityWindows.Pane> l;
+                if (k != last && I.clearGrid.TryGetValue(k, out l))
+                    for (int i = 0; i < l.Count; i++)
+                    {
+                        CityWindows.Pane p = l[i];
+                        if (p.broken) continue;
+                        float s = Vector3.Dot(d, p.n);
+                        if (Mathf.Abs(s) < 1e-5f) continue;
+                        float at = Vector3.Dot(p.c - o, p.n) / s;
+                        if (at < 0f || at > L) continue;
+                        Vector3 q = o + d * at, r = q - p.c;
+                        if (Inside(p, Vector3.Dot(r, p.u), Vector3.Dot(r, p.v), pad)) I.Smash(p, q, d, force);
+                    }
+                last = k;
+                if (t >= L) break;
+            }
+        }
+
+        // тело проходит сквозь раму: шар радиусом r вокруг c, скорость v
+        void Body(Vector3 c, float r, Vector3 v)
+        {
+            Near(clearGrid, c, r + 0.2f, nearP);
+            for (int i = 0; i < nearP.Count; i++)
+            {
+                CityWindows.Pane p = nearP[i];
+                if (p.broken || p.kind != 0) continue;
+                Vector3 q = c - p.c;
+                float k = Vector3.Dot(q, p.n);
+                if (Mathf.Abs(k) < r && Inside(p, Vector3.Dot(q, p.u), Vector3.Dot(q, p.v), 0.1f)) Smash(p, c - p.n * k, v.sqrMagnitude > 0.25f ? v.normalized : p.n, 0.6f + Mathf.Min(1f, v.magnitude * 0.06f));
+            }
         }
 
         static bool OnPane(CityWindows.Pane p, Vector3 at)
@@ -249,6 +316,7 @@ namespace Imago
             I.shot++;
             if (L <= 0f) return;
             Vector3 o = end - d * L;
+            Through(o, d, L + 0.25f, dmg > 40f ? 1.2f : 0.8f, 0.04f);
             I.seen.Clear();
             int last = -1;
             for (float t = 0f; ; t += Cell / 3f)
@@ -284,6 +352,13 @@ namespace Imago
                 I.Smash(q, p, d, heavy ? 1.3f : 0.8f);
                 break;
             }
+            Near(I.clearGrid, p, 0.4f, I.nearP);
+            for (int i = 0; i < I.nearP.Count; i++)
+            {
+                CityWindows.Pane q = I.nearP[i];
+                Vector3 r = p - q.c;
+                if (!q.broken && Mathf.Abs(Vector3.Dot(r, q.n)) < (q.kind > 0 ? 0.34f : 0.12f) && Inside(q, Vector3.Dot(r, q.u), Vector3.Dot(r, q.v), 0.05f)) I.Smash(q, p, d, 0.8f);
+            }
             Near(I.lampGrid, p, 0.3f, I.nearL);
             for (int i = 0; i < I.nearL.Count; i++) { Lamp l = I.nearL[i]; if (l.on && l.shot != I.shot && Away(l, p) < (l.f.k > 0 ? 0.16f : 0.14f)) I.Knock(l, p, n, dmg); }
         }
@@ -300,6 +375,14 @@ namespace Imago
             {
                 CityWindows.Pane q = g.nearP[i];
                 if (q.broken || q.st >= 6 || Vector3.Dot(p - q.o, q.n) < -0.5f) continue;
+                float l = (Closest(q, p) - p).magnitude;
+                if (l < R * 1.35f) W.Add(new KeyValuePair<float, CityWindows.Pane>(l, q));
+            }
+            Near(g.clearGrid, p, R * 1.35f, g.nearP);
+            for (int i = 0; i < g.nearP.Count; i++)
+            {
+                CityWindows.Pane q = g.nearP[i];
+                if (q.broken) continue;
                 float l = (Closest(q, p) - p).magnitude;
                 if (l < R * 1.35f) W.Add(new KeyValuePair<float, CityWindows.Pane>(l, q));
             }
@@ -379,7 +462,8 @@ namespace Imago
             if (I == null) return;
             City g = I;
             g.act.Clear(); g.later.Clear();
-            foreach (CityWindows.Pane p in g.used) { p.broken = false; p.lamp = true; g.win.Set(p.id, 0, 0f); g.win.Set(p.id, 3, 1f); }
+            foreach (CityWindows.Pane p in g.used) { p.broken = false; p.lamp = true; g.Show(p, 0, 0f); if (!p.clear) g.win.Set(p.id, 3, 1f); }
+            g.was = false;
             g.used.Clear();
             foreach (Lamp l in g.dead) { l.on = true; g.SetLamp(l, 1f); }
             g.dead.Clear();
@@ -407,12 +491,24 @@ namespace Imago
         {
             float dt = Time.deltaTime;
             if (dt <= 0f || win == null) return;
+            var hero = HeroHealth.Instance;
+            if (hero != null && !hero.Dead)                                                    // герой пролетел в окно — стекло вдребезги
+            {
+                Vector3 at = hero.Feet + Vector3.up * 0.9f, step = at - wasAt;
+                float l = step.magnitude;
+                if (was && l > 1e-3f && l < 6f) Through(wasAt, step / l, l, 1.1f, 0.25f);
+                Body(at, 0.5f, was ? step / dt : Vector3.zero);
+                was = true; wasAt = at;
+            }
+            else was = false;
+            turn = (turn + 1) % 3;
+            for (int i = turn; i < Enemy.All.Count; i += 3) { Enemy e = Enemy.All[i]; if (e != null && !e.dead && !e.Rising) Body(e.Center, Mathf.Min(1.1f, e.radius * 0.7f), Vector3.zero); }
             for (int i = act.Count - 1; i >= 0; i--)
             {
                 Break a = act[i];
                 a.t += dt;
                 float k = Mathf.Clamp01(a.t / 0.085f);
-                win.Set(a.p.id, 0, 0.35f + 0.65f * k);
+                Show(a.p, 0, (0.35f + 0.65f * k) * (a.p.n.y > 0.6f ? 0.24f : 1f));                    // лежащее окно под ногами не проваливается: в толстом стекле пробоина
                 if (k >= 1f) act.RemoveAt(i);
             }
             for (int i = later.Count - 1; i >= 0; i--)

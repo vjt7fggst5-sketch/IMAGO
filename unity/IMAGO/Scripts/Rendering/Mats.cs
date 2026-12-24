@@ -6,7 +6,7 @@ namespace Imago
     /// <summary>Материалы карты: по одному на шейдер IMAGO.</summary>
     public static class Mats
     {
-        public static Material World, WorldCut, Puddle, Sky, Smoke, Ash, Shield, Flame, Beam;
+        public static Material World, WorldCut, Gloss, Puddle, Sky, Smoke, Ash, Shield, Flame, Beam;
 
         public static void Build()
         {
@@ -20,6 +20,9 @@ namespace Imago
             World.SetFloat("_EmisFromTex", 1f);
             WorldCut = new Material(World) { name = "IMAGO_World_Grates", renderQueue = 2450 };
             WorldCut.SetFloat("_Cutout", 1f);
+
+            Gloss = new Material(Find("IMAGO/Gloss")) { name = "IMAGO_Gloss" };          // машины, челнок, тёмные стёкла
+            Gloss.SetTexture("_MainTex", ArenaData.Atlas != null ? ArenaData.Atlas : Tex.White);
 
             Puddle = new Material(Find("IMAGO/Puddle")) { name = "IMAGO_Puddle" };      // лужи на дорогах
 
