@@ -1,5 +1,8 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.5.1', date: '26 December 2026', items: [
+    'The broken edge of torn arms, legs and wings meets the skin exactly.',
+  ]},
   {v: '3.5.0', date: '26 December 2026', items: [
     'You can shoot off arms, legs and wings. Cracks creep over the stone first, then the part breaks away: marble, muscle and bone at the break, blood coming in pulses.',
     'What you tear off falls for real: it bends at the joints, rolls, flies from blasts and stays on the ground.',

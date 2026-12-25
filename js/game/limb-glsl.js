@@ -2,7 +2,7 @@
 export const LIMBS = 7, ROW = 4 + LIMBS * 3;                     // в ряду позы: 4 точки общих, по три на каждую часть, дальше кости
 // высота скола по кругу: ломаная с неровным шагом, как у разбитого камня. d — направление от оси, sd — зерно
 export const RIM_GLSL = `
-  float rh(float n){ return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
+  float rh(float n){ n = fract(n * 0.1031 + 0.173); n *= n + 33.33; n *= n + n; return fract(n); }      // без синуса: вершинный и точечный шейдеры обязаны получить одно и то же, иначе кольцо разойдётся с краем кожи
   float rimLine(float x, float n, float sd){ float i = floor(x), a, b; a = i + (rh(mod(i, n) + sd) - 0.5) * 0.62; if (x < a) i -= 1.0; else { b = i + 1.0 + (rh(mod(i + 1.0, n) + sd) - 0.5) * 0.62; if (x >= b) i += 1.0; }
     float i0 = mod(i + n, n), i1 = mod(i + 1.0 + n, n); a = i + (rh(i0 + sd) - 0.5) * 0.62; b = i + 1.0 + (rh(i1 + sd) - 0.5) * 0.62; return mix(rh(i0 * 1.7 + sd * 2.3 + 11.0), rh(i1 * 1.7 + sd * 2.3 + 11.0), clamp((x - a) / (b - a), 0.0, 1.0)) * 2.0 - 1.0; }
   float rimH(vec2 d, float sd){ float a = atan(d.y, d.x) / 6.2831853 + 0.5; return rimLine(a * 8.0, 8.0, sd) * 0.80 + rimLine(a * 21.0, 21.0, sd + 5.7) * 0.20; }
