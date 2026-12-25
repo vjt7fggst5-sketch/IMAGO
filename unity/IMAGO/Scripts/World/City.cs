@@ -395,6 +395,13 @@ namespace Imago
                 Later(0.6f, () => SetLamp(k, k.on ? 1f : 0f));
             }
             Vector3 low = hit - p.v * (y + p.h * 0.5f);
+            if (p.w > 7.4f)
+                for (int i = 0; i < 9; i++)                                                        // большой щит гаснет блоками, каждый искрит
+                {
+                    int k = i;
+                    Vector3 at2 = p.c + p.u * ((Random.value - 0.5f) * p.w * 0.92f) + p.v * ((Random.value - 0.5f) * p.h * 0.92f) + p.n * 0.12f;
+                    Later(0.1f + 0.19f * i, () => { Fx.Sparks(at2, p.n, Color.Lerp(tint, Color.white, 0.5f), 14, 8f); if (k % 3 == 0) Snd.At("spark", at2, 0.7f * far, Random.Range(0.7f, 1f), 0.05f); });
+                }
             Later(Random.Range(0.35f, 0.7f), () => { Fx.Sparks(low, Vector3.down, tint, 10, 5f); Snd.At("spark", low, 0.4f * far, Random.Range(1f, 1.3f), 0.05f); });
         }
 
@@ -472,12 +479,12 @@ namespace Imago
                 Vector3 r = p - q.c;
                 if (!q.gone && Mathf.Abs(Vector3.Dot(r, q.n)) < (q.kind > 0 ? 0.34f : 0.12f) && Inside(q, Vector3.Dot(r, q.u), Vector3.Dot(r, q.v), 0.05f)) I.Strike(q, p, d, 0.8f, heavy ? 1 : 0);
             }
-            Near(I.tvGrid, p, 0.4f, I.nearT);
+            Near(I.tvGrid, p, 0.6f, I.nearT);
             for (int i = 0; i < I.nearT.Count; i++)
             {
                 CityTv.Tv q = I.nearT[i];
                 Vector3 r = p - q.c;
-                if (Vector3.Dot(q.n, n) < 0.5f || Mathf.Abs(Vector3.Dot(r, q.n) + (q.flat ? 0f : 0.015f * q.w)) > 0.45f + 0.02f * q.w || Mathf.Abs(Vector3.Dot(r, q.u)) > q.w * 0.5f + 0.05f || Mathf.Abs(Vector3.Dot(r, q.v)) > q.h * 0.5f + 0.05f) continue;
+                if (Vector3.Dot(q.n, n) < 0.5f || Mathf.Abs(Vector3.Dot(r, q.n) + (q.flat ? 0f : 0.015f * q.w)) > 0.60f + 0.02f * q.w || Mathf.Abs(Vector3.Dot(r, q.u)) > q.w * 0.5f + 0.05f || Mathf.Abs(Vector3.Dot(r, q.v)) > q.h * 0.5f + 0.05f) continue;
                 I.Telly(q, p, dmg, heavy);
                 break;
             }

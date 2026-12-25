@@ -1,4 +1,4 @@
-3.2.4
-e0ffc8ba310a6e775d991ff7850266bb0e1cf0fd16aee7e36e1f14af1d9fdf5c
-Organs, shell casings and red barrels are visible now
-Видны органы, гильзы и красные бочки
+3.2.5
+6d81a35fc33ea739952bb5ee5403aee32076d477c9a4cce542eba3b6b208df99
+Black TV screens, every screen breaks, no cracks in the air
+Чёрный фон экранов, бьётся любой экран, без трещин в воздухе

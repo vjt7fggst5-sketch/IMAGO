@@ -38,7 +38,7 @@
 8652 ./Resources/ImagoSkyProc.shader
 3054 ./Resources/ImagoSmoke.shader
 6545 ./Resources/ImagoTv.shader
-15814 ./Resources/ImagoTvCore.hlsl
+14945 ./Resources/ImagoTvCore.hlsl
 5608 ./Resources/ImagoVisor.shader
 16252 ./Resources/ImagoWindow.shader
 112013 ./Resources/Agnec/agnec_clips.bytes
@@ -56,8 +56,8 @@
 229310 ./Resources/Arena/arena_emis.bytes
 224781 ./Resources/Arena/arena_emis_en.bytes
 23416 ./Resources/Arena/arena_frac.bytes
-24125 ./Resources/Arena/arena_glass.bytes
-9509525 ./Resources/Arena/arena_mesh.bytes
+24119 ./Resources/Arena/arena_glass.bytes
+9386207 ./Resources/Arena/arena_mesh.bytes
 3477 ./Resources/Arena/arena_meta.txt
 50200 ./Resources/Arena/arena_nav.bytes
 43331 ./Resources/Arena/arena_spawn.txt
@@ -68,13 +68,13 @@
 1516403 ./Resources/Arena/frac_1.bytes
 629030 ./Resources/Arena/frac_2.bytes
 694877 ./Resources/Arena/frac_3.bytes
-766385 ./Resources/Arena/panos.bytes
-1196365 ./Resources/Arena/probes.bytes
+767706 ./Resources/Arena/panos.bytes
+1193976 ./Resources/Arena/probes.bytes
 349930 ./Resources/Arena/rooms_l.bytes
 348704 ./Resources/Arena/rooms_s.bytes
-2048511 ./Resources/Arena/tv.bytes
-2048718 ./Resources/Arena/tv_en.bytes
-285110 ./Resources/Arena/windows.bytes
+1149937 ./Resources/Arena/tv.bytes
+1150056 ./Resources/Arena/tv_en.bytes
+273276 ./Resources/Arena/windows.bytes
 83171 ./Resources/Arsenal/gun_dec.bytes
 79419 ./Resources/Arsenal/gun_dec_en.bytes
 1483802 ./Resources/Arsenal/gun_det.bytes
@@ -240,7 +240,7 @@
 6369 ./Scripts/Rendering/Tex.cs
 23953 ./Scripts/World/ArenaData.cs
 1982 ./Scripts/World/ArenaLod.cs
-44976 ./Scripts/World/City.cs
+45598 ./Scripts/World/City.cs
 14239 ./Scripts/World/CityFrac.cs
 7276 ./Scripts/World/CityGlass.cs
 9768 ./Scripts/World/CityTv.cs

@@ -103,7 +103,7 @@ namespace Imago
             mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
-        static float Strong(Tv p) { return p.w > 9f ? 1e9f : Mathf.Min(150f, 26f + p.w * p.h * 6f); }
+        static float Strong(Tv p) { return Mathf.Min(p.w > 9f ? 240f : 150f, 26f + p.w * p.h * 6f); }
 
         static float Rnd(int i, int k) { float v = Mathf.Sin((i + 1) * 12.9898f + k * 78.233f) * 43758.5453f; return v - Mathf.Floor(v); }
 
