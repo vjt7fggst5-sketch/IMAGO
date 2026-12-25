@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.4.0', date: '25 December 2026', items: [
+    'The game is much lighter and looks the same: anything fully hidden behind buildings is no longer drawn.',
+    'The city goes to the graphics chip in one parcel instead of hundreds of small ones: about five times fewer draw commands per frame.',
+    'Shadows, sun rays and corner shading take less work.',
+    'A short hiccup no longer blurs the picture: Keep it smooth ignores stray bad frames.',
+    'The ceiling in the towers by the west wall no longer flickers. Such spots are fixed across the city, and distant screens no longer shimmer.',
+  ]},
   {v: '3.3.0', date: '25 December 2026', items: [
     'Every place in the city has its own neon sign now: its own lettering, colours and style. Bars, cinemas, noodles, hotels, metro, the sector gates and thirteen shops.',
     'The letters are thick and fill the screen. Some light up one by one, some have a wave running through, and lamps run around the cinema.',

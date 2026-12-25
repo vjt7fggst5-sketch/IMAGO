@@ -92,14 +92,16 @@ if (typeof document !== 'undefined'){ addEventListener('pagehide', () => GUARD.o
 /** Держатель плавности. Смотрит, сколько длится кадр, и сам двигает чёткость; не помогло — снимает самое тяжёлое. use(scale, trim, cap) — применить.
  *  Чёткость, на которой кадров не хватило, запоминает и долго туда не лезет — чтобы картинка не «дышала». Если убавил всё, а быстрее не стало, значит, кадры держит сам телефон (экономия заряда): вернёт красоту обратно. */
 export function makeHold(use){
-  let q = null, s = 1, trim = 0, cap = 0, sum = 0, n = 0, skip = 0, hz = 60, good = 0, clock = 0, t0 = 0, s0 = 1, k0 = 0, down = false, roof = 9, roofT = 0, sys = 0; const FLOOR = PHONE ? 0.5 : 0.6;
-  const put = () => { use(s, trim, cap); skip = 4; sum = n = 0; };
+  let q = null, s = 1, trim = 0, cap = 0, sum = 0, n = 0, skip = 0, hz = 60, good = 0, clock = 0, t0 = 0, s0 = 1, k0 = 0, down = false, roof = 9, roofT = 0, sys = 0, w1 = 0, w2 = 0, w3 = 0; const FLOOR = PHONE ? 0.5 : 0.6;
+  const put = () => { use(s, trim, cap); skip = 4; sum = n = w1 = w2 = w3 = 0; };
   return {
     get scale(){ return s; }, get hz(){ return hz; },
     set(p){ q = p; s = p.scale; trim = cap = sum = n = good = sys = 0; down = false; roof = 9; put(); },
     /** dt — сколько прошло между кадрами на самом деле, в секундах. */
     tick(dt){
-      if (!q || dt > 0.25 || document.hidden){ sum = n = 0; return; } clock += dt; if (skip > 0){ skip--; return; } sum += dt; if (++n < 40) return; const a = sum / n; sum = n = 0; if (a < 0.0105) hz = 120;
+      if (!q || dt > 0.25 || document.hidden){ sum = n = w1 = w2 = w3 = 0; return; } clock += dt; if (skip > 0){ skip--; return; } sum += dt; if (dt > w1){ w3 = w2; w2 = w1; w1 = dt; } else if (dt > w2){ w3 = w2; w2 = dt; } else if (dt > w3) w3 = dt;
+      if (++n < 40) return; const a = (sum - w1 - w2 - w3) / (n - 3); sum = n = w1 = w2 = w3 = 0;      // три худших кадра из сорока не в счёт: одна заминка — не повод мылить картинку
+      if (a < 0.0105) hz = 120;
       if (!q.hold) return; if (sys && a < sys * 0.82) sys = 0; const want = Math.max(1 / (cap || q.fps || hz), sys), slow = a > want * 1.14 && a > 0.0072, low = Math.min(FLOOR, q.scale);
       if (slow){
         good = 0; if (!down){ down = true; t0 = a; s0 = s; k0 = trim; roof = trim ? 9 : Math.min(roof, s); roofT = clock + 90; }

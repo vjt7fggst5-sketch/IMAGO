@@ -2,14 +2,16 @@
 // Грани с признаком GLOSS (arena/kit.py) несут свои нормали и цвет краски без света: по их отношению видно, насколько место освещено.
 import * as THREE from 'three';
 import {PROBE_GLSL, probeU} from './probes.js';
+import {ORG_GLSL} from './batch.js';
 export const GL = {PAINT: 0, METAL: 1, DARK: 2, HULL: 3, LENS: 4, SEAT: 5, PANE: 6};
 const VERT = `
+  attribute vec4 place; ${ORG_GLSL}
   attribute vec4 light; attribute vec2 nrm; attribute vec4 tint; uniform vec2 uSnap;
   varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; varying vec3 vN; varying vec3 vT; flat varying float vM;
   void main(){
     vUv = uv; vL = light.rgb * 2.0; vT = tint.rgb * 2.0; vM = floor(tint.a * 255.0 + 0.5);
     vec3 n = vec3(nrm.x, 1.0 - abs(nrm.x) - abs(nrm.y), nrm.y); if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0); vN = normalize(vec3(n.xy, -n.z));
-    vW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); vec4 p = projectionMatrix * mv;
+    vW = fromEye(place, cameraPosition); vec4 mv = vec4(mat3(viewMatrix) * vW, 1.0); vD = length(mv.xyz); vec4 p = projectionMatrix * mv;
     if (uSnap.x > 0.0 && p.w > 0.0) p.xy = floor(p.xy / p.w * uSnap + 0.5) / uSnap * p.w; gl_Position = p;
   }`;
 const FRAG = (FOG, LIVE, SHADOW) => `

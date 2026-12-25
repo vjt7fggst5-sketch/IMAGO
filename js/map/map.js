@@ -3,7 +3,8 @@
 // Геометрия и свет карты — те же данные, что в Unity (Resources/Arena), Агнцы ходят той же походкой.
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {parseMesh, inflate, quadIndex, SKY, NEAR, FAR, CUT, GLOSS} from './arena-load.js';
+import {makeBatches, ORG_GLSL} from './batch.js';
+import {parseMesh, inflate, SKY, NEAR, FAR, CUT, GLOSS} from './arena-load.js';
 import {SKY_VERT, SKY_FRAG, FOG_GLSL, smogData} from './sky.js';
 import {makeLive, makePost, LIVE_GLSL} from './glow.js';
 import {makeWindows} from './windows.js';
@@ -23,6 +24,7 @@ import {createHeroView} from './hero-view.js';
 import {makeFires} from './flame.js';
 import {makeShield} from './shield.js';
 import {makePads, noSelect} from './pads.js';
+import {parseSeen} from './seen.js';
 import {LANG} from '../lang.js';
 const EN = LANG === 'en' ? '_en' : '';      // вывески и флаги города — на языке игры
 
@@ -101,13 +103,13 @@ export async function createMap(root, onProgress){
     uniforms: {map: {value: atlas}, emis: {value: emis}, uEmis: {value: SKY.emission}, uFogC: {value: new THREE.Vector3(SKY.fog[0], SKY.fog[1], SKY.fog[2])}, uDens: {value: SKY.density}, uSnap, uTime, uSmog, uGrain, uGrainK, uWet: {value: 1}, ...live.U, ...sunMap.U,
                uSun: {value: new THREE.Vector3(SKY.toSun[0], SKY.toSun[1], -SKY.toSun[2]).normalize()}, uSunC: {value: new THREE.Vector3(SKY.sun[0], SKY.sun[1], SKY.sun[2])}},
     vertexShader: `
-      attribute vec4 light;
+      attribute vec4 light; attribute vec4 place; ${ORG_GLSL}
       uniform vec2 uSnap;
       varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; varying float vA;
       void main(){
         vUv = uv; vL = light.rgb * 2.0; vA = light.a;
-        vW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vW = fromEye(place, cameraPosition);
+        vec4 mv = vec4(mat3(viewMatrix) * vW, 1.0);
         vD = length(mv.xyz);
         vec4 p = projectionMatrix * mv;
         if (uSnap.x > 0.0 && p.w > 0.0) { p.xy = floor(p.xy / p.w * uSnap + 0.5) / uSnap * p.w; }
@@ -128,7 +130,7 @@ export async function createMap(root, onProgress){
         }
         vec3 lv = live(vW, n) * 1.25, lt = vL + lv; float nl = dot(n, uSun);
         if (uShK.y > 0.5 && vD < 90.0){                      // тень живых — только там, куда солнце и правда светит; остаётся свет неба
-          vec3 k = vec3(1.0); if (nl > 0.02){ float sh = shLive(vW, 0.0); if (sh < 0.999) k = mix(k, pow(vec3(0.27, 0.32, 0.43), vec3(uShN.y)), (1.0 - sh) * smoothstep(0.02, 0.14, nl) * shCity(vW + n * 0.14) * smoothstep(0.16, 0.42, max(vL.r, max(vL.g, vL.b)))); }
+          vec3 k = vec3(1.0); float lit = smoothstep(0.02, 0.14, nl) * smoothstep(0.16, 0.42, max(vL.r, max(vL.g, vL.b))); if (lit > 0.0){ float sh = shLive(vW, 0.0); if (sh < 0.999) k = mix(k, pow(vec3(0.27, 0.32, 0.43), vec3(uShN.y)), (1.0 - sh) * lit * shCity(vW + n * 0.14)); }
           if (n.y > 0.4) k *= shFeet(vW); lt = vL * k + lv * (0.55 + 0.45 * k); }
         if (n.y > 0.94 && vUv.y > 0.9 && vUv.x < 0.375){                 // асфальт: сырой после дождя, в низинах лужи
           float w = texture2D(uSmog, p.xz / 23.0).r * 0.72 + texture2D(uSmog, p.zx / 7.3 + 0.37).g * 0.28, k = smoothstep(0.535, 0.605, w), damp = smoothstep(0.40, 0.56, w), f = 1.0 - max(-vW.y, 0.0) / max(vD, 0.01);
@@ -142,22 +144,19 @@ export async function createMap(root, onProgress){
   const cutMat = new THREE.ShaderMaterial({uniforms: worldMat.uniforms, vertexShader: worldMat.vertexShader, fragmentShader: worldMat.fragmentShader, defines: {CUT: 1}});
   const glossMat = makeGloss({FOG: FOG_GLSL, LIVE: LIVE_GLSL, SHADOW: SHADOW_GLSL, uniforms: worldMat.uniforms});      // краска и хром машин, корпус челнока, тёмные стёкла
   // Куски карты: крупные формы видны всегда; мелочь (карнизы, болты, решётки) — только рядом, издалека вместо неё упрощённая замена.
-  const {chunks, maxQuads} = parseMesh(await inflate(meshBuf));
-  const index = new THREE.BufferAttribute(quadIndex(maxQuads), 1), cells = new Map();
+  const {chunks} = parseMesh(await inflate(meshBuf));
+  const cells = new Map(), town = makeBatches(scene, chunks.length, !!renderer.getContext().getExtension('WEBGL_multi_draw')); worldMat.uniforms.uOrg = glossMat.uniforms.uOrg = town.uOrg; sunMap.uOrg = town.uOrg;
+  const seen = await fetch('arena/seen.bin').then(r => { if (!r.ok) throw new Error('нет списка видимого'); return r.arrayBuffer(); }).then(inflate).then(parseSeen).catch(e => { console.warn('видимость', e); return null; });      // что закрыто домами, не рисуем (seen.js)
   let quads = 0; const fixt = await fetch('arena/lights.bin').then(r => { if (!r.ok) throw new Error('нет списка ламп'); return r.arrayBuffer(); }).then(inflate).then(b => JSON.parse(new TextDecoder().decode(b))).catch(e => { console.warn('лампы', e); return []; }), litIn = new Set(fixt.flatMap(l => l.q.map(q => q[0]))), litAt = new Map(); let ci = -1;
-  const free = function(){ this.array = null; };                     // после отправки в видеопамять копия в памяти страницы не нужна
   for (const ch of chunks){
-    ci++; const g = new THREE.BufferGeometry(), at = (n, a, k, u) => { const b = new THREE.BufferAttribute(a, k, u); if (n === 'light' && litIn.has(ci)) litAt.set(ci, b); else b.onUpload(free); g.setAttribute(n, b); };
-    at('position', ch.pos, 4, false); at('uv', ch.uv, 2, true); at('light', ch.light, 4, true); if (ch.nrm){ at('nrm', ch.nrm, 2, true); at('tint', ch.tint, 4, true); }
-    g.setIndex(index); g.setDrawRange(0, ch.nQuads * 6);
-    const lo = new THREE.Vector3(...ch.min), hi = new THREE.Vector3(...ch.max), s = ch.scale;
-    g.boundingSphere = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5).sub(new THREE.Vector3(...ch.origin)).divideScalar(s), lo.distanceTo(hi) / 2 / s);
-    const m = new THREE.Mesh(g, ch.flags & GLOSS ? glossMat : ch.flags & CUT ? cutMat : worldMat); m.position.set(...ch.origin); m.scale.setScalar(s); m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); quads += ch.nQuads; if (!(ch.flags & (CUT | 2 | (slow ? NEAR : FAR)))) city.push({geo: g, matrix: m.matrix, lo, hi});
-    if (ch.flags & (NEAR | FAR)){
-      let c = cells.get(ch.cell); if (!c) cells.set(ch.cell, c = {box: new THREE.Box3(), near: [], far: []});
-      c.box.expandByPoint(lo).expandByPoint(hi); (ch.flags & NEAR ? c.near : c.far).push(m);
+    ci++; const mat = ch.flags & GLOSS ? glossMat : ch.flags & CUT ? cutMat : worldMat, shade = !(ch.flags & (CUT | 2 | (slow ? NEAR : FAR))), m = town.add(ch, ci, mat, ch.flags & 2 ? 'v' : ch.flags & NEAR ? 'n' : ch.flags & FAR ? 'f' : 'a', litIn.has(ci)); quads += ch.nQuads;
+    if (litIn.has(ci)) litAt.set(ci, m); if (shade) city.push({lo: m.box.min, hi: m.box.max}); m.shade = shade;
+    if (!(ch.flags & 2)){                                            // 2 — башни за краем карты: видны всегда
+      const part = !!(ch.flags & (NEAR | FAR)), k = part ? ch.cell : ch.cell | 1 << 28; let c = cells.get(k); if (!c) cells.set(k, c = {box: new THREE.Box3(), near: [], far: [], part, item: seen ? seen.item(ch.cell, part) : -1, now: -1});
+      c.box.union(m.box); (ch.flags & FAR ? c.far : c.near).push(m);
     }
   }
+  town.build(); for (const b of town.packs) if (b.parts[0].shade) city.push({geo: b.mesh.geometry, n: b.mesh.geometry.userData.quads * 6});
   // окна с комнатами (windows.js): без них карта всё равно открывается
   const win = await Promise.all([makeWindows(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, half: slow, cells, uniforms: {uFogC: worldMat.uniforms.uFogC, uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uDens: worldMat.uniforms.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), loadProbes(renderer)]).then(q => q[0]).catch(e => { console.warn('окна', e); return null; });
   // прозрачные стёкла: пустые этажи, Зал, машины, челнок (clear.js)
@@ -167,9 +166,17 @@ export async function createMap(root, onProgress){
   // телевизоры города: передачи, помехи, трещины (tv.js)
   const tv = await Promise.all([fetch('arena/tv.bin').then(r => { if (!r.ok) throw new Error('нет экранов'); return r.arrayBuffer(); }).then(inflate), loadTvPic(EN)]).then(([b, pic]) => { const u = worldMat.uniforms, tvs = parseTv(b); return {...makeTv(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, tvs, pic, uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), tvs}; }).catch(e => { console.warn('телевизоры', e); return null; });
   // прибор i: 1 — горит, 0,5 — мигает, 0 — погас. Меняем только его вершины в видеопамяти
-  const lamp = (i, v) => { for (const [c, q] of fixt[i].q){ const a = litAt.get(c); if (!a) continue; for (let k = 0; k < 4; k++) a.array[q * 16 + k * 4 + 3] = Math.round(v * 255); a.addUpdateRange ? a.addUpdateRange(q * 16, 16) : (a.updateRange.offset = 0, a.updateRange.count = -1); a.needsUpdate = true; } };
+  const lamp = (i, v) => { for (const [c, q1] of fixt[i].q){ const p = litAt.get(c); if (!p) continue; const a = p.light, q = p.q0 + q1; for (let k = 0; k < 4; k++) a.array[q * 16 + k * 4 + 3] = Math.round(v * 255); a.addUpdateRange ? a.addUpdateRange(q * 16, 16) : (a.updateRange.offset = 0, a.updateRange.count = -1); a.needsUpdate = true; } };
   let nearD = matchMedia('(pointer: coarse)').matches ? 36 : 60;
-  const lod = () => { for (const c of cells.values()){ const on = c.box.distanceToPoint(camera.position) < nearD; for (const m of c.near) m.visible = on; for (const m of c.far) m.visible = !on; } };
+  let from = -1, hide = true;
+  const lod = () => {
+    const p = camera.position; let turn = false; from = seen && hide ? seen.from(p.x, p.y, -p.z) : -1;
+    for (const c of cells.values()){ const go = !seen || seen.sees(from, c.item) ? !c.part || c.box.distanceToPoint(p) < nearD ? 1 : 2 : 0; if (go === c.now) continue; c.now = go; turn = true; for (const m of c.near) m.visible = go === 1; for (const m of c.far) m.visible = go === 2; }      // 0 — закрыт домами, 1 — подробно, 2 — замена
+    if (turn && win) win.pack();
+  };
+  const cull = (cam = camera) => { town.cull(cam); if (glass) glass.cull(town.S, town.F); };      // после того как камера встала на место кадра
+  /** Видно ли то, что стоит в точке (игровые координаты): по участку, где оно стоит. */
+  const seesAt = (x, z) => !seen || seen.sees(from, seen.at(x, z)); window.IMAGO_HIDE = v => { hide = v; };      // IMAGO_HIDE(false) — для проверки: рисовать всё
 
   // ---- небо: закат в смоге, облака плывут (sky.js) ----
   const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
@@ -577,7 +584,7 @@ export async function createMap(root, onProgress){
     if (agnecTick && herd.visible){ try { agnecTick(dt); } catch (e) { console.warn(e); agnecTick = null; } }
     if (mapOn) mapDot();
     lod(); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, stage.clientHeight * renderer.getPixelRatio()); if (win) win.mat.uniforms.uPx.value = px; if (glass) glass.mat.uniforms.uPx.value = px; if (tv) tv.U.uPx.value = px; if (frac){ frac.U.uPx.value = px; if (!(fight && fight.on)) frac.tick([camera.position.x, camera.position.y, -camera.position.z], 0.016, uTime.value); } if (!(fight && fight.on)) probeTick([camera.position.x, camera.position.y, -camera.position.z], 0.016, null);
-    if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
+    if (!(fight && fight.on)) live.U.uLN.value = 0; camera.updateMatrixWorld(); cull(); sunMap.update(camera, !!(fight && fight.on && fight.shadows));
     if (!window.__skipRender) { post.render(scene, camera, time, fight && fight.on ? fight.fx : null); if (fight && fight.on) fight.overlay(); }                 // __skipRender — только для проверок
     started = true;
   }
@@ -587,11 +594,11 @@ export async function createMap(root, onProgress){
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, live, post, win, glass, frac, tv, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, win, glass, frac, tv, seesAt, town, cull, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
-      paint(){ camera.updateMatrixWorld(); sunMap.update(camera, true); post.render(scene, camera, time, fight && fight.fx); },
+      paint(){ camera.updateMatrixWorld(); cull(); sunMap.update(camera, true); post.render(scene, camera, time, fight && fight.fx); },
       get size(){ return [stage.clientWidth, stage.clientHeight]; }})).then(f => { fight = f; return f; });
     return fightP.then(f => f.open()).catch(e => { fightP = null; throw e; });
   }

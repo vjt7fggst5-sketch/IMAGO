@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import {PROBE_GLSL, probeU} from './probes.js';
 export {parseGlass} from './panes.js';
 const VERT = `
-  attribute vec3 c0, c1, c2, c3; attribute vec4 iL, iB, iK; uniform vec2 uSnap;
+  attribute float iN; uniform highp sampler2D uGD; uniform sampler2D uGB; uniform vec2 uSnap;      // iN — номер стекла; углы, свет и вид — в картинке uGD, цело ли — в uGB
   varying vec3 vW; varying float vD; varying vec2 vQ; varying vec3 vLt; varying vec3 vX, vY; flat varying vec4 fB, fK; flat varying vec2 fS;
   void main(){
+    int gi = int(iN + 0.5), gy = gi / 128, gx = gi % 128; vec4 iK = texelFetch(uGD, ivec2(gx * 6 + 5, gy), 0), iL = texelFetch(uGD, ivec2(gx * 6 + 4, gy), 0), iB = texelFetch(uGB, ivec2(gx, gy), 0); vec3 c0 = texelFetch(uGD, ivec2(gx * 6, gy), 0).xyz, c1 = texelFetch(uGD, ivec2(gx * 6 + 1, gy), 0).xyz, c2 = texelFetch(uGD, ivec2(gx * 6 + 2, gy), 0).xyz, c3 = texelFetch(uGD, ivec2(gx * 6 + 3, gy), 0).xyz;
     vec2 q = position.xy; vec3 p = mix(mix(c0, c3, q.x), mix(c1, c2, q.x), q.y); fS = vec2(length(c3 - c0 + c2 - c1), length(c1 - c0 + c2 - c3)) * 0.5; vX = mix(c3 - c0, c2 - c1, q.y); vY = mix(c1 - c0, c2 - c3, q.x);
     vec4 mv = viewMatrix * vec4(p, 1.0); vD = length(mv.xyz); vW = p - cameraPosition; vQ = q; fB = iB; fK = iK; vLt = iL.rgb * 2.0; gl_Position = projectionMatrix * mv; if (uSnap.x > 0.0 && gl_Position.w > 0.0) gl_Position.xy = floor(gl_Position.xy / gl_Position.w * uSnap + 0.5) / uSnap * gl_Position.w;
   }`;
@@ -33,12 +34,13 @@ export function makeClear(scene, o){
   const mat = new THREE.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG(o.FOG, o.LIVE), uniforms: {...o.uniforms, ...probeU, uPx: {value: 0.001}}, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor});
   const quad = new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3), index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1), group = new THREE.Group(), where = [], cells = new Map(); group.name = 'clear'; scene.add(group);
   for (const p of o.panes) if (p.st === 0){ const k = Math.floor(p.c[0] / 20) + ',' + Math.floor(p.c[1] / 24) + ',' + Math.floor(p.c[2] / 20); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); }
-  for (const L of cells.values()){
-    const g = new THREE.InstancedBufferGeometry(), m = L.length, A = (k, C, norm) => new THREE.InstancedBufferAttribute(new C(m * k), k, norm), C = [0, 1, 2, 3].map(() => A(3, Float32Array)), iL = A(4, Uint8Array, true), iB = A(4, Uint8Array, true), iK = A(4, Float32Array), box = new THREE.Box3(), v = new THREE.Vector3(); iB.setUsage(THREE.DynamicDrawUsage);
-    L.forEach((p, j) => { for (let k = 0; k < 4; k++){ C[k].setXYZ(j, p.q[k][0], p.q[k][1], -p.q[k][2]); box.expandByPoint(v.set(p.q[k][0], p.q[k][1], -p.q[k][2])); } for (let k = 0; k < 3; k++) iL.array[j * 4 + k] = (p.light[0][k] + p.light[1][k] + p.light[2][k] + p.light[3][k]) / 4; iK.setXYZW(j, p.kind, p.st, (p.id * 2654435761 >>> 0) % 4093 / 7, 0); where[p.id] = [iB, j]; });
-    g.setAttribute('position', quad); g.setIndex(index); C.forEach((c, k) => g.setAttribute('c' + k, c)); g.setAttribute('iL', iL); g.setAttribute('iB', iB); g.setAttribute('iK', iK); g.instanceCount = m; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const M = new THREE.Mesh(g, mat); M.matrixAutoUpdate = false; M.renderOrder = 1; group.add(M);
-  }
-  const set = (id, k, v) => { const w = where[id]; if (!w) return; const [a, j] = w; a.array[j * 4 + k] = Math.max(0, Math.min(255, Math.round(v * 255))); a.addUpdateRange ? a.addUpdateRange(j * 4, 4) : 0; a.needsUpdate = true; };
-  return {group, mat, set, meshes: cells.size, n: o.panes.length};
+  // все стёкла — один вызов: данные лежат в картинках, а номера идут списком. Стёкла просвечивают друг сквозь друга, поэтому пачки каждый кадр ставятся от дальних к ближним
+  const m = o.panes.length, rows = Math.max(1, Math.ceil(m / 128)), D = new Float32Array(768 * rows * 4), B = new Uint8Array(128 * rows * 4), data = (a, W, type) => { const t = new THREE.DataTexture(a, W, rows, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }, v = new THREE.Vector3(), packs = [...cells.values()].map((L, k) => {
+    const box = new THREE.Box3(), ids = new Float32Array(L.length); L.forEach((p, j) => { const i = p.id, a = ((i >> 7) * 768 + (i & 127) * 6) * 4; for (let c = 0; c < 4; c++){ v.set(p.q[c][0], p.q[c][1], -p.q[c][2]); D.set([v.x, v.y, v.z, 0], a + c * 4); box.expandByPoint(v); } for (let c = 0; c < 3; c++) D[a + 16 + c] = Math.trunc((p.light[0][c] + p.light[1][c] + p.light[2][c] + p.light[3][c]) / 4) / 255; D.set([p.kind, p.st, (i * 2654435761 >>> 0) % 4093 / 7, 0], a + 20); ids[j] = i; where[i] = true; }); return {k, ids, ball: box.getBoundingSphere(new THREE.Sphere()), z: 0}; });
+  const tB = data(B, 128, THREE.UnsignedByteType), g = new THREE.InstancedBufferGeometry(), iN = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, m)), 1); mat.uniforms.uGD = {value: data(D, 768, THREE.FloatType)}; mat.uniforms.uGB = {value: tB}; iN.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', quad); g.setAttribute('iN', iN); g.setIndex(index); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+  const M = new THREE.Mesh(g, mat); M.matrixAutoUpdate = false; M.frustumCulled = false; M.renderOrder = 1; group.add(M); const list = [];
+  /** Перед каждым кадром: какие пачки в кадре и в каком порядке. S — матрица «мир → экран», F — что видит камера. */
+  const cull = (S, F) => { list.length = 0; for (const p of packs) if (F.intersectsSphere(p.ball)){ p.z = v.copy(p.ball.center).applyMatrix4(S).z; list.push(p); } list.sort((a, b) => b.z - a.z || a.k - b.k); let k = 0; for (const p of list){ iN.array.set(p.ids, k); k += p.ids.length; } g.instanceCount = k; M.visible = k > 0; if (iN.clearUpdateRanges){ iN.clearUpdateRanges(); iN.addUpdateRange(0, k); } iN.needsUpdate = true; };
+  const set = (id, k, x) => { if (!where[id]) return; B[id * 4 + k] = Math.max(0, Math.min(255, Math.round(x * 255))); tB.needsUpdate = true; };
+  return {group, mat, set, cull, n: m};
 }

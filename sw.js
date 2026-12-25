@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -18,15 +18,16 @@ const REVS = {
  "arena/frac-3.webp": "69b2ccc134f6",
  "arena/frac.bin": "cdbf337d3451",
  "arena/glass.bin": "26e2f8d33f71",
- "arena/lights.bin": "1fdf5d07740b",
- "arena/map.jpg": "c244ceb3e441",
- "arena/mesh.bin": "1a7591ed0cbf",
+ "arena/lights.bin": "5782bccbe49a",
+ "arena/map.jpg": "5868bbc4b064",
+ "arena/mesh.bin": "8307be33ee1f",
  "arena/meta.json": "a483edf33cbd",
  "arena/nav.bin": "3c05da84c696",
  "arena/panos.json": "24e634533bc1",
  "arena/panos.webp": "10a600bea246",
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
+ "arena/seen.bin": "30f531f77934",
  "arena/spawn.txt": "ef93514e7341",
  "arena/tv.bin": "93302e930d18",
  "arena/tv.jpg": "8853241c429e",
@@ -34,7 +35,7 @@ const REVS = {
  "arena/tvid.png": "a15712e74eae",
  "arena/tvid_en.png": "25b30439a8ca",
  "arena/under.bin": "c69a31fb64e4",
- "arena/windows.bin": "6548f4b6d889",
+ "arena/windows.bin": "2df0ca8f2b5b",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",
@@ -142,7 +143,7 @@ const SHELL_FILES = [
   'js/fx/noise.js',
   'js/fx/layer.js',
   'js/map/arena-load.js',
-  'js/map/map.js',
+  'js/map/map.js', 'js/map/seen.js', 'js/map/batch.js',
   'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/frac.js', 'js/map/tv.js', 'js/map/tvdata.js', 'js/game/shatter.js', 'js/map/gloss.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
   'js/game/anatomy.js', 'js/game/gfx.js', 'js/game/icon-map.js', 'js/game/organ-view.js', 'js/map/pads.js', 'js/map/sunshade.js', 'img/icons.webp', 'img/guns.webp', 'js/game/cockpit.js', 'js/game/cockpit-data.js', 'js/game/dials.js', 'js/game/dials-font.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',

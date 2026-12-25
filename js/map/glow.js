@@ -52,23 +52,24 @@ const UP = `uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uPx; unifor
   void main(){ vec2 h = uPx; vec3 c = texture2D(tA, vUv + vec2(-2.0 * h.x, 0.0)).rgb + texture2D(tA, vUv + vec2(2.0 * h.x, 0.0)).rgb + texture2D(tA, vUv + vec2(0.0, -2.0 * h.y)).rgb + texture2D(tA, vUv + vec2(0.0, 2.0 * h.y)).rgb
       + (texture2D(tA, vUv + vec2(-h.x, h.y)).rgb + texture2D(tA, vUv + h).rgb + texture2D(tA, vUv + vec2(h.x, -h.y)).rgb + texture2D(tA, vUv - h).rgb) * 2.0; gl_FragColor = vec4(texture2D(tB, vUv).rgb + c / 12.0 * uK, 1.0); }`;
 // ---- то, что считается по глубине кадра: затенение в углах, лучи солнца в дымке, размытие
-const VIEW = `uniform highp sampler2D tD; uniform mat4 uInv; vec3 at(vec2 uv, float d){ vec4 p = uInv * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; } float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
+// место точки по глубине: луч глаза умножить на расстояние (вместо обратной матрицы на каждую пробу — ответ тот же, а считать впятеро меньше)
+const VIEW = `uniform highp sampler2D tD; uniform mat4 uProj; float zAt(float d){ return -uProj[3][2] / (d * 2.0 - 1.0 + uProj[2][2]); } vec3 at(vec2 uv, float d){ float z = zAt(d); return vec3((1.0 - uv * 2.0) * z / vec2(uProj[0][0], uProj[1][1]), z); } float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 // затенение: сколько вокруг точки того, что её загораживает (радиус в метрах); руки и оружие сами в себе не темнеют
-const AO = `varying vec2 vUv; uniform vec2 uPx; uniform mat4 uProj; ${VIEW}
+const AO = `varying vec2 vUv; uniform vec2 uPx; ${VIEW}
   void main(){
     float d = texture2D(tD, vUv).x; if (d >= 1.0){ gl_FragColor = vec4(1.0); return; } vec3 p = at(vUv, d); if (p.z > -0.65 || p.z < -90.0){ gl_FragColor = vec4(1.0); return; }
     vec2 ex = vec2(uPx.x, 0.0), ey = vec2(0.0, uPx.y); vec3 r = at(vUv + ex, texture2D(tD, vUv + ex).x) - p, l = p - at(vUv - ex, texture2D(tD, vUv - ex).x), t = at(vUv + ey, texture2D(tD, vUv + ey).x) - p, b = p - at(vUv - ey, texture2D(tD, vUv - ey).x);
-    vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b)); float R = 0.85, rad = min(R * uProj[1][1] * 0.5 / -p.z, 0.16), a = ign(gl_FragCoord.xy) * 6.2832, o = 0.0; vec2 k = vec2(uPx.x / uPx.y, 1.0) * rad;
-    for (int i = 0; i < TAPS; i++){ float q = (float(i) + 0.5) / float(TAPS), h = a + float(i) * 2.39996; vec2 u = vUv + vec2(cos(h), sin(h)) * k * q; float e = texture2D(tD, u).x; if (e >= 1.0) continue; vec3 v = at(u, e); if (v.z > -0.65) continue; v -= p; float vv = dot(v, v); o += max(dot(v, n) - 0.030 + p.z * 0.0020, 0.0) / (vv + 0.030) * max(1.0 - vv / (R * R * 1.3), 0.0); }
+    vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b)); float R = 0.85, rad = min(R * uProj[1][1] * 0.5 / -p.z, 0.16), a = ign(gl_FragCoord.xy) * 6.2832, o = 0.0; vec2 k = vec2(uPx.x / uPx.y, 1.0) * rad, h = vec2(cos(a), sin(a));
+    for (int i = 0; i < TAPS; i++){ float q = (float(i) + 0.5) / float(TAPS); vec2 u = vUv + h * k * q; h = vec2(h.x * -0.7373667 - h.y * 0.6754927, h.x * 0.6754927 + h.y * -0.7373667); float e = texture2D(tD, u).x; if (e >= 1.0) continue; vec3 v = at(u, e); if (v.z > -0.65) continue; v -= p; float vv = dot(v, v); o += max(dot(v, n) - 0.030 + p.z * 0.0020, 0.0) / (vv + 0.030) * max(1.0 - vv / (R * R * 1.3), 0.0); }
     gl_FragColor = vec4(pow(clamp(1.0 - o * 0.80 / float(TAPS), 0.0, 1.0), 2.4), 0.0, 0.0, 1.0); }`;
 // лучи: идём от глаза вглубь и спрашиваем у городской карты солнца, освещён ли там воздух
 const RAYS = sh => `varying vec2 vUv; uniform mat4 uCam; uniform vec3 uSun; ${VIEW} ${sh}
   void main(){
-    float d = texture2D(tD, vUv).x; vec3 p = at(vUv, min(d, 0.99999)); float L = min(length(p), 110.0); vec3 w = mat3(uCam) * normalize(p); float j = ign(gl_FragCoord.xy), a = 0.0, m = 0.0, y0 = uCam[3].y;
-    for (int i = 0; i < TAPS; i++){ float u = (float(i) + j) / float(TAPS), t = L * u * u * 0.6 + L * u * 0.4, dt = L / float(TAPS) * (1.2 * u + 0.4), k = dt * exp(-t * 0.010) * mix(0.35, 1.0, exp(-max(y0 + w.y * t, 0.0) / 26.0)); m += k; a += k * shCity(w * t); }
+    float d = texture2D(tD, vUv).x; vec3 p = at(vUv, min(d, 0.99999)); float L = min(length(p), 110.0); vec3 w = mat3(uCam) * normalize(p); float j = ign(gl_FragCoord.xy), a = 0.0, m = 0.0, y0 = uCam[3].y; vec3 s0 = uShSm[3].xyz, sd = mat3(uShSm) * w; s0.z -= uShK.z;      // место на карте солнца вдоль луча — прямая: начало и шаг на метр
+    for (int i = 0; i < TAPS; i++){ float u = (float(i) + j) / float(TAPS), t = L * u * u * 0.6 + L * u * 0.4, dt = L / float(TAPS) * (1.2 * u + 0.4), k = dt * exp(-t * 0.010) * mix(0.35, 1.0, exp(-max(y0 + w.y * t, 0.0) / 26.0)); m += k; vec3 q = s0 + sd * t; a += k * (uShK.x < 0.5 || q.z + uShK.z >= 1.0 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ? 1.0 : texture(uShS, q)); }
     float c = max(dot(w, uSun), 0.0), ph = 0.10 + 0.34 * c * c + 0.80 * pow(c, 9.0); gl_FragColor = vec4((a - 0.56 * m) * 0.0340 * ph * (d >= 1.0 ? 0.45 : 1.0), 0.0, 0.0, 1.0); }`;
 const SOFTEN = `varying vec2 vUv; uniform sampler2D tA; uniform vec2 uDir; ${VIEW}
-  void main(){ float z = at(vUv, texture2D(tD, vUv).x).z, w = 1.0, s = texture2D(tA, vUv).r; for (int i = -REACH; i <= REACH; i++){ if (i == 0) continue; vec2 u = vUv + uDir * float(i); float k = exp(-abs(at(u, texture2D(tD, u).x).z - z) / (0.12 - z * 0.03)) * (1.0 - abs(float(i)) / float(REACH + 1)); s += texture2D(tA, u).r * k; w += k; } gl_FragColor = vec4(s / w, 0.0, 0.0, 1.0); }`;
+  void main(){ float z = zAt(texture2D(tD, vUv).x), w = 1.0, s = texture2D(tA, vUv).r; for (int i = -REACH; i <= REACH; i++){ if (i == 0) continue; vec2 u = vUv + uDir * float(i); float k = exp(-abs(zAt(texture2D(tD, u).x) - z) / (0.12 - z * 0.03)) * (1.0 - abs(float(i)) / float(REACH + 1)); s += texture2D(tA, u).r * k; w += k; } gl_FragColor = vec4(s / w, 0.0, 0.0, 1.0); }`;
 const SMEAR = `varying vec2 vUv; uniform sampler2D tA; uniform mat4 uCam; uniform mat4 uWas; uniform float uK; ${VIEW}
   void main(){ vec3 p = at(vUv, texture2D(tD, vUv).x), c = texture2D(tA, vUv).rgb; if (p.z < -0.7){ vec4 q = uWas * (uCam * vec4(p, 1.0)); vec2 v = (vUv - (q.xy / q.w * 0.5 + 0.5)) * uK; float l = length(v); if (l > 0.035) v *= 0.035 / l; if (l > 0.0006){ float j = ign(gl_FragCoord.xy) - 0.5; for (int i = 1; i < 8; i++) c += texture2D(tA, vUv - v * ((float(i) + j) / 8.0)).rgb; c /= 8.0; } } gl_FragColor = vec4(c, 1.0); }`;
 const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom; uniform float uTime; uniform vec4 uTone; uniform vec2 uPx;      // uTone: яркость, контраст, сочность, резкость
@@ -83,25 +84,25 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   uniform sampler2D tR; uniform vec3 uRayC;
   #endif
   #ifdef MIRROR
-  uniform highp sampler2D tD; uniform mat4 uInv; uniform mat4 uProj; uniform mat4 uCam; uniform vec3 uSun; uniform vec3 uSunC; uniform sampler2D uSmog;
+  uniform highp sampler2D tD; uniform mat4 uProj; uniform mat4 uCam; uniform vec3 uSun; uniform vec3 uSunC; uniform sampler2D uSmog;
   #endif
   varying vec2 vUv;
   uniform float uKn; ${GLASS}
   float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   #ifdef MIRROR
-  vec3 at(vec2 uv, float d){ vec4 p = uInv * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  float zAt(float d){ return -uProj[3][2] / (d * 2.0 - 1.0 + uProj[2][2]); } vec3 at(vec2 uv, float d){ float z = zAt(d); return vec3((1.0 - uv * 2.0) * z / vec2(uProj[0][0], uProj[1][1]), z); }
   vec3 dusk(vec3 d){                                                // небо для луж, если отражение не попало в кадр
     float m = max(d.y, 0.0), t = max(dot(d, uSun), 0.0); vec3 c = mix(vec3(0.50, 0.40, 0.36), vec3(0.24, 0.28, 0.38), smoothstep(0.02, 0.55, m)); return c + uSunC * (pow(t, 4.0) * 0.28 + pow(t, 40.0) * 0.6); }
   vec3 mirror(vec3 base, float k){
     float d = texture2D(tD, vUv).x; vec3 p = at(vUv, d), v = normalize(p), w = (uCam * vec4(p, 1.0)).xyz;
     vec2 rp = vec2(texture2D(uSmog, w.xz * 0.21 + uTime * 0.021).r, texture2D(uSmog, w.zx * 0.23 - uTime * 0.017).g) - 0.5;      // рябь
     vec3 n = normalize(vec3(rp.x * 0.075, 1.0, rp.y * 0.075)), r = normalize(reflect(normalize(mat3(uCam) * v), n)); vec3 rv = normalize((vec4(r, 0.0) * uCam).xyz); if (r.y < 0.01) return base;
-    float t = 0.12, dt = 0.16, hit = 0.0, was = 0.0; vec2 uv = vUv; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t += dt * j * 0.6;
+    float t = 0.12, dt = 0.16, hit = 0.0, was = 0.0; vec2 uv = vUv; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t += dt * j * 0.6; vec2 pj = 0.5 * vec2(uProj[0][0], uProj[1][1]);
     for (int i = 0; i < STEPS; i++){
-      vec3 q = p + rv * t; if (q.z > -0.2) break; vec4 c = uProj * vec4(q, 1.0); vec2 u = c.xy / c.w * 0.5 + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
-      float s = texture2D(tD, u).x; uv = u; if (s >= 1.0){ hit = 0.6; } else { hit = 0.0; float z = at(u, s).z, over = z > -0.5 ? 0.0 : z - q.z;      // руки и оружие в лужах не отражаем
+      vec3 q = p + rv * t; if (q.z > -0.2) break; vec2 u = q.xy * pj / -q.z + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
+      float s = texture2D(tD, u).x; uv = u; if (s >= 1.0){ hit = 0.6; } else { hit = 0.0; float z = zAt(s), over = z > -0.5 ? 0.0 : z - q.z;      // руки и оружие в лужах не отражаем
          if (over > 0.02) hit = 0.5; float in2 = over > 0.02 ? 1.0 : 0.0, th = was > 0.5 ? 0.35 + dt * 1.2 : 0.5 + dt * 3.2; was = in2; if (in2 > 0.5 && over < th){
-        float a = t - dt, b = t; for (int k2 = 0; k2 < 4; k2++){ float m = (a + b) * 0.5; vec3 q2 = p + rv * m; vec4 c2 = uProj * vec4(q2, 1.0); vec2 u2 = c2.xy / c2.w * 0.5 + 0.5; if (at(u2, texture2D(tD, u2).x).z > q2.z){ b = m; uv = u2; } else a = m; }
+        float a = t - dt, b = t; for (int k2 = 0; k2 < 4; k2++){ float m = (a + b) * 0.5; vec3 q2 = p + rv * m; vec2 u2 = q2.xy * pj / -q2.z + 0.5; if (zAt(texture2D(tD, u2).x) > q2.z){ b = m; uv = u2; } else a = m; }
         hit = 1.0; break; } }
       dt *= GROW; t += dt;
     }
@@ -157,18 +158,18 @@ export function makePost(renderer, world, uSmog, sh, mem = 1e12){
   const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh(tri); mesh.frustumCulled = false; sc.add(mesh);
   const mat = (fs, u, defines = {}) => new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending});
   const V = v => ({value: v}), T = () => V(null), P2 = () => V(new THREE.Vector2()), bright = mat(BRIGHT, {tA: T(), uPx: P2()}), down = mat(DOWN, {tA: T(), uPx: P2()}), up = mat(UP, {tA: T(), tB: T(), uPx: P2(), uK: V(1)});
-  let Q = {...LOOK}, key = '', smp = 0, rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uInv: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
+  let Q = {...LOOK}, key = '', smp = 0, rt = null, D = [], S = [], W = 0, H = 0, cw = 0, ch = 0, fin = null, X = [], M = {}, outT = null, wasOk = false; const size = new THREE.Vector2(), was = new THREE.Matrix4(), depthU = {tD: T(), uProj: T(), uCam: T()}, tone = V(new THREE.Vector4(1, 1, 1, 0)), uBloom = V(0.62), uRayC = V(new THREE.Vector3(1, 0.62, 0.36));
   const CC = new THREE.Color(); let fxOn = false;
   const mode = () => ({fx: hdr0 && hdr && fxOn, warp: hdr0 && hdr && fxOn && Q.warp > 0, m: Q.mirror | 0, ao: hdr0 ? Q.ao | 0 : 0, rays: hdr0 && world.uShK && world.uShK.value.x > 0.5 ? Q.rays | 0 : 0, blur: Q.blur > 0.01}), needD = q => !!(q.m || q.ao || q.rays || q.blur || q.fx);
-  const small = (k, t = type) => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type: t, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(r); return r; };
+  const small = (k, one = false) => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)), {type, format: one ? THREE.RedFormat : THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(r); return r; };
   function build(){
     drop(); const px = hdr ? 12 : 8, over = Math.min(1, Math.sqrt(mem / (cw * ch * Q.scale * Q.scale * px))); W = Math.max(8, Math.round(cw * Q.scale * over)); H = Math.max(8, Math.round(ch * Q.scale * over)); const q = mode(), dep = needD(q) ? new THREE.DepthTexture(W, H, THREE.UnsignedIntType) : null; let n = Math.min(aaOk ? Q.aa : 0, renderer.capabilities.maxSamples || 4);
     while (n > 1 && W * H * px * (n + 1) > mem) n = n > 2 ? n >> 1 : 0; smp = n;      // px — цвет и глубина одной точки, байт
     rt = new THREE.WebGLRenderTarget(W, H, {type, samples: n, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, ...(dep ? {depthTexture: dep} : {})}); depthU.tD.value = dep;
     const big = q.m >= 2, L = big ? 5 : 4; let k = (big ? 2 : 4) * (Q.scale > 1.2 ? Q.scale : 1); for (let i = 0; i < L; i++, k *= 2){ D.push(small(k)); if (i < L - 1) S.push(small(k)); }
     const def = {}; if (q.m) Object.assign(def, {MIRROR: 1, STEPS: [0, 15, 30, 64][q.m], GROW: ['1', '1.42', '1.17', '1.075'][q.m]}); M = {};
-    if (q.ao){ def.AO = 1; M.ao = mat(AO, {...depthU, uPx: V(new THREE.Vector2(2 / W, 2 / H))}, {TAPS: q.ao > 1 ? 16 : 8}); M.a = [small(2), small(2)]; }
-    if (q.rays){ def.RAYS = 1; const z = q.rays > 1 ? 2 : 4; M.rays = mat(RAYS(sh), {...depthU, uSun: world.uSun, uShS: world.uShS, uShD: world.uShD, uShSm: world.uShSm, uShDm: world.uShDm, uShK: world.uShK, uShN: world.uShN}, {TAPS: q.rays > 1 ? 28 : 14}); M.r = [small(z), small(z)]; }
+    if (q.ao){ def.AO = 1; M.ao = mat(AO, {...depthU, uPx: V(new THREE.Vector2(2 / W, 2 / H))}, {TAPS: q.ao > 1 ? 16 : 8}); M.a = [small(2, true), small(2, true)]; }      // затенение и лучи — одно число на точку: вчетверо меньше памяти гонять
+    if (q.rays){ def.RAYS = 1; const z = q.rays > 1 ? 2 : 4; M.rays = mat(RAYS(sh), {...depthU, uSun: world.uSun, uShS: world.uShS, uShD: world.uShD, uShSm: world.uShSm, uShDm: world.uShDm, uShK: world.uShK, uShN: world.uShN}, {TAPS: q.rays > 1 ? 28 : 14}); M.r = [small(z, true), small(z, true)]; }
     if (q.ao || q.rays) M.soft = mat(SOFTEN, {...depthU, tA: T(), uDir: P2()}, {REACH: 3}); if (q.blur){ M.smear = mat(SMEAR, {...depthU, tA: T(), uWas: V(was), uK: V(0.5)}); outT = new THREE.WebGLRenderTarget(cw, ch, {type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}); X.push(outT); wasOk = false; }
     if (q.fx){ def.FX = 1; M.f = small(1 / Math.min(1, Math.max(0.35, Q.fx))); if (q.warp){ def.WARP = 1; M.w = small(2); } }
     bright.defines = q.fx ? {FX: 1} : {}; bright.uniforms.tF = V(q.fx ? M.f.texture : null); bright.needsUpdate = true; if (Q.sharp > 0.01) def.SHARP = 1; fin = mat(FINAL, {tA: V(rt.texture), tB: V(S[0].texture), uBloom, uTime: V(0), uTone: tone, uPx: V(new THREE.Vector2(1 / W, 1 / H)), uRayC, ...glassU, ...(q.fx ? {tF: V(M.f.texture)} : {}), ...(q.warp ? {tW: V(M.w.texture)} : {}), ...(q.ao ? {tO: V(M.a[0].texture)} : {}), ...(q.rays ? {tR: V(M.r[0].texture)} : {}), ...(q.m ? {...depthU, uSun: world.uSun, uSunC: world.uSunC, uSmog} : {})}, def);
@@ -185,7 +186,7 @@ export function makePost(renderer, world, uSmog, sh, mem = 1e12){
         key = k; cw = size.x; ch = size.y; build();                   // не каждый телефон умеет такой кадр: не вышло — берём проще, а в крайнем случае рисуем как раньше
         for (;;){ renderer.setRenderTarget(rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break; if (aaOk && Q.aa) aaOk = false; else if (hdr){ hdr = false; aaOk = true; type = THREE.UnsignedByteType; } else if (Q.mirror || Q.ao || Q.rays || Q.blur) Q = {...Q, mirror: 0, ao: 0, rays: 0, blur: 0}; else { this.off = true; world.uWet.value = 0; this.render(scene, camera, time, fx); return; } build(); }
       }
-      const ac = renderer.autoClear; depthU.uInv.value = camera.projectionMatrixInverse; depthU.uProj.value = camera.projectionMatrix; depthU.uCam.value = camera.matrixWorld;
+      const ac = renderer.autoClear; depthU.uProj.value = camera.projectionMatrix; depthU.uCam.value = camera.matrixWorld;
       renderer.setRenderTarget(rt); renderer.render(scene, camera); if (fx && !q.fx) plain(rt); renderer.autoClear = false; const big = q.m >= 2;
       if (q.fx){                                                      // эффекты: своя картинка, края мягко входят в стены и пол
         const S = fx.soft, n = camera.near, f = camera.far, e = camera.projectionMatrix.elements, ca = renderer.getClearAlpha(); renderer.getClearColor(CC); renderer.setClearColor(0x000000, 0); S.uDepth.value = rt.depthTexture;

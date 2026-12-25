@@ -10,6 +10,7 @@ const VERT = `
   varying vec3 vW; varying float vD; varying vec2 vQ; flat varying vec3 fX, fY, fL; flat varying vec4 fS, fA, fB, fC, fD; flat varying vec3 fZ;
   void main(){
     vec2 q = position.xy; vec3 U = (c3 - c0 + c2 - c1) * 0.5, V = (c1 - c0 + c2 - c3) * 0.5; float w = length(U), h = length(V), c = q.x * 2.0 - 1.0; fX = U / w; fY = V / h; fZ = vec3(w, h, iL.a > 0.5 || w < 1.17 ? 0.0 : w * ${(SAG * .985).toFixed(5)}); vec3 N = normalize(cross(fX, fY)), p = mix(mix(c0, c3, q.x), mix(c1, c2, q.x), q.y) - N * fZ.z * (1.0 - c * c);
+    vD = length(p - cameraPosition); p += N * min(vD * vD * 2.0e-6, 0.08);      // издали глубина грубая: чуть ближе к глазу, чтобы экран не рябил со своим корпусом
     vec4 mv = viewMatrix * vec4(p, 1.0); vD = length(mv.xyz); vW = p - cameraPosition; vQ = q; fL = iL.rgb * 2.0; fS = iS; fA = iA; fB = iB; fC = iC; fD = iD; fE = iE; gl_Position = projectionMatrix * mv; if (uSnap.x > 0.0 && gl_Position.w > 0.0) gl_Position.xy = floor(gl_Position.xy / gl_Position.w * uSnap + 0.5) / uSnap * gl_Position.w;
   }`;
 /** Общая часть с Unity: вывеска. Лист — корень из яркости, у каждой вывески своя клетка; второй лист — номера букв. */

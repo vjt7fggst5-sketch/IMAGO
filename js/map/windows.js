@@ -7,9 +7,10 @@ import {parseWindows, listPanes} from './panes.js';
 import {PROBE_GLSL, probeU} from './probes.js';
 export const WIN = {OK: 0, LIT: 1, COLD: 2, DARK: 3, BLIND: 4, BROKEN: 5, RAW: 6};
 const VERT = `
-  attribute vec3 iO; attribute vec3 iU; attribute vec3 iV; attribute vec4 iR; attribute vec4 iC; attribute vec4 iL; attribute vec4 iH; attribute vec4 iB; uniform vec2 uSnap;
+  attribute float iN; uniform highp sampler2D uWD; uniform sampler2D uWB; uniform vec2 uSnap;      // iN — номер створки; всё о ней лежит в картинках uWD (шесть точек на створку) и uWB (цела ли, горит ли)
   varying vec3 vW; varying float vD; varying vec2 vQ; varying vec2 vP; varying vec3 vLt; flat varying vec3 fX; flat varying vec3 fN; flat varying vec4 fR; flat varying vec4 fC; flat varying vec4 fB; flat varying vec2 fS; flat varying float fT; flat varying float fP;
   void main(){
+    int wi = int(iN + 0.5), wy = wi / 256, wx = wi % 256; vec4 d0 = texelFetch(uWD, ivec2(wx * 6, wy), 0), d1 = texelFetch(uWD, ivec2(wx * 6 + 1, wy), 0), d2 = texelFetch(uWD, ivec2(wx * 6 + 2, wy), 0), iR = texelFetch(uWD, ivec2(wx * 6 + 3, wy), 0), iL = texelFetch(uWD, ivec2(wx * 6 + 4, wy), 0), iH = texelFetch(uWD, ivec2(wx * 6 + 5, wy), 0), iB = texelFetch(uWB, ivec2(wx, wy), 0); vec3 iO = d0.xyz, iU = d1.xyz, iV = d2.xyz; vec4 iC = vec4(d0.w, d1.w, d2.w, iH.w);
     fP = iC.w;
     vec2 q = position.xy; vec3 n = normalize(cross(iU, iV)); float st = floor(iL.a * 255.0 + 0.5); fT = floor(st / 16.0); fB = iB;
     vec3 p = iO + iU * q.x + iV * q.y; vec4 mv = viewMatrix * vec4(p, 1.0); vD = length(mv.xyz); p += n * (0.008 + min(vD * 0.0012, 0.05)); mv = viewMatrix * vec4(p, 1.0);
@@ -67,23 +68,25 @@ export async function makeWindows(scene, o){
   const [buf, a, b, pan, spots] = await Promise.all([fetch('arena/windows.bin').then(r => { if (!r.ok) throw new Error('нет окон'); return r.arrayBuffer(); }).then(inflate), pic('arena/rooms-l.webp'), pic('arena/rooms-s.webp'), pic('arena/panos.webp'), fetch('arena/panos.json').then(r => r.json())]), w = parseWindows(buf), n = w.n, res = a.width / 4 / (o.half ? 2 : 1);
   const mat = new THREE.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG(o.FOG, o.LIVE), uniforms: {...o.uniforms, ...probeU, uRmL: {value: roomTex(a, o.half)}, uRmS: {value: roomTex(b, o.half)}, uPx: {value: 0.001}, uRes: {value: res}, uLamp: {value: 1}, uPan: {value: panTex(pan, o.half)}}, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
   const quad = new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3), index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1), group = new THREE.Group(); group.name = 'windows'; scene.add(group);
-  const where = Array.from({length: w.ids}, () => []), panes = listPanes(w); let s = 0, meshes = 0; const same = (i, j) => w.fl[i] === w.fl[j] && w.g[i] === w.g[j] && w.g[i + n] === w.g[j + n];
+  const where = Array.from({length: w.ids}, () => []), panes = listPanes(w); let s = 0; const same = (i, j) => w.fl[i] === w.fl[j] && w.g[i] === w.g[j] && w.g[i + n] === w.g[j + n];
   const memo = new Map(), best = p => { const k = Math.round(p.c[0] / 6) + ',' + Math.round(p.c[2] / 6) + ',' + Math.round(p.n[0]) + ',' + Math.round(p.n[2]); let b = memo.get(k); if (b !== undefined) return b; let d0 = 1e9; b = 0; spots.forEach((q, i) => { const v = [q[0] - p.c[0], q[1] - p.c[1], q[2] - p.c[2]], f = v[0] * p.n[0] + v[2] * p.n[2]; let d = Math.hypot(v[0] - p.n[0] * 8, v[1] * 0.3, v[2] - p.n[2] * 8); if (f < 1.5) d = d * 2 + 40; if (d < d0){ d0 = d; b = i; } }); memo.set(k, b); return b; };
   const hash = i => (i * 2654435761 >>> 0) % 4093 / 7;
-  const free = function(){ this.array = null; };
-  while (s < n){
-    let e = s + 1; while (e < n && same(s, e)) e++; const m = e - s, g = new THREE.InstancedBufferGeometry(), A = (k, C, norm) => new THREE.InstancedBufferAttribute(new C(m * k), k, norm), iO = A(3, Float32Array), iU = A(3, Float32Array), iV = A(3, Float32Array), iR = A(4, Float32Array), iC = A(4, Float32Array), iL = A(4, Uint8Array, true), iH = A(4, Uint8Array, true), iB = A(4, Uint8Array, true), box = new THREE.Box3(), v = new THREE.Vector3(); iB.setUsage(THREE.DynamicDrawUsage);
-    for (let j = 0; j < m; j++){
-      const i = s + j, S3 = (a, k) => [a[i] * k, a[i + n] * k, a[i + 2 * n] * k], O = S3(w.O, 1), U = S3(w.U, 1 / 2000), V = S3(w.V, 1 / 2000); O[2] = -O[2]; U[2] = -U[2]; V[2] = -V[2]; iO.set(O, j * 3); iU.set(U, j * 3); iV.set(V, j * 3); const R = [0, 1, 2, 3].map(k => w.R[i + k * n] / 16384); iR.set(R, j * 4); iC.set([w.wh[i] / 1000, w.wh[i + n] / 1000, hash(w.cell[i] + 1), best(panes[w.id[i]])], j * 4); iL.set([w.lo[i], w.lo[i + n], w.lo[i + 2 * n], w.st[i]], j * 4); iH.set([w.hi[i], w.hi[i + n], w.hi[i + 2 * n], 0], j * 4); iB.set([0, 0, 0, 255], j * 4);
-      for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) box.expandByPoint(v.set(O[0] + U[0] * p + V[0] * q, O[1] + U[1] * p + V[1] * q, O[2] + U[2] * p + V[2] * q)); where[w.id[i]].push([iB, j]);
-    }
-    g.setAttribute('position', quad); g.setIndex(index); for (const [k, q] of Object.entries({iO, iU, iV, iR, iC, iL, iH, iB})){ g.setAttribute(k, q); if (q !== iB) q.onUpload(free); } g.instanceCount = m; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const M = new THREE.Mesh(g, mat); M.matrixAutoUpdate = false; M.renderOrder = 1; group.add(M); meshes++; const f = w.fl[s]; if (f){ const c = o.cells.get(w.g[s] * 4096 + w.g[s + n]); if (c) (f & 4 ? c.near : c.far).push(M); } s = e;
+  // все створки города — один вызов: сами данные лежат в картинках, а в кадр идёт только список номеров тех, что сейчас могут быть видны (его меняет lod() в map.js)
+  const free = function(){ this.array = null; }, rows = Math.ceil(n / 256), D = new Float32Array(1536 * rows * 4), B = new Uint8Array(256 * rows * 4), at = (x, y) => (y * 1536 + x) * 4;
+  for (let i = 0; i < n; i++){
+    const y = i >> 8, x = (i & 255) * 6, q = (k, ...v) => D.set(v, at(x + k, y)), S3 = (a, k) => [a[i] * k, a[i + n] * k, -a[i + 2 * n] * k];
+    q(0, ...S3(w.O, 1), w.wh[i] / 1000); q(1, ...S3(w.U, 1 / 2000), w.wh[i + n] / 1000); q(2, ...S3(w.V, 1 / 2000), hash(w.cell[i] + 1)); q(3, ...[0, 1, 2, 3].map(k => w.R[i + k * n] / 16384)); q(4, w.lo[i] / 255, w.lo[i + n] / 255, w.lo[i + 2 * n] / 255, w.st[i] / 255); q(5, w.hi[i] / 255, w.hi[i + n] / 255, w.hi[i + 2 * n] / 255, best(panes[w.id[i]])); B[i * 4 + 3] = 255; where[w.id[i]].push(i);
   }
-  const set = (id, k, v) => { for (const [a, j] of where[id]){ a.array[j * 4 + k] = Math.max(0, Math.min(255, Math.round(v * 255))); a.addUpdateRange ? a.addUpdateRange(j * 4, 4) : 0; a.needsUpdate = true; } };
+  const data = (a, W, type) => { const t = new THREE.DataTexture(a, W, rows, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }, tD = data(D, 1536, THREE.FloatType), tB = data(B, 256, THREE.UnsignedByteType); tD.onUpdate = () => { tD.image = {data: null, width: 1536, height: rows}; tD.onUpdate = null; }; mat.uniforms.uWD = {value: tD}; mat.uniforms.uWB = {value: tB};
+  const g = new THREE.InstancedBufferGeometry(), iN = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), ids = Float32Array.from({length: n}, (_, i) => i), parts = []; iN.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', quad); g.setAttribute('iN', iN); g.setIndex(index); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+  const mesh = new THREE.Mesh(g, mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.renderOrder = 1; group.add(mesh);
+  while (s < n){ let e = s + 1; while (e < n && same(s, e)) e++; const f = w.fl[s], k = w.g[s] * 4096 + w.g[s + n], c = o.cells.get(f ? k : k | 1 << 28), p = {s, e, visible: true}; parts.push(p); if (c) (f & 8 ? c.far : c.near).push(p); s = e; }
+  /** Собрать список номеров видимых створок — после каждой перемены видимости. */
+  const pack = () => { let k = 0; for (const p of parts) if (p.visible){ iN.array.set(ids.subarray(p.s, p.e), k); k += p.e - p.s; } g.instanceCount = k; if (iN.clearUpdateRanges){ iN.clearUpdateRanges(); iN.addUpdateRange(0, k); } iN.needsUpdate = true; }; pack();
+  const set = (id, k, v) => { for (const i of where[id]) B[i * 4 + k] = Math.max(0, Math.min(255, Math.round(v * 255))); tB.needsUpdate = true; };
   /** Свет и зёрна створки p — чтобы её куски выглядели точно как целое стекло. */
   const look = p => { const i = p.i, sd = hash(w.cell[i] + 1), H = w.wh[i + n] / 1000; return {sd, s2: sd * 7 + w.R[i] / 16384 * 31, view: best(p), y0: w.R[i + n] / 16384 * H, y1: w.R[i + 3 * n] / 16384 * H, lo: [w.lo[i], w.lo[i + n], w.lo[i + 2 * n]], hi: [w.hi[i], w.hi[i + n], w.hi[i + 2 * n]]}; };
-  return {panes, group, mat, set, meshes, n, look};
+  return {panes, group, mat, set, pack, n, look};
 }
 
 // Осколки стёкол: каждый летит по своей дуге (считает видеокарта), ложится плашмя и через несколько секунд исчезает.
