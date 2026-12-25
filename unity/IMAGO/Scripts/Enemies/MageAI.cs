@@ -11,18 +11,20 @@ namespace Imago
     ///   держит пули, обзор и тебя; 160 ХП, можно разбить.
     /// • Лечение (фаза 1): если союзник рядом (16 м) ранен — 3.2 с лечит всех рядом на половину их здоровья.
     ///   Сбей лечение уроном 60+ — прервётся.
+    /// • Без левой руки нет молнии, без правой — кулака, без любой — стены и лечения. Без ноги стоит на колене и дальше не ходит. Без обеих рук истекает кровью.
     /// • Фаза 2 (меньше половины ХП): больше не лечит, кастует быстрее и бьёт голубым кулаком — летит за тобой (30), его можно сбить.
     /// </summary>
     public class MageAI : Enemy
     {
         ImagoRig rig;
         ImagoRigLite lite;
-        PoseClip stance, walk, lightning, wallC, heal, fist;
+        PoseClip stance, walk, lightning, wallC, heal, fist, tearR, tearL, kfallR, kfallL, kneelR, kneelL, lightningK, wallK, healK2, fistK;
+        PoseClip sit, fell;                                // на каком колене стоит, каким падением опустился
         Material bodyMat, laurelMat;
         Mesh fistMesh;
         Transform fistTemplate;
 
-        enum St { Idle, Engage, Cast }
+        enum St { Idle, Engage, Cast, Fall }
         St st = St.Idle;
         PoseClip casting;
         float lightCd = 1.5f, wallCd = 0f, healCd = 4f, fistCd = 2f, seen, castSpeed = 1f, healHurt;
@@ -72,6 +74,11 @@ namespace Imago
             lightning = ClipBank.Get(bank, "lightning"); wallC = ClipBank.Get(bank, "wall");
             heal = ClipBank.Get(bank, "heal"); fist = ClipBank.Get(bank, "fist");
             riseClip = ClipBank.Get(bank, "rise");                  // встаёт из провала, поднимая себя руками
+            tearR = ClipBank.Get(bank, "tearR"); tearL = ClipBank.Get(bank, "tearL"); kfallR = ClipBank.Get(bank, "kfallR"); kfallL = ClipBank.Get(bank, "kfallL"); kneelR = ClipBank.Get(bank, "kneelR"); kneelL = ClipBank.Get(bank, "kneelL");
+            lightningK = ClipBank.Get(bank, "lightningK"); wallK = ClipBank.Get(bank, "wallK"); healK2 = ClipBank.Get(bank, "healK"); fistK = ClipBank.Get(bank, "fistK");
+            foreach (PoseClip c in new[] { tearR, tearL, wallK, healK2 }) if (c != null) c.MaskFrom(bones, "Spine", 1f);
+            if (lightningK != null) lightningK.MaskFrom(bones, "Spine", 1f, "Clavicle.R");      // свободная рука остаётся на колене
+            if (fistK != null) fistK.MaskFrom(bones, "Spine", 1f, "Clavicle.L");
             indexL = lite.Find("Index.L");
             tipL = model.TableV3("TIP_L", new Vector3(0.032f, -0.2318f, 0.0261f));
             Energy.Attach(this, DrawCast);
@@ -82,7 +89,8 @@ namespace Imago
             jc.Init(lite, new[] { bodyMat });
             AddTint(bodyMat); Own(laurelMat);
             shardMat = bodyMat;
-            HumanHitboxes(lite, 0.3f, 0.22f, 0.1f, 1.5f);
+            HumanHitboxes(lite, 0.3f, 0.22f, 0.1f, 2f);
+            Limbed("mage", lite.Chest);
         }
 
         void Start()
@@ -97,7 +105,34 @@ namespace Imago
         public override Vector3 Eye { get { return lite != null && lite.Head != null ? lite.Head.position + Vector3.up * 0.1f : base.Eye; } }
 
         protected override void OnAlert() { if (st == St.Idle) st = St.Engage; Snd.At("magehum", transform.position, 0.6f, 1f, 0.5f); }
-        protected override void OnStun() { if (st == St.Cast) { st = St.Engage; casting = null; healing = false; pose.Play(stance, 0.15f, 1f, false); } }
+        protected override void OnStun() { if (st == St.Cast) { if (casting != null && casting.mask != null) pose.Stop(casting, 0.15f); st = St.Engage; casting = null; healing = false; Rest(0.15f); } }
+
+        /// <summary>Покой: стоит или сидит на подогнутой ноге.</summary>
+        void Rest(float fade) { pose.Play(low && sit != null ? sit : stance, fade, 1f, false); }
+        bool Is(PoseClip c) { return casting != null && (casting == c || casting == Kneeling(c)); }
+        PoseClip Kneeling(PoseClip c) { return c == lightning ? lightningK : c == wallC ? wallK : c == heal ? healK2 : fistK; }
+
+        public override void Lost(int id, int seg, Hit h)
+        {
+            Snd.At("magebreak", Center, 0.8f, 0.8f);
+            if (healing) healCd = 6f;
+            if (casting != null && casting.mask != null) pose.Stop(casting, 0.1f);
+            healing = false; casting = null; hurtT = 0.7f;
+            lightCd = Mathf.Max(lightCd, 0.6f); fistCd = Mathf.Min(fistCd, 1.2f);
+            if (id > 1)
+            {
+                if (low) return;
+                low = true; height *= 0.55f; sit = Side(kneelR, kneelL, id); fell = Side(kfallR, kfallL, id);
+                st = St.Fall;
+                pose.StopAll(0.1f);
+                pose.Play(fell, 0.08f, 1f, true);
+                return;
+            }
+            if (st == St.Fall) return;
+            st = St.Engage;
+            Rest(0.15f);
+            pose.Play(Side(tearR, tearL, id), 0.05f, 1f, true);
+        }
 
         public override bool Busy { get { return st == St.Cast; } }
 
@@ -108,7 +143,8 @@ namespace Imago
             {
                 // лечение сбито
                 healing = false;
-                pose.Play(stance, 0.15f, 1f, false);
+                if (casting != null && casting.mask != null) pose.Stop(casting, 0.14f);
+                Rest(0.15f);
                 st = St.Engage; casting = null;
                 healCd = 6f;
                 Vector3 c = Center;
@@ -127,11 +163,13 @@ namespace Imago
 
         void OnClipEvent(PoseClip c, string ev)
         {
-            if (c == lightning && ev == "hit") Strike();
-            else if (c == wallC && ev == "hit") RaiseWall();
-            else if (c == heal && ev == "heal_on") { healing = true; healHurt = 0f; }
-            else if (c == heal && ev == "heal_off") healing = false;
-            else if (c == fist && ev == "hit") LaunchFist();
+            if (ev == "thud") { Slump(bones[0].position, 1.2f); return; }
+            if (c != casting) return;
+            if (Is(lightning) && ev == "hit") Strike();
+            else if (Is(wallC) && ev == "hit") RaiseWall();
+            else if (Is(heal) && (ev == "heal_on" || ev == "on")) { healing = true; healHurt = 0f; }
+            else if (Is(heal) && (ev == "heal_off" || ev == "off")) healing = false;
+            else if (Is(fist) && ev == "hit") LaunchFist();
         }
 
         void Update()
@@ -139,6 +177,7 @@ namespace Imago
             float dt = Time.deltaTime;
             if (!BaseTick(dt) || dead) return;
             lightCd -= dt; wallCd -= dt; healCd -= dt; fistCd -= dt;
+            if (hurtT > 0f) hurtT -= dt;
             Vector3 to = HeroFeet - transform.position; float dy = to.y; to.y = 0f;
             float dist = to.magnitude;
             if (!alerted && HeroAlive)
@@ -150,20 +189,24 @@ namespace Imago
             switch (st)
             {
                 case St.Idle:
-                    pose.Play(stance, 0.3f, 1f, false);
+                    Rest(0.3f);
                     break;
                 case St.Engage:
-                    Engage(dt, to, dist);
+                    if (hurtT > 0f) TurnTo(to, 50f, dt); else Engage(dt, to, dist);
+                    if (dead) return;
+                    break;
+                case St.Fall:
+                    if (Ended(fell)) { st = St.Engage; Rest(0.2f); }
                     break;
                 case St.Cast:
                 {
                     float tc = pose.TimeOf(casting);
-                    float aimUntil = casting == lightning ? 0.6f : (casting == fist ? 0.8f : 0.5f);
-                    if (tc < aimUntil) TurnTo(to, 160f, dt);
-                    if (!pose.IsPlaying(casting) || tc >= casting.Length - 0.02f)
+                    float aimUntil = Is(lightning) ? 0.6f : (Is(fist) ? 0.8f : 0.5f);
+                    if (tc < aimUntil) TurnTo(to, low ? 90f : 160f, dt);
+                    if (Ended(casting))
                     {
                         st = St.Engage; casting = null; healing = false;
-                        pose.Play(stance, 0.25f, 1f, false);
+                        Rest(0.25f);
                     }
                     break;
                 }
@@ -173,26 +216,29 @@ namespace Imago
 
         void Engage(float dt, Vector3 to, float dist)
         {
-            if (!HeroAlive) { pose.Play(stance, 0.3f, 1f, false); return; }
+            bool l = Has(0), r = Has(1), both = l && r;
+            if ((!l && !r) || bleeds) { BleedOut(dt, low ? 0.12f : 0.07f); if (dead) return; }
+            if (!HeroAlive) { Rest(0.3f); return; }
             bool see = Clear(Eye, HeroChest);
             // стена — если герой вплотную или нас сильно бьют
-            if (wallCd <= 0f && (dist < 9f || recentDmg >= 60f) && Mathf.Abs(YawTo(HeroFeet)) < 80f)
+            if (both && wallCd <= 0f && (dist < 9f || recentDmg >= 60f) && Mathf.Abs(YawTo(HeroFeet)) < 80f)
             {
                 Cast(wallC); wallCd = 10f; return;
             }
             // лечение союзников (первая фаза)
-            if (!phase2 && healCd <= 0f && AnyWounded())
+            if (both && !phase2 && healCd <= 0f && AnyWounded())
             {
                 Cast(heal); healCd = 9f; return;
             }
             if (see && dist < 45f)
             {
-                if (phase2 && fistCd <= 0f && dist < 40f && Mathf.Abs(YawTo(HeroFeet)) < 40f && RangedTurn()) { Cast(fist); fistCd = 3.5f; return; }
-                if (lightCd <= 0f && Mathf.Abs(YawTo(HeroFeet)) < 60f && RangedTurn()) { Cast(lightning); lightCd = phase2 ? Random.Range(2.4f, 2.9f) : Random.Range(3.0f, 3.5f); return; }
+                if (r && (phase2 || !l) && fistCd <= 0f && dist < 40f && Mathf.Abs(YawTo(HeroFeet)) < 40f && RangedTurn()) { Cast(fist); fistCd = 3.5f; return; }
+                if (l && lightCd <= 0f && Mathf.Abs(YawTo(HeroFeet)) < 60f && RangedTurn()) { Cast(lightning); lightCd = phase2 ? Random.Range(2.4f, 2.9f) : Random.Range(3.0f, 3.5f); return; }
             }
             // держим дистанцию: близко — отходим, далеко или не видим — подходим
+            if (low) { Rest(0.3f); TurnTo(to, 60f, dt); return; }      // на колене не ходит
             Vector3 goal = Vector3.zero; bool move = false;
-            if (dist < 11f)
+            if (dist < (both ? 11f : 14f))
             {
                 Vector3 away = dist > 0.1f ? -to / dist : -transform.forward;
                 Vector3 p;
@@ -215,7 +261,7 @@ namespace Imago
             }
             else
             {
-                pose.Play(stance, 0.3f, 1f, false);
+                Rest(0.3f);
                 TurnTo(to, 140f, dt);
             }
         }
@@ -234,8 +280,9 @@ namespace Imago
 
         void Cast(PoseClip c)
         {
-            st = St.Cast; casting = c;
-            pose.Play(c, 0.2f, castSpeed, true);
+            if (low) Rest(0.2f);
+            st = St.Cast; casting = low ? Kneeling(c) : c;
+            pose.Play(casting, 0.2f, castSpeed, true);
             if (c == lightning)
             {
                 // где окажется герой к удару (0.97 с)
@@ -245,7 +292,7 @@ namespace Imago
                 strikeAt.y = GroundY(strikeAt + Vector3.up * 2f, HeroFeet.y, 1.6f, 8f);
                 // красный рунный круг там, куда ударит: сжимается к моменту удара
                 Vector3 mark = strikeAt;
-                Energy.Play(tHit + 0.03f, (b, t) => { if (this != null) EnergyFx.Target(b, mark, Mathf.Clamp01(t / tHit), t, 2.4f, EnergyPal.Blood); });
+                Energy.Play(tHit + 0.03f, (b, t) => { if (this != null && Is(lightning)) EnergyFx.Target(b, mark, Mathf.Clamp01(t / tHit), t, 2.4f, EnergyPal.Blood); });
                 Snd.At("charge2", Eye, 0.7f, 1f / castSpeed);
             }
             else if (c == heal)
@@ -311,9 +358,9 @@ namespace Imago
         void DrawCast(EnergyBatch b, float time)
         {
             if (dead) return;
-            if (casting == lightning && st == St.Cast)
+            if (Is(lightning) && st == St.Cast)
             {
-                float tc = pose.TimeOf(lightning), hit = lightning.EventTime("hit", 0.97f);
+                float tc = pose.TimeOf(casting), hit = lightning.EventTime("hit", 0.97f);
                 if (tc >= 0f && tc < hit) EnergyFx.Charge(b, Tip, Mathf.Clamp01((tc - hit + 0.6f) / 0.6f), time, 5f, EnergyPal.Storm);
             }
             healK = Mathf.MoveTowards(healK, healing ? 1f : 0f, Time.deltaTime * 3.5f);
@@ -375,7 +422,7 @@ namespace Imago
         protected override void Die(Hit h)
         {
             healing = false;
-            Shatter.Body(bones, Center, 1.5f, 34, h.dir * 3.2f, 1.9f, headKill);
+            Shatter.Body(bones, Center, 1.5f, 34, h.dir * 3.2f, 1.9f, headKill, Break(h, new Limbs.Fate { n = 7, push = h.dir * 2.8f, waist = 0.9f, neck = 0.65f, part = 0.6f, pow = 1f }));
             Snd.At("magedie", Center);
             Snd.At("gibbig", Center);
             Destroy(gameObject);

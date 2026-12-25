@@ -389,7 +389,8 @@ namespace Imago
             x = Vector3.Cross(u, n).normalized; y = Vector3.Cross(n, x);
         }
 
-        static float Along(Vector3 n, Vector3 v)
+        /// <summary>Под каким углом вытянуть пятно на поверхности n, чтобы оно шло вдоль v.</summary>
+        public static float Along(Vector3 n, Vector3 v)
         {
             Vector3 x, y;
             Axes(n, out x, out y);

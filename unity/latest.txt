@@ -1,4 +1,4 @@
-3.4.0
-dba0f4f985b957e4f21787aded8959e132704c75967a90ab4596a94e10417150
-Much lighter with the same look: hidden parts of the city are no longer drawn, no hitches from first enemies and sounds, the tower ceiling no longer flickers
-Игра намного легче при той же картинке: закрытое домами не рисуется, первые враги и звуки не дёргают кадр, потолок в башнях не мигает
+3.5.1
+9a70f0b2f0b674f4477a08f5747ef796c9aaa93f8387657d4cc5e8f46cf5ce41
+Living enemies lose arms, legs and wings when you shoot them off, and keep fighting: one-handed, crawling, on one knee, grounded. Severed parts fall and bleed for real. Archers fly around buildings
+У живых врагов отстреливаются руки, ноги и крылья, и они продолжают бой: одной рукой, ползком, на колене, без крыла по земле. Оторванное падает и кровит по-настоящему. Лучники облетают дома

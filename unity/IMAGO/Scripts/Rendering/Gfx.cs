@@ -187,6 +187,7 @@ namespace Imago
             Shader.SetGlobalFloat(GrainId, q["grain"] > 0.5f ? 0f : 1f);
             FxBuilder.AshAmount(q["ash"] * 0.5f);
             Gore.Set(q["blood"], Mathf.RoundToInt(q["gibs"]), q["keep"]);
+            Limbs.Set(Mathf.RoundToInt(Mathf.Min(60f, 5f + q["gibs"] * 0.11f)), Mathf.Min(q["keep"], 240f));
             if (Casings.I != null) Casings.I.Set(Mathf.RoundToInt(q["gibs"] * 0.6f), Mathf.Min(q["keep"] * 0.7f, 90f));
             HeroVisor.BloodOn = q["lens"] > 0.5f;
             HeroGlass.On = q["crack"] > 0.5f;

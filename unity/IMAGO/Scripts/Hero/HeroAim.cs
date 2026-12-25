@@ -75,7 +75,7 @@ namespace Imago
         {
             if (m.t > 0.5f) City.Pass(m.p, d, m.t, dmg);
             if (m.world && m.box == null) City.Impact(m.p, m.n, dmg, kind != HitKind.Bullet, d);
-            if (m.box != null) m.box.owner.TakeHit(new Hit { amount = dmg, point = m.p, dir = d, kind = kind, precise = precise }, m.mult, m.weak);
+            if (m.box != null) m.box.owner.TakeHit(new Hit { amount = dmg, point = m.p, dir = d, kind = kind, precise = precise, box = m.box }, m.mult, m.weak);
         }
 
         /// <summary>Взрыв: урон всем в радиусе, к краю слабеет до edge. weakOn — кому прямо в голову.</summary>
@@ -83,6 +83,7 @@ namespace Imago
         {
             int n = 0;
             City.Boom(p, R, dmg);
+            Limbs.Push(p, R * 1.2f, 4f + Mathf.Min(6f, dmg / 35f));
             for (int i = Enemy.All.Count - 1; i >= 0; i--)
             {
                 if (i >= Enemy.All.Count) continue;
@@ -93,7 +94,7 @@ namespace Imago
                 if (l > R || (los && !Enemy.Clear(p + Vector3.up * 0.15f, c))) continue;
                 Vector3 d = v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.up;
                 n++;
-                e.TakeHit(new Hit { amount = dmg * (1f - (1f - edge) * l / R), point = c - d * e.radius, dir = d, kind = HitKind.Blast }, 1f, e == weakOn);
+                e.TakeHit(new Hit { amount = dmg * (1f - (1f - edge) * l / R), point = c - d * e.radius, dir = d, kind = HitKind.Blast, blast = true, from = p }, 1f, e == weakOn);
             }
             for (int i = MageWall.Active.Count - 1; i >= 0; i--)
             {

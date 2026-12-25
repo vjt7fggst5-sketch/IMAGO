@@ -143,7 +143,7 @@ namespace Imago
             for (int i = fx.childCount - 1; i >= 0; i--) Destroy(fx.GetChild(i).gameObject);
             MageWall.Active.Clear();
             HeroMotor.Dynamic.Clear();
-            Gore.Clear(); HeroOrbs.Clear();
+            Gore.Clear(); Limbs.Clear(); HeroOrbs.Clear();
             if (Casings.I != null) Casings.I.Clear();
             City.Restore();
         }

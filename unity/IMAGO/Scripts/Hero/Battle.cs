@@ -59,6 +59,8 @@ namespace Imago
 
         /// <summary>Сбит кулак мага или сгусток Пастыря.</summary>
         public static void ShotDown() { if (I != null) I.Add(90f, "СБИТ СНАРЯД"); }
+        /// <summary>Отстрелил руку, ногу или крыло.</summary>
+        public static void Limb(Enemy e) { if (I == null) return; I.Add(60f, null); if (!(e is PawnAI)) I.stop = Mathf.Max(I.stop, 0.045f); }
         public static void BossPhase2() { if (I != null) I.phase2 = true; }
         public static void Restart() { if (I == null) return; I.style = I.score = I.time = I.shown = I.stop = 0f; I.rank = 0; I.combo = I.kills = 0; I.phase2 = false; I.feed.Clear(); HeroVisor.Clear(); HeroGlass.Clear(); }
 

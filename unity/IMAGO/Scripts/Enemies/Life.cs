@@ -68,6 +68,10 @@ namespace Imago
         public bool fly;
         /// <summary>Выходит из земли: его двигает не он сам — разгон не считаем.</summary>
         public bool still;
+        /// <summary>Насколько поднята поза (PosePlayer.lift).</summary>
+        public float lift;
+        /// <summary>С какой скоростью тело движется в мире.</summary>
+        public Vector3 Going { get { return wasV; } }
 
         readonly Kind kind;
         readonly Transform root;
@@ -127,7 +131,7 @@ namespace Imago
         public void Hit(Vector3 at, Vector3 dir, float deg)
         {
             Transform space = bones[0].parent != null ? bones[0].parent : root;
-            Vector3 a = space.InverseTransformPoint(at), d = space.InverseTransformDirection(dir);
+            Vector3 a = space.InverseTransformPoint(at) + Vector3.down * lift, d = space.InverseTransformDirection(dir);
             float q = deg * Mathf.Deg2Rad * 17f * kind.hit;
             Vector3 u = new Vector3(d.z, 0f, -d.x) * q;                 // верх корпуса уходит по ходу пули: ось = вверх × d
             for (int i = 0; i < list.Length; i++)
@@ -210,7 +214,7 @@ namespace Imago
             if (i == neck && looks)
             {
                 Transform space = bones[0].parent != null ? bones[0].parent : root;
-                Vector3 h = head >= 0 && P[head] != Vector3.zero ? P[head] : new Vector3(0f, 1.6f, 0f), d = space.InverseTransformPoint(look) - h, f = Q[i] * Vector3.forward;
+                Vector3 h = head >= 0 && P[head] != Vector3.zero ? P[head] : new Vector3(0f, 1.6f, 0f), d = space.InverseTransformPoint(look) + Vector3.down * lift - h, f = Q[i] * Vector3.forward;
                 float y = Mathf.Atan2(d.x, d.z) - Mathf.Atan2(f.x, f.z);
                 if (y > Mathf.PI) y -= 2f * Mathf.PI; else if (y < -Mathf.PI) y += 2f * Mathf.PI;
                 float pt = Mathf.Atan2(d.y, Mathf.Sqrt(d.x * d.x + d.z * d.z)) - Mathf.Asin(Mathf.Clamp(f.y, -1f, 1f));

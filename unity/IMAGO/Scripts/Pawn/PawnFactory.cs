@@ -123,6 +123,7 @@ namespace Imago
                 for (int i = 0; i < bc; i++) bind[i] = Matrix4x4.Translate(-bonePos[i]);
                 mesh.bindposes = bind;
                 mesh.RecalculateBounds();
+                LimbData.Mark(mesh, "pawn", "Body");            // где какая рука и нога
             }
 
             Shader sh = Shader.Find("IMAGO/Agnec");

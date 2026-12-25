@@ -164,7 +164,9 @@ namespace Imago
         public static bool Wheel { get; private set; }
         public int WheelPick { get; private set; }
         Vector2 wheelAt;
-        void OnDisable() { Wheel = false; }
+        static HeroGuns self;
+        void OnEnable() { self = this; }
+        void OnDisable() { Wheel = false; if (self == this) self = null; }
 
         void TickWheel(bool keys)
         {
@@ -398,7 +400,7 @@ namespace Imago
         }
 
         // ================================================================ дробовик
-        class Lot { public float d; public int head, n; public HeroAim.Mark m; public Vector3 dir; }
+        class Lot { public float d; public int head, n; public HeroAim.Mark m; public Vector3 dir; public readonly List<LimbHit> parts = new List<LimbHit>(); }
 
         // Послушника дробь пробивает насквозь, мелких отбрасывает; кто прямо перед стволом — тому ещё и пороховая волна
         void Pellets(int n, float dmg, float spread, EnergyPal c, float k)
@@ -439,6 +441,9 @@ namespace Imago
                     Lot l;
                     if (!hits.TryGetValue(h.enemy, out l)) hits[h.enemy] = l = new Lot { m = h, dir = d };
                     l.d += q; l.n++;
+                    int at = -1;
+                    for (int u = 0; u < l.parts.Count; u++) if (l.parts[u].box == h.box) at = u;
+                    if (at < 0) l.parts.Add(new LimbHit { box = h.box, d = q, p = h.p }); else { LimbHit u = l.parts[at]; u.d += q; u.p = h.p; l.parts[at] = u; }
                     if (h.weak) l.head++;
                     if (h.enemy is PawnAI && pow >= 1f) { pow = ShotThrough; continue; }
                     end = h.p; stop = true;
@@ -462,7 +467,7 @@ namespace Imago
                 Enemy e = kv.Key;
                 if (e == null) continue;
                 Lot a = kv.Value;
-                e.TakeHit(new Hit { amount = a.d, point = a.m.p, dir = a.dir, kind = a.d > 40f ? HitKind.Heavy : HitKind.Bullet }, 1f, a.head * 3 > a.n);
+                e.TakeHit(new Hit { amount = a.d, point = a.m.p, dir = a.dir, kind = a.d > 40f ? HitKind.Heavy : HitKind.Bullet, limbs = a.parts }, 1f, a.head * 3 > a.n);
                 float near = 1f - Mathf.Clamp01((a.m.t - 3f) / 9f);
                 if (e == null || e.dead || e.boss || near <= 0f || (e is AgnecAI && e.height > 4f)) continue;
                 Vector3 flat = new Vector3(a.dir.x, 0f, a.dir.z).normalized;
@@ -726,6 +731,22 @@ namespace Imago
             Energy.Play(0.16f, (b, t) => { Vector3 p = Muzzle(0); EnergyFx.Sparks(b, p, f, t, 0.16f, s, 9, 9f, c, 0.5f, 4f, 0.012f); b.Sprite(p, 0.35f * (1f - t / 0.16f), EnergyBatch.Glow, 0f, 0f, 0.8f, c.a, c.b); });
         }
 
+        /// <summary>Часть врага оторвало: диски, иглы и метка, что сидели в ней, больше не на враге.</summary>
+        public static void OffPart(Enemy e, int id, float at)
+        {
+            HeroGuns g = self;
+            if (g == null) return;
+            foreach (var d in g.discs) if (d.e == e && d.st == Ds.Stuck && Torn(d.pin, id, at)) Loose(d);
+            List<Needle> l;
+            if (g.needles.TryGetValue(e, out l)) for (int i = l.Count - 1; i >= 0; i--) if (Torn(l[i].at, id, at)) l.RemoveAt(i);
+            if (g.markE == e && Torn(g.markAt, id, at)) { g.markE = null; g.alt[1, 1] = Mathf.Min(g.alt[1, 1], 5f); }
+        }
+        static bool Torn(Pin p, int id, float at)
+        {
+            var b = p.on != null ? p.on.GetComponent<Hitbox>() : null;
+            return b != null && b.limb == id && !b.Keeps(p.At, at);
+        }
+
         static void Loose(Disc d)
         {
             d.st = Ds.Loose; d.t = 0f; d.e = null; d.v = new Vector3(Random.Range(-3f, 3f), Random.Range(3f, 6.5f), Random.Range(-3f, 3f));
@@ -786,7 +807,7 @@ namespace Imago
                             Vector3 v = e.Center - d.p, u = v.normalized;
                             if (Mathf.Abs(v.y) > e.height * 0.7f + 1f || new Vector2(v.x, v.z).magnitude - e.radius > GrindR) continue;
                             Vector3 at = e.Center;
-                            e.TakeHit(new Hit { amount = GrindDps * 0.15f, point = d.p + u * Mathf.Max(0.2f, v.magnitude - e.radius), dir = u, kind = HitKind.Saw }, 1f, false);
+                            e.TakeHit(new Hit { amount = GrindDps * 0.15f, point = d.p + u * Mathf.Max(0.2f, v.magnitude - e.radius), dir = u, kind = HitKind.Saw, blast = true, from = d.p }, 1f, false);
                             Gore.Spray(at + Vector3.down * 0.4f, (u + Vector3.up * 0.6f).normalized, 5f, 6f, 0.6f);
                         }
                     }
@@ -849,7 +870,7 @@ namespace Imago
                     if (h.shot != null) { h.shot.TakeHit(new Hit { amount = 999f, point = h.p, dir = dir, kind = HitKind.Heavy }, 1f, false); continue; }
                     Enemy e = h.enemy;
                     d.weak = h.weak;
-                    e.TakeHit(new Hit { amount = d.d * Mul * (d.st == Ds.Back ? DiscBack / Saws[0].d : 1f), point = h.p, dir = dir, kind = d.kind == 2 || d.st == Ds.Back ? HitKind.Heavy : HitKind.Bullet }, 1f, h.weak);
+                    e.TakeHit(new Hit { amount = d.d * Mul * (d.st == Ds.Back ? DiscBack / Saws[0].d : 1f), point = h.p, dir = dir, kind = d.kind == 2 || d.st == Ds.Back ? HitKind.Heavy : HitKind.Bullet, box = h.box }, 1f, h.weak);
                     Gore.Spray(h.p, dir, 14f, 9f, 0.35f, 0.05f, 1.2f);
                     d.hits++;
                     Snd.At("sawhit", h.p, 0.8f, Random.Range(0.9f, 1.15f), 0.03f);
@@ -1106,13 +1127,13 @@ namespace Imago
                 if (h.shot != null) h.shot.TakeHit(new Hit { amount = 999f, point = h.p, dir = d, kind = HitKind.Heavy }, 1f, false);
                 if (b.kind == Bk.Sun)
                 {
-                    if (h.enemy != null) { if (h.weak) b.weakOn = h.enemy; h.enemy.TakeHit(new Hit { amount = SunD, point = h.p, dir = d, kind = HitKind.Heavy }, 1f, h.weak); }
+                    if (h.enemy != null) { if (h.weak) b.weakOn = h.enemy; h.enemy.TakeHit(new Hit { amount = SunD, point = h.p, dir = d, kind = HitKind.Heavy, box = h.box }, 1f, h.weak); }
                     b.p = h.p; BoomSun(b);
                 }
                 else if (b.kind == Bk.Nova) Explode(h.p, b.R, b.d, b.c, 1f + b.k, h.weak ? h.enemy : null);
                 else
                 {
-                    if (h.enemy != null) h.enemy.TakeHit(new Hit { amount = b.kind == Bk.Fan ? FanD : b.d, point = h.p, dir = d, kind = b.kind == Bk.Lock ? HitKind.Heavy : HitKind.Bullet }, 1f, b.kind == Bk.Fan || h.weak);
+                    if (h.enemy != null) h.enemy.TakeHit(new Hit { amount = b.kind == Bk.Fan ? FanD : b.d, point = h.p, dir = d, kind = b.kind == Bk.Lock ? HitKind.Heavy : HitKind.Bullet, box = h.box }, 1f, b.kind == Bk.Fan || h.weak);
                     Small(h.p, -d, b);
                 }
                 return;

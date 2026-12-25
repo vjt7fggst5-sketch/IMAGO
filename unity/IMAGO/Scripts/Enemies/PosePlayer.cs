@@ -27,12 +27,13 @@ namespace Imago
 
         public float Length { get { return loop ? frames / fps : (frames - 1) / fps; } }
 
-        /// <summary>Сделать накладным: кость с этим именем и всё, что на ней держится, — с весом w.</summary>
-        public void MaskFrom(Transform[] skeleton, string bone, float w)
+        /// <summary>Сделать накладным: кость с этим именем и всё, что на ней держится, — с весом w. except — эти ветки не трогать (крылья, свободная рука).</summary>
+        public void MaskFrom(Transform[] skeleton, string bone, float w, params string[] except)
         {
+            if (mask != null) return;                           // клип общий на всех врагов этого вида
             mask = new float[bones];
             for (int i = 0; i < bones && i < skeleton.Length; i++)
-                for (Transform b = skeleton[i]; b != null; b = b.parent) if (b.name == bone) { mask[i] = w; break; }
+                for (Transform b = skeleton[i]; b != null; b = b.parent) { if (System.Array.IndexOf(except, b.name) >= 0) break; if (b.name == bone) { mask[i] = w; break; } }
         }
 
         /// <summary>Путь вперёд от начала круга, м. У цикла — до самого конца круга (последний кадр → первый следующего).</summary>
@@ -234,6 +235,10 @@ namespace Imago
         public Vector3 hipsExtra;
         /// <summary>Клип доиграл — гасить его сам (Лучник: под ним всегда есть взмахи). Иначе держит последний кадр, пока не пустят другой.</summary>
         public bool fadeDone;
+        /// <summary>Насколько поднять готовую позу (лежачий опускается на пол тем, чем его касается).</summary>
+        [NonSerialized] public float lift;
+        /// <summary>Поза собрана, lift ещё не прибавлен: сколько прошло.</summary>
+        public event Action<float> OnPosed;
         /// <summary>Пружины, взгляд, отдача.</summary>
         public Life life;
 
@@ -359,6 +364,9 @@ namespace Imago
             if (bones == null) return;
             Tick(Time.deltaTime);
             Pose(Time.deltaTime);
+            if (OnPosed != null) OnPosed(Time.deltaTime);
+            life.lift = lift;
+            if (lift != 0f) bones[0].localPosition += Vector3.up * lift;
         }
 
         // время, события, веса

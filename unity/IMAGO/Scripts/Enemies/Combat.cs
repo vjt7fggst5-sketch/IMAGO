@@ -13,6 +13,13 @@ namespace Imago
         public HitKind kind;
         /// <summary>Точное оружие (пистолет): считает, куда попал — голова ×2, руки и ноги ×1,5, как револьвер в ULTRAKILL. Очереди и взрывы — везде одинаково.</summary>
         public bool precise;
+        /// <summary>В какое тело попал (рука, нога, голова); null — неизвестно.</summary>
+        public Hitbox box;
+        /// <summary>Дробь: сколько досталось каждой части. Не null — box не смотрим.</summary>
+        public List<LimbHit> limbs;
+        /// <summary>Взрыв или диск: blast — рвёт то, что ближе всего к from.</summary>
+        public bool blast;
+        public Vector3 from;
     }
 
     public interface IDamageable
@@ -26,11 +33,42 @@ namespace Imago
         public IDamageable owner;
         public float mult = 1f;
         public bool weakPoint;
+        /// <summary>Какая это часть (LimbData): −1 — корпус или голова; seg — звено; s0…s1 — где она вдоль руки или ноги.</summary>
+        public int limb = -1, seg;
+        public float s0, s1;
+        /// <summary>Капсула в осях предмета: концы и радиус (0 — мерить нечем).</summary>
+        public Vector3 a, b;
+        public float r;
+        bool off;
 
         public void Take(Hit h)
         {
             if (owner != null) owner.TakeHit(h, mult, weakPoint);
         }
+
+        public Vector3 A { get { return transform.TransformPoint(a); } }
+        public float Radius { get { return r * transform.lossyScale.y; } }
+        float Part(Vector3 p)
+        {
+            Vector3 x = transform.InverseTransformPoint(p) - a, d = b - a;
+            float l = d.sqrMagnitude;
+            return l > 1e-9f ? Mathf.Clamp01(Vector3.Dot(x, d) / l) : 0f;
+        }
+        /// <summary>Где вдоль руки или ноги лежит точка мира p.</summary>
+        public float Along(Vector3 p) { return s0 + (s1 - s0) * Part(p); }
+        /// <summary>Сколько метров от точки p до поверхности тела.</summary>
+        public float Gap(Vector3 p) { return (transform.TransformPoint(Vector3.Lerp(a, b, Part(p))) - p).magnitude - Radius; }
+        /// <summary>Этого звена больше нет.</summary>
+        public void Off() { off = true; var c = GetComponent<Collider>(); if (c != null) c.enabled = false; }
+        /// <summary>Укоротить до места at.</summary>
+        public void Shorten(float at)
+        {
+            b = Vector3.Lerp(a, b, (at - s0) / Mathf.Max(1e-4f, s1 - s0)); s1 = at;
+            var c = GetComponent<CapsuleCollider>();
+            if (c != null) { c.center = (a + b) * 0.5f; c.height = (b - a).magnitude + r * 2f; }
+        }
+        /// <summary>Осталась ли на теле точка p, приколотая к этому звену (игла, диск), если срезано на месте at.</summary>
+        public bool Keeps(Vector3 p, float at) { return !off && s0 < at && Along(p) < at; }
     }
 
     /// <summary>Слои: мир — 0 (Default); тела врагов и снаряды — 1 (TransparentFX), чтобы враги не закрывали друг другу обзор.</summary>
@@ -508,14 +546,15 @@ namespace Imago
         static Transform Bone(Transform[] bones, string name)
         {
             if (bones == null || bones.Length == 0) return null;
-            if (name != "") for (int i = 0; i < bones.Length; i++) if (bones[i] != null && bones[i].name == name) return bones[i];
+            if (name != "") { name = name.Replace('_', '.'); for (int i = 0; i < bones.Length; i++) if (bones[i] != null && bones[i].name == name) return bones[i]; }
             return bones[Random.Range(0, bones.Length)];
         }
 
         /// <summary>Разорвать статую: органы, мышцы и кости вылетают оттуда, где они в теле, осколки скорлупы — отовсюду; фонтан крови, струи на стены вокруг, дымка.
         /// bloody — сколько крови, head — убит в голову (мозг и глаза обязательно).</summary>
-        public static void Body(Transform[] bones, Vector3 c, float scale, int count, Vector3 push, float bloody = 1f, bool head = false)
+        public static void Body(Transform[] bones, Vector3 c, float scale, int count, Vector3 push, float bloody = 1f, bool head = false, int real = 0)
         {
+            if (real > 0) count = Mathf.RoundToInt(count * 0.62f);                         // вылетели и настоящие части модели — мелочи меньше
             Vector3 eye = Camera.main != null ? Camera.main.transform.position : c + Vector3.forward * 99f;
             float near = (c - eye).magnitude;
             if (near < 4.2f) for (int i = 0; i < (near < 2.4f ? 3 : near < 3.2f ? 2 : 1); i++) HeroVisor.Splat(Random.Range(0.07f, 0.20f) * (1.5f - near / 8f));      // брызнуло на стекло шлема

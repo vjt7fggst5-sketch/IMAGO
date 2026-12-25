@@ -10,6 +10,8 @@ namespace Imago
     /// • Залп (раз в ~6 с): три стрелы подряд с разным упреждением, по 15.
     /// • Рывок вбок: если за 1.2 с получил 50+ урона или ты подлетел ближе 7 м.
     /// Сбит — падает на пол и раскалывается.
+    /// Без крыла падает штопором и дальше ходит по земле, стреляет с земли. Без руки из лука не выстрелить: в воздухе пикирует на героя, на земле бьёт уцелевшей.
+    /// Без ноги на земле ползёт. Потерял всё, чем дерутся, — истекает кровью.
     /// </summary>
     public class ArcherAI : Enemy
     {
@@ -18,12 +20,12 @@ namespace Imago
 
         ImagoRig rig;
         ImagoRigLite lite;
-        PoseClip hover, flyL, fly, flyR, shot, volley, dashL, dashR, down;
+        PoseClip hover, flyL, fly, flyR, shot, volley, dashL, dashR, down, crawl, crawl0, crawl1R, crawl1L, fallR, fallL, tearR, tearL, oneR, oneL, gidle, gwalk, spin, gup, dive, shotK;
         Material bodyMat, wingMat, bandMat;
         Vector3 grip, nock;
         Transform handL, handR;
 
-        enum St { Idle, Fly, Act, Dash, Fall, Hooked, Down }
+        enum St { Idle, Fly, Act, Dash, Fall, Hooked, Down, Dive, Plunge, GetUp, Topple, Ground, Aim, Claw }
         St st = St.Idle;
         PoseClip acting, dashClip;
         float phase, ww, bank, prevYaw, shotCd, volleyCd, dashCd, dmgAcc, dmgT, seen, repick, prevHx, fallY0, downStartY, hold;
@@ -71,18 +73,24 @@ namespace Imago
             hover = ClipBank.Get(clips, "hover"); flyL = ClipBank.Get(clips, "fly_l"); fly = ClipBank.Get(clips, "fly"); flyR = ClipBank.Get(clips, "fly_r");
             shot = ClipBank.Get(clips, "shot"); volley = ClipBank.Get(clips, "volley");
             dashL = ClipBank.Get(clips, "dash_l"); dashR = ClipBank.Get(clips, "dash_r"); down = ClipBank.Get(clips, "down");
+            crawl = ClipBank.Get(clips, "crawl"); crawl0 = ClipBank.Get(clips, "crawl0"); crawl1R = ClipBank.Get(clips, "crawl1R"); crawl1L = ClipBank.Get(clips, "crawl1L");
+            fallR = ClipBank.Get(clips, "fallR"); fallL = ClipBank.Get(clips, "fallL"); tearR = ClipBank.Get(clips, "tearR"); tearL = ClipBank.Get(clips, "tearL"); oneR = ClipBank.Get(clips, "oneR"); oneL = ClipBank.Get(clips, "oneL");
+            gidle = ClipBank.Get(clips, "gidle"); gwalk = ClipBank.Get(clips, "gwalk"); spin = ClipBank.Get(clips, "spin"); gup = ClipBank.Get(clips, "gup"); dive = ClipBank.Get(clips, "dive"); shotK = ClipBank.Get(clips, "shotK");
+            foreach (PoseClip c in new[] { tearR, tearL, shotK }) if (c != null) c.MaskFrom(bones, "Spine", 1f, "WingRoot.L", "WingRoot.R");
             pose.OnEvent += OnClipEvent;
             var jc = gameObject.AddComponent<JointCracks>();
             jc.Init(lite, new[] { bodyMat });
             AddTint(bodyMat); AddTint(wingMat); Own(bandMat);
             shardMat = bodyMat;
-            HumanHitboxes(lite, 0.3f, 0.2f, 0.1f, 1.5f);
+            HumanHitboxes(lite, 0.3f, 0.2f, 0.1f, 2f);
             foreach (string s in new[] { "L", "R" })
             {
-                Limb(lite.Find("WingArm." + s), lite.Find("WingFore." + s), 0.14f, 0.6f);
-                Limb(lite.Find("WingFore." + s), lite.Find("WingHand." + s), 0.14f, 0.6f);
-                Limb(lite.Find("WingHand." + s), lite.Find("Prim3." + s), 0.18f, 0.6f);
+                int w = s == "L" ? 4 : 5;
+                float e = Limb(lite.Find("WingArm." + s), lite.Find("WingFore." + s), 0.16f, 0.6f, w, 0, 0f);
+                e = Limb(lite.Find("WingFore." + s), lite.Find("WingHand." + s), 0.16f, 0.6f, w, 1, e);
+                Limb(lite.Find("WingHand." + s), lite.Find("Prim3." + s), 0.2f, 0.6f, w, 1, e);
             }
+            Limbed("archer", lite.Chest);
             // стрела в руке, пока натягивает
             Energy.Attach(this, DrawHeld);
             phase = Random.value * 6f;
@@ -113,17 +121,21 @@ namespace Imago
         public override Vector3 Eye { get { return lite != null && lite.Head != null ? lite.Head.position : transform.position + Vector3.up * 5f; } }
 
         protected override void OnAlert() { if (st == St.Idle) { st = St.Fly; repick = 0f; } Snd.At("archercry", Eye, 0.6f, Random.Range(0.95f, 1.1f), 0.4f); }
-        protected override void OnStun() { if (st == St.Act) { st = St.Fly; repick = 0f; acting = null; inHand = false; pose.StopAll(0.15f); } }
+        protected override void OnStun()
+        {
+            if (st == St.Act || st == St.Dive) { st = St.Fly; repick = 0f; acting = null; inHand = false; pose.StopAll(0.15f); }
+            else if (st == St.Aim || st == St.Claw) { st = St.Ground; acting = null; inHand = false; pose.Play(gidle, 0.15f, 1f, false); pose.Stop(shotK, 0.15f); }
+        }
 
         protected override void OnHurt(Hit h, float dmg, bool weak)
         {
             dmgAcc += dmg; dmgT = 1.2f;
-            if (st != St.Fall && st != St.Dash && st != St.Hooked && st != St.Down && dmgAcc >= 50f && dashCd <= 0f) StartDash();
+            if (!ground && !dead && hp > 0f && st != St.Fall && st != St.Dash && st != St.Hooked && st != St.Down && st != St.Dive && dmgAcc >= 50f && dashCd <= 0f) StartDash();
         }
 
         /// <summary>Видит ли грудь героя: ни стены между ними, ни тела внутри стены.</summary>
         bool Open() { Vector3 c = Center; return Clear(c, HeroChest) && !Physics.CheckSphere(c, 0.1f, Layers.WorldMask, QueryTriggerInteraction.Ignore); }
-        void GiveUp() { st = St.Fly; acting = null; inHand = false; repick = 0f; pose.StopAll(0.2f); shotCd = Mathf.Max(shotCd, 0.5f); }
+        void GiveUp() { if (dead) return; st = ground ? St.Ground : St.Fly; if (ground) pose.Stop(shotK, 0.2f); else pose.StopAll(0.2f); acting = null; inHand = false; repick = 0f; shotCd = Mathf.Max(shotCd, 0.5f); }
         /// <summary>Толчок (дробовик в упор).</summary>
         public void Push(Vector3 dv) { if (st == St.Fly || st == St.Act || st == St.Idle) vel += dv; }
 
@@ -133,7 +145,7 @@ namespace Imago
         static bool Inside(Vector3 p, float r) { return Physics.CheckSphere(p, r, Layers.WorldMask, QueryTriggerInteraction.Ignore); }
         void Guard(float dt)
         {
-            if (dead || Rising || st == St.Fall || st == St.Hooked || st == St.Down) { okSet = false; return; }
+            if (dead || Rising || ground || st == St.Fall || st == St.Hooked || st == St.Down) { okSet = false; return; }
             Vector3 c = Center;
             if (okSet)
             {
@@ -158,14 +170,16 @@ namespace Imago
 
         void OnClipEvent(PoseClip c, string ev)
         {
-            if (c == shot || c == volley)
+            if (ev == "thud") { Slump(Center, 0.9f); return; }
+            if (c == claw && ev == "hit" && st == St.Claw) { ClawHit(); return; }
+            if (!dead && (c == shot || c == volley || c == shotK) && c == acting)
             {
                 if (!Open()) { GiveUp(); return; }
                 if (ev == "nock") { inHand = true; holdK = 0f; }
                 else if (ev == "fire")
                 {
                     inHand = false;
-                    if (c == shot) FireArrow(25f, 0.9f);
+                    if (c != volley) FireArrow(25f, 0.9f);
                     else { float[] lead = { 0.9f, 1.3f, 0.45f }; FireArrow(15f, lead[Mathf.Min(fired, 2)]); }
                     fired++;
                 }
@@ -180,7 +194,7 @@ namespace Imago
         public override bool ChainPull(Vector3 to, float dt)
         {
             if (dead || st == St.Fall) return true;
-            if (st != St.Hooked) { st = St.Hooked; pose.StopAll(0.1f); acting = null; inHand = false; vel = Vector3.zero; }
+            if (st != St.Hooked) { st = St.Hooked; if (!ground) pose.StopAll(0.1f); acting = null; inHand = false; vel = Vector3.zero; }
             downT = 0f;
             TurnTo(to - transform.position, 720f, dt);
             return PullStep(to, 2.6f, dt);
@@ -195,7 +209,7 @@ namespace Imago
         /// <summary>Герой обрушился сверху: сбит на землю.</summary>
         public override void Launch(float up, Vector3 away)
         {
-            if (dead || Rising || st == St.Fall || st == St.Hooked) return;
+            if (dead || Rising || ground || st == St.Fall || st == St.Hooked) return;
             st = St.Down; downT = 0f; downV = 14f;
             pose.StopAll(0.1f); acting = null; inHand = false; vel = Vector3.zero;
         }
@@ -222,8 +236,12 @@ namespace Imago
                 downV = 0f;
             }
             transform.position = p;
-            extraY = Mathf.MoveTowards(extraY, 0.1f, dt * 9f);
-            pose.hipsExtra = new Vector3(0f, extraY, 0f);
+            if (!ground)
+            {
+                extraY = Mathf.MoveTowards(extraY, 0.1f, dt * 9f);
+                pose.hipsExtra = new Vector3(0f, extraY, 0f);
+            }
+            else if (downT > 1f && downV <= 0f) { st = St.Ground; return; }
             if (downT > 1f && downV <= 0f) { st = St.Fly; repick = 0f; dashCd = 1.5f; vel = Vector3.up * 6f; }
         }
 
@@ -234,6 +252,7 @@ namespace Imago
             float dt = Time.deltaTime;
             bool think = BaseTick(dt);
             if (st == St.Fall) { Falling(dt); return; }
+            if (ground) { if (think && !dead) Walk(dt); return; }
             if (!think || dead) { if (!dead) { phase += dt / P_HOVER; Locomotion(dt); } return; }
             if (st == St.Hooked || st == St.Down)
             {
@@ -264,8 +283,10 @@ namespace Imago
             float per = Mathf.Lerp(P_HOVER, P_FLY, ww);
             phase += dt / per;
 
+            if (hurtT > 0f) hurtT -= dt;
             switch (st)
             {
+                case St.Dive: Diving(dt, to); break;
                 case St.Idle:
                     vel = Vector3.Lerp(vel, Vector3.zero, Mathf.Min(1f, dt * 2f));
                     break;
@@ -340,7 +361,8 @@ namespace Imago
             target = hf + new Vector3(Mathf.Cos(orbitA) * orbitR, 0f, Mathf.Sin(orbitA) * orbitR);
             float gy = GroundY(new Vector3(target.x, hf.y + 25f, target.z), hf.y, 0f, 60f);
             target.y = Mathf.Max(gy, hf.y - 2f) + orbitAlt;
-            Vector3 want = (target - transform.position) * 1.2f;
+            Vector3 step;
+            Vector3 want = (Around(target, dt, out step) ? step : target - transform.position) * 1.2f;
             if (want.magnitude > 9f) want = want.normalized * 9f;
             vel += (want - vel) * Mathf.Min(1f, dt * 2f);
             // лицом по ходу, когда летит быстро; иначе — к герою
@@ -351,6 +373,12 @@ namespace Imago
             if (!HeroAlive) return;
             // рывок, если подлетел вплотную
             if (dist < 7f && dashCd <= 0f) { StartDash(); return; }
+            if (!Bow)                                                      // из лука не выстрелить — пикирует
+            {
+                diveCd -= dt;
+                if (diveCd <= 0f && dist > 7f && dist < 30f && hurtT <= 0f && Open() && MeleeTurn()) StartDive();
+                return;
+            }
             bool see = Open();
             if (see && dist < 45f)
             {
@@ -417,6 +445,288 @@ namespace Imago
             Snd.At("arrow", from, 0.85f, dmg > 20f ? 1f : 1.2f);
         }
 
+        // ---------------------------------------------------------------- облёт домов
+
+        float wayT; bool wayOn; Vector3 wayAt, wayDir;
+
+        static float Room(Vector3 o, Vector3 d, float len)
+        {
+            RaycastHit h;
+            return Physics.SphereCast(o, 1.25f, d, out h, len, Layers.WorldMask, QueryTriggerInteraction.Ignore) ? h.distance : len;
+        }
+
+        bool Go(Vector3 u, float k, out Vector3 step) { wayDir = u; wayAt = transform.position + u * k; wayOn = true; step = wayAt - transform.position; return true; }
+
+        /// <summary>До места t напрямик не пролететь — поднимается, пока поверх крыш не станет чисто, а под потолком сворачивает туда, где свободнее. false — путь прямой.</summary>
+        bool Around(Vector3 t, float dt, out Vector3 step)
+        {
+            step = wayAt - transform.position;
+            if ((wayT -= dt) > 0f) return wayOn;
+            wayT = Random.Range(0.35f, 0.55f);
+            Vector3 c = Center, d = t - transform.position, f = new Vector3(d.x, 0f, d.z);
+            float l = d.magnitude, hd = f.magnitude, run = Mathf.Min(l, 24f);
+            if (l < 2.5f || Room(c, d / l, run) >= run - 0.4f) { wayOn = false; wayDir = Vector3.zero; return false; }
+            f = hd > 0.01f ? f / hd : transform.forward;
+            float L = Mathf.Min(hd, 26f), top = Room(c, Vector3.up, 36f);
+            if (hd > 2f)
+                for (float y = 0f; y < top - 0.5f; y += 2.5f)
+                    if (Room(c + Vector3.up * y, f, L) >= L - 0.4f) return y > 0.1f ? Go(Vector3.up, y + 1f, out step) : Go(f, L, out step);
+            float bs = -1e9f, far = 0f, yaw = Mathf.Atan2(d.x, d.z);
+            Vector3 best = Vector3.zero;
+            for (int i = 0; i < 14; i++)
+            {
+                float a = yaw + (i % 2 != 0 ? 1f : -1f) * (0.45f + 0.42f * (i / 2)), y = i % 3 == 0 ? 0.5f : i % 3 == 1 ? 0f : -0.3f;
+                Vector3 u = new Vector3(Mathf.Sin(a), y, Mathf.Cos(a)).normalized;
+                float q = Room(c, u, 14f);
+                if (q < 2f) continue;
+                float v = q * (1f + 0.35f * Vector3.Dot(u, f)) + 9f * Vector3.Dot(u, wayDir);      // выбрал сторону — держится её
+                if (v > bs) { bs = v; best = u; far = q; }
+            }
+            if (bs < -1e8f) { wayOn = false; wayDir = Vector3.zero; return false; }
+            return Go(best, Mathf.Max(1.5f, far - 0.8f), out step);
+        }
+
+        // ---------------------------------------------------------------- без крыла, без руки, без ноги
+
+        bool ground, crip;                 // упал и больше не взлетит; ещё и без ноги
+        float spinY, diveCd, clawCd, bleedT;
+        PoseClip claw, fell;
+        Vector3 spot; bool spotOn;
+        bool Bow { get { return Has(0) && Has(1); } }
+        PoseClip Crawl { get { bool l = Has(0), r = Has(1); return l && r ? crawl : r ? crawl1R : l ? crawl1L : crawl0; } }
+        protected override bool Settles { get { return st != St.Plunge; } }
+
+        public override void Lost(int id, int seg, Hit h)
+        {
+            inHand = false; acting = null; dashClip = null; dmgAcc = 0f;
+            Snd.At("archercry", Eye, 0.8f, Random.Range(1.05f, 1.2f));
+            if (id > 3)
+            {
+                if (ground) return;
+                ground = true; st = St.Plunge; downV = -3.5f; downT = 0f; spinY = id == 4 ? 1f : -1f;
+                Vector3 f;
+                if (Footing(26f, out f) == 1)                             // упадёт туда, где можно ходить
+                {
+                    const float T = 1.1f;
+                    Vector3 to = f - transform.position; to.y = 0f;
+                    vel = to / T * Mathf.Min(1f, 15f * T / Mathf.Max(0.1f, to.magnitude)) * 1.6f;
+                }
+                pose.StopAll(0.1f);
+                pose.Play(spin, 0.12f, 1f, true);
+                Snd.At("wings", Center, 0.9f, 0.8f);
+                return;
+            }
+            if (st == St.Plunge) return;
+            if (ground)
+            {
+                if (id > 1 && !crip) { Cripple(id); return; }
+                if (st == St.Topple || st == St.GetUp) return;
+                st = St.Ground;
+            }
+            else if (st == St.Act || st == St.Dash) { st = St.Fly; repick = 0f; pose.StopAll(0.15f); pose.hipsExtra = new Vector3(0f, HOVER_Y, 0f); }
+            hurtT = 0.7f;
+            if (id < 2) pose.Play(Side(tearR, tearL, id), 0.05f, 1f, true);
+            diveCd = 1.4f;
+        }
+
+        void Cripple(int id) { crip = true; height = 1.1f; st = St.Topple; fell = Side(fallR, fallL, id); pose.Play(fell, 0.08f, 1f, true); }
+
+        /// <summary>Ближайшее место, где можно ходить: 0 — уже на нём, 1 — нашлось, −1 — нет.</summary>
+        int Footing(float R, out Vector3 at)
+        {
+            Vector3 p = at = transform.position;
+            if (NavGrid.WalkAt(p, NavGrid.Big)) return 0;
+            for (float r = 0.8f; r < R; r += 0.8f)
+            {
+                float a = Random.value * 6.28f;
+                for (int i = 0; i < 10; i++, a += 0.628f)
+                {
+                    var q = new Vector3(p.x + Mathf.Cos(a) * r, p.y, p.z + Mathf.Sin(a) * r);
+                    float g = GroundY(q, -999f, 1f, 60f);
+                    if (g < -900f) continue;
+                    q.y = g;
+                    if (NavGrid.WalkAt(q, NavGrid.Big)) { at = q; return 1; }
+                }
+            }
+            return -1;
+        }
+
+        // падает штопором, встаёт и дальше ходит пешком
+        void Plunge(float dt)
+        {
+            Vector3 p = transform.position;
+            float g = GroundY(p, -999f, Mathf.Max(1.5f, extraY + height * 0.5f), 160f);
+            downV += 24f * dt;
+            transform.Rotate(0f, spinY * 9f * Mathf.Rad2Deg * dt, 0f);
+            vel *= 1f - Mathf.Min(1f, dt * 1.2f);
+            Vector3 s = new Vector3(vel.x, 0f, vel.z) * dt;
+            if (!Inside(Center + s * 3f, 0.7f)) p += s;
+            p.y -= downV * dt;
+            transform.position = p;
+            if ((bleedT -= dt) <= 0f) { bleedT = 0.06f; Gore.Spray(Center, Vector3.up, 3f, 2f, 0.8f, 0.045f); }
+            float bottom = p.y + (limb != null ? limb.Lowest(false) : extraY);
+            if (g > -900f && bottom <= g + 0.05f && downV > 0f)
+            {
+                p.y = g;
+                low = true; flying = false; radius = 0.7f; navMask = NavGrid.Big; st = St.GetUp; vel = Vector3.zero;
+                pose.lift = 0f; extraY = 0f; pose.hipsExtra = Vector3.zero; pose.fadeDone = false;
+                pose.Play(gup, 0.07f, 1f, true);
+                Vector3 f;
+                int k = Footing(7f, out f);
+                if (k == 1) p = f; else if (k < 0) bleeds = true;                  // упал туда, откуда не выбраться
+                transform.position = p;
+                Slump(p + Vector3.up * 0.3f, 1.3f);
+                Gore.Mark(p, Vector3.up, 0.7f);
+            }
+            else if (g < -900f && downT > 4f) Kill();
+        }
+
+        void Walk(float dt)
+        {
+            Vector3 to = HeroFeet - transform.position; float dy = to.y; to.y = 0f;
+            float dist = to.magnitude;
+            downT += dt; shotCd -= dt; clawCd -= dt;
+            if (hurtT > 0f) hurtT -= dt;
+            bool l = Has(0), r = Has(1);
+            switch (st)
+            {
+                case St.Plunge: Plunge(dt); return;
+                case St.Hooked: if (downT > 0.2f) ChainFree(); return;
+                case St.Down: Downed(dt); return;
+                case St.GetUp:
+                    if (Ended(gup)) { st = St.Ground; if (!Has(2)) Cripple(2); else if (!Has(3)) Cripple(3); }
+                    SnapGround(dt, 10f);
+                    return;
+                case St.Topple: if (Ended(fell)) st = St.Ground; return;
+                case St.Aim:                                                     // натягивает лук стоя
+                    TurnTo(to, 160f, dt);
+                    pose.Play(gidle, 0.2f, 1f, false);
+                    UpdateHold();
+                    if (acting == null || Ended(acting)) { st = St.Ground; acting = null; inHand = false; }
+                    SnapGround(dt, 10f);
+                    return;
+                case St.Claw:
+                    if (dist > 1.4f) MoveGround(transform.forward * Mathf.Max(0f, pose.RootDelta.z));
+                    if (pose.TimeOf(claw) < 0.6f) TurnTo(to, 170f, dt);
+                    if (Ended(claw)) { st = St.Ground; clawCd = Random.Range(0.7f, 1.2f); }
+                    SnapGround(dt, 10f);
+                    return;
+            }
+            // с луком держится поодаль, без руки идёт бить уцелевшей, без обеих или без ноги — истекает
+            if (crip || bleeds || (!l && !r)) BleedOut(dt, crip ? 0.11f : 0.08f);
+            if (dead) return;
+            if (hurtT > 0f) { TurnTo(to, 60f, dt); pose.Play(crip ? Crawl : gidle, 0.15f, crip ? 0.12f : 1f, false); return; }
+            if (crip)
+            {
+                pose.Play(Crawl, 0.2f, 1f, false);
+                if (dist > 1.2f) { TurnTo(to, 70f, dt); float s = Mathf.Max(0f, pose.RootDelta.z); MoveGround(transform.forward * s); Smear(s); }
+                return;
+            }
+            bool see = HeroAlive && Open(), go = false;
+            Vector3 goal = Vector3.zero;
+            if (Bow)
+            {
+                if (see && dist < 42f && dist > 5f && shotCd <= 0f && Mathf.Abs(YawTo(HeroFeet)) < 45f && RangedTurn())
+                {
+                    st = St.Aim; acting = shotK; fired = 0; shotCd = Random.Range(3.6f, 4.6f);
+                    pose.Play(gidle, 0.2f, 1f, false);
+                    pose.Play(shotK, 0.2f, 1f, true);
+                    Snd.At("bowdraw", Eye, 0.6f);
+                    return;
+                }
+                if (dist < 9f)
+                {
+                    repick -= dt;
+                    if (!spotOn || repick <= 0f)
+                    {
+                        repick = 1.4f;
+                        Vector3 a = transform.position - to / Mathf.Max(0.1f, dist) * 9f, q;
+                        spot = a; spotOn = NavGrid.WalkAt(a, navMask);
+                        if (!spotOn && NavGrid.RandomAround(transform.position, 5f, 11f, navMask, out q)) { spot = q; spotOn = true; }
+                    }
+                    goal = spot; go = spotOn;
+                }
+                else if (dist > 26f || !see) { goal = HeroFeet; go = true; }
+            }
+            else if (l || r)
+            {
+                if (HeroAlive && dist < 2.9f && Mathf.Abs(dy) < 2f && clawCd <= 0f && MeleeTurn())
+                {
+                    st = St.Claw; claw = r ? oneR : oneL;
+                    pose.Play(claw, 0.15f, 1.25f, true);
+                    Snd.At("archercry", Eye, 0.5f, 0.9f);
+                    return;
+                }
+                if (dist > 2f) { goal = HeroFeet; go = true; }
+            }
+            else
+            {
+                Vector3 q;
+                Vector3 d = spot - transform.position; d.y = 0f;
+                if (!spotOn || d.magnitude < 1.5f) { spotOn = NavGrid.RandomAround(transform.position, 4f, 10f, navMask, out q); spot = q; }
+                goal = spot; go = spotOn;
+            }
+            if (go && HeroAlive)
+            {
+                float pl;
+                Vector3 dir = NavGrid.Steer(transform.position, goal, navMask, out pl);
+                pose.Play(gwalk, 0.22f, Bow ? 1.9f : 2.5f, false);
+                TurnTo(dir, 200f, dt);
+                MoveGround(transform.forward * (Mathf.Max(0f, pose.RootDelta.z) * Mathf.Clamp01(Vector3.Dot(transform.forward, dir) * 0.7f + 0.4f)));
+            }
+            else { pose.Play(gidle, 0.25f, 1f, false); TurnTo(to, 150f, dt); }
+            SnapGround(dt, 10f);
+        }
+
+        void ClawHit()
+        {
+            Vector3 to = HeroFeet - transform.position; float dy = to.y; to.y = 0f;
+            Vector3 q = claw == oneR ? handR.TransformPoint(nock) : handL.TransformPoint(grip);
+            Snd.At("swing", Center, 0.8f, 0.8f);
+            Gore.Puff(q, 0.3f, 1.2f, new Color(0.5f, 0.45f, 0.4f, 0.5f), 0.5f, Vector3.up * 0.5f);
+            if (HeroAlive && to.magnitude < 2.9f && Mathf.Abs(dy) < 2f && Vector3.Dot(to, transform.forward) > 0f) Hero.Damage(18f, transform.position, 7f);
+        }
+
+        // без руки в воздухе: завис, крикнул — и камнем на героя
+        const float DiveWind = 0.55f;
+        Vector3 diveDir; bool diveGo, diveHit, diveEnd;
+
+        void StartDive()
+        {
+            st = St.Dive; acting = null; diveGo = diveHit = diveEnd = false;
+            pose.Play(dive, 0.12f, 1f, true);
+            Snd.At("archercry", Eye, 1f, 0.85f);
+        }
+
+        void Diving(float dt, Vector3 to)
+        {
+            float u = pose.TimeOf(dive);
+            if (Ended(dive)) { st = St.Fly; repick = 0f; diveCd = Random.Range(2.6f, 3.8f); pose.StopAll(0.2f); return; }
+            if (u < DiveWind) { TurnTo(to, 300f, dt); vel *= 1f - Mathf.Min(1f, dt * 5f); vel.y += 3f * dt; return; }
+            Vector3 c = Center;
+            if (!diveGo)
+            {
+                diveGo = true;
+                diveDir = (HeroChest + HeroVel * (Mathf.Min(0.5f, (HeroChest - c).magnitude / 26f) * 0.7f) - c).normalized;
+                Snd.At("wings", c, 1f, 1.25f);
+            }
+            if (u < 1.35f && !diveEnd)
+            {
+                vel = diveDir * 25f;
+                TurnTo(diveDir, 720f, dt);
+                if (!diveHit && HeroAlive && (HeroChest - c).magnitude < 1.75f)
+                {
+                    diveHit = diveEnd = true;
+                    if (Hero.Damage(22f, c - diveDir * 2f, 11f)) Gore.Puff(HeroChest, 0.3f, 1.2f, new Color(0.5f, 0.03f, 0.02f, 0.6f), 0.3f, Vector3.zero);
+                }
+                if (Vector3.Dot(HeroChest - c, diveDir) < -1.5f) diveEnd = true;
+                if (diveEnd) pose.SetTime(dive, Mathf.Max(u, 1.30f));
+                return;
+            }
+            float k = Mathf.Min(1f, dt * 4f);
+            vel.x *= 1f - k; vel.z *= 1f - k; vel.y += (6.5f - vel.y) * k;
+        }
+
         // ---------------------------------------------------------------- позы полёта
 
         void Locomotion(float dt)
@@ -432,6 +742,7 @@ namespace Imago
             float act = 0f;
             if (acting != null) act += pose.WeightOf(acting);
             if (dashClip != null) act += pose.WeightOf(dashClip);
+            act += pose.WeightOf(dive);
             act = Mathf.Clamp01(act);
             float free = 1f - act;
             pose.SetManual(hover, Mathf.Repeat(phase, 6f) * P_HOVER, (1f - ww) * free);
@@ -446,6 +757,10 @@ namespace Imago
 
         protected override void Die(Hit h)
         {
+            fatal = h;
+            // на земле, от взрыва или от тяжёлого удара — разлетается сразу; иначе падает с неба и разбивается
+            if (ground) { Burst(h.dir * 3.5f); return; }
+            if ((h.kind == HitKind.Blast && h.amount >= 60f) || (h.kind == HitKind.Heavy && h.amount >= 90f)) { Burst(h.dir * 4f); return; }
             st = St.Fall;
             landed = false;
             inHand = false;
@@ -454,6 +769,15 @@ namespace Imago
             vel = new Vector3(vel.x, 0f, vel.z) * 0.5f + new Vector3(h.dir.x, 0f, h.dir.z) * 2f;
             Snd.At("archerdie", Center);
             Gore.Spray(Center, Vector3.up, 40f, 7f, 0.9f, 0.05f, 1.2f);
+        }
+
+        Hit fatal;                                         // чем убили: туда и придётся разрыв
+
+        void Burst(Vector3 push)
+        {
+            Shatter.Body(bones, Center, 1.25f, 30, push, 1.8f, headKill, Break(fatal, new Limbs.Fate { n = 7, push = push * 0.8f, waist = 0.8f, neck = 0.5f, part = 0.6f, pow = 1f }));
+            Snd.At("gibbig", Center, 1f, 1.05f);
+            Destroy(gameObject);
         }
 
         void Falling(float dt)
@@ -478,16 +802,14 @@ namespace Imago
                 float sd = Random.value * 90f;
                 Energy.Play(1.7f, (b, t) => EnergyFx.Slam(b, c, t, 4f, 0.6f, sd, EnergyPal.Dust, 0.9f));
                 Fx.Puff(c + Vector3.up * 0.5f, 1.5f, 5f, new Color(0.55f, 0.5f, 0.45f, 0.7f), 0.9f, Vector3.up * 0.5f);
-                Shatter.Body(bones, Center, 1.25f, 30, Vector3.zero, 1.8f, headKill);
                 Snd.At("bodyfall", c, 1f, 0.85f);
-                Snd.At("gibbig", c, 1f, 1.05f);
                 var hh = Hero;
                 if (hh != null)
                 {
                     float d = (hh.Feet - c).magnitude;
                     if (d < 20f) hh.AddShake(0.4f * (1f - d / 20f));
                 }
-                Destroy(gameObject);
+                Burst(Vector3.up);
             }
         }
     }

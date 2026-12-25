@@ -34,7 +34,7 @@ namespace Imago
         public Transform group;
 
         struct Point { public Vector3 p; public int bits; }
-        class Order { public Kind kind; public Vector3 pos; public float at; public bool opened; public float born; public float hp; public bool rage; }
+        class Order { public Kind kind; public Vector3 pos; public float at; public bool opened; public float born; public float hp; public bool rage; public LimbState limb; }
 
         readonly List<Point> points = new List<Point>();
         readonly List<Order> orders = new List<Order>();
@@ -311,17 +311,26 @@ namespace Imago
             for (int i = Enemy.All.Count - 1; i >= 0 && moved < 3; i--)
             {
                 Enemy e = Enemy.All[i];
-                if (e == null || e.dead || e.boss || e.flying || e.Rising || (e.Busy && e.lost < 14f)) continue;
+                if (e == null || e.dead || e.boss || e.Rising) continue;
+                bool air = e.flying && !e.low, down = e.low;
+                if (!down && e.Busy && e.lost < 14f) continue;
                 Vector3 ep = e.transform.position;
                 float d = Flat(ep - hh.Feet);
                 bool clear = Enemy.Clear(e.Eye, hh.Chest), cut = dn != ep.y < Deep && !NavGrid.Reach(ep, e.navMask);
-                if (cut) e.lost += 1.7f;
+                if (air || down)                                          // летающий за домами — тоже кругом поближе; кто ползает там, откуда не дойти, — истекает кровью
+                {
+                    if (Left > 8 && !cut) continue;
+                    e.lost = clear ? 0f : e.lost + (dull || cut ? 2f : 1f);
+                    if (down) { if (e.lost > 24f) e.bleeds = true; continue; }
+                    if (e.lost < 16f) continue;
+                }
+                else if (cut) e.lost += 1.7f;
                 else if (Left > 8) continue;
                 else if (dull && !clear) e.lost = 15f;
                 else e.lost = d > 60f || (d > 26f && !clear) ? e.lost + 1f : Mathf.Max(0f, e.lost - 2f);
                 if (e.lost < 9f) continue;
-                Kind kind = e is PawnAI ? Kind.Pawn : e is MageAI ? Kind.Mage : e.height > 4f ? Kind.Giant : Kind.Agnec;
-                int bits = kind == Kind.Pawn ? 1 : kind == Kind.Agnec ? 2 : 4, k = -1;
+                Kind kind = e is PawnAI ? Kind.Pawn : e is MageAI ? Kind.Mage : e is ArcherAI ? Kind.Archer : e.height > 4f ? Kind.Giant : Kind.Agnec;
+                int bits = kind == Kind.Pawn ? 1 : kind == Kind.Agnec ? 2 : kind == Kind.Archer ? 8 : 4, k = -1;
                 for (int n = 0; n < 14; n++)                           // лучше туда, откуда видно героя
                 {
                     int q = Pick(bits, 14f, dn ? 45f : e.lost > 16f ? 75f : 38f, true);
@@ -334,7 +343,7 @@ namespace Imago
                 float sd = Random.value * 90f, size = Size(kind), tall = Tall(kind);
                 EnergyPal pal = Pal(kind);
                 Energy.Play(EnergyFx.PortalT, (b, u) => EnergyFx.Portal(b, ep, u, size, tall, sd, pal));
-                orders.Add(new Order { kind = kind, pos = points[k].p, at = 0f, hp = e.hp, rage = e.Raging });
+                orders.Add(new Order { kind = kind, pos = points[k].p, at = 0f, hp = e.hp, rage = e.Raging, limb = e.limb });
                 e.Vanish();
             }
         }
@@ -358,17 +367,17 @@ namespace Imago
             float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
             switch (o.kind)
             {
-                case Kind.Pawn: { var e = PawnAI.Spawn(o.pos, yaw, group); if (e != null) { e.Emerge(2.2f, 0.5f); e.Carry(o.hp, o.rage); } break; }
+                case Kind.Pawn: { var e = PawnAI.Spawn(o.pos, yaw, group); if (e != null) { e.Emerge(2.2f, 0.5f); e.Carry(o.hp, o.rage, o.limb); } break; }
                 case Kind.Agnec:
                 case Kind.Giant:
                 {
                     float tall = Tall(o.kind);
                     var e = AgnecAI.Spawn(new AgnecSpot { pos = o.pos, yaw = yaw, height = tall, patrol = false, a = o.pos, b = o.pos }, group);
-                    if (e != null) { e.Emerge(tall + 0.3f, o.kind == Kind.Giant ? 0.95f : 0.7f); e.Carry(o.hp, o.rage); }
+                    if (e != null) { e.Emerge(tall + 0.3f, o.kind == Kind.Giant ? 0.95f : 0.7f); e.Carry(o.hp, o.rage, o.limb); }
                     break;
                 }
-                case Kind.Mage: { var e = MageAI.Spawn(o.pos, yaw, group); if (e != null) { e.Emerge(4.3f, 0.75f); e.Carry(o.hp, o.rage); } break; }
-                case Kind.Archer: { var e = ArcherAI.Spawn(o.pos + Vector3.up * Random.Range(3.5f, 6f), yaw, group); if (e != null) { for (int i = 0; i < 16 && Physics.CheckSphere(e.Center, 1f, Layers.WorldMask, QueryTriggerInteraction.Ignore); i++) e.transform.position = o.pos + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 8f), Random.Range(-2f, 2f)); e.Emerge(11f, 0.85f); } break; }     // вылетает из круга сразу в небо: не в стену и не в козырёк
+                case Kind.Mage: { var e = MageAI.Spawn(o.pos, yaw, group); if (e != null) { e.Emerge(4.3f, 0.75f); e.Carry(o.hp, o.rage, o.limb); } break; }
+                case Kind.Archer: { var e = ArcherAI.Spawn(o.pos + Vector3.up * Random.Range(3.5f, 6f), yaw, group); if (e != null) { for (int i = 0; i < 16 && Physics.CheckSphere(e.Center, 1f, Layers.WorldMask, QueryTriggerInteraction.Ignore); i++) e.transform.position = o.pos + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 8f), Random.Range(-2f, 2f)); e.Emerge(11f, 0.85f); e.Carry(o.hp, o.rage, o.limb); } break; }     // вылетает из круга сразу в небо: не в стену и не в козырёк
                 case Kind.Hive:
                 {
                     boss = HiveMind.Spawn(o.pos, yaw, group);

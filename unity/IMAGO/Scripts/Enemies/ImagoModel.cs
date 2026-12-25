@@ -139,6 +139,8 @@ namespace Imago
                     }
                     mesh.triangles = tris;
                     mesh.RecalculateBounds();
+                    string who = resPath.StartsWith("Mage") ? "mage" : resPath.StartsWith("Archer") ? "archer" : null;
+                    if (who != null && part.name != "FistTemplate") LimbData.Mark(mesh, who, part.name);      // где какая рука и нога
                     part.mesh = mesh;
                     m.parts.Add(part);
                 }

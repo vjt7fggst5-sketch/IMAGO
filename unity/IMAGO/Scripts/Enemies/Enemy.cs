@@ -57,11 +57,11 @@ namespace Imago
         public static Vector3 HeroVel { get { return Motor != null ? Motor.Velocity : Vector3.zero; } }
 
         /// <summary>Центр тела в мире — для взгляда и прицела.</summary>
-        public virtual Vector3 Center { get { return transform.position + Vector3.up * height * 0.55f; } }
+        public virtual Vector3 Center { get { return low && mid != null ? mid.position : transform.position + Vector3.up * height * 0.55f; } }
         /// <summary>Голова — слабое место: туда летит «Веер».</summary>
         public Vector3 HeadPoint { get { return headOn != null ? headOn.TransformPoint(headAt) : Eye; } }
         /// <summary>Глаза (откуда смотрит).</summary>
-        public virtual Vector3 Eye { get { return transform.position + Vector3.up * height * 0.9f; } }
+        public virtual Vector3 Eye { get { return low && mid != null ? mid.position + Vector3.up * (0.35f * transform.lossyScale.y) : transform.position + Vector3.up * height * 0.9f; } }
 
         protected virtual void Awake()
         {
@@ -72,6 +72,7 @@ namespace Imago
         protected virtual void OnDestroy()
         {
             All.Remove(this);
+            if (limb != null && limb.look != null) limb.look.Free();
             foreach (Material m in ownMats) if (m != null) Destroy(m, 12f);      // своя копия у каждого врага, Unity сама её не уберёт; не сразу — ею ещё нарисованы брошенные куски
             ownMats.Clear();
         }
@@ -97,6 +98,8 @@ namespace Imago
             hp -= dmg;
             recentDmg += dmg;
             lastHurt = Time.time;
+            bool spare = hp <= 0f && limb != null && Spare(h);
+            if (spare) hp = 1f;
             bool saw = h.kind == HitKind.Saw;
             flash = Mathf.Min(1f, flash + (saw ? 0.18f : 0.6f));
             if (!saw) HeroGuns.Marker(weak, hp <= 0f);
@@ -105,6 +108,7 @@ namespace Imago
             if (hh != null && (hh.Chest - h.point).magnitude < 4.5f) hh.Heal(dmg * (h.precise ? 0.25f : 0.12f));      // кровь вблизи лечит: держись ближе — живёшь дольше
             if (lively != null) lively.Hit(h.point, h.dir, Mathf.Clamp(dmg * (h.kind == HitKind.Heavy ? 0.6f : 0.35f), 2f, 22f) * (saw ? 0.35f : 1f));
             OnHurt(h, dmg, weak);
+            if (limb != null && !spare && hp > 0f) Limbs.Damage(limb, h, dmg);
             if (hp <= 0f && !dead)
             {
                 hp = 0f;
@@ -151,9 +155,150 @@ namespace Imago
         /// <summary>По умолчанию: раскалывается на мрамор, красная дымка, объект удаляется.</summary>
         protected virtual void Die(Hit h)
         {
-            Shatter.Body(bones, Center, 1f, 16, h.dir * 4f, 1f, headKill);
+            Shatter.Body(bones, Center, 1f, 16, h.dir * 4f, 1f, headKill, Break(h, new Limbs.Fate { n = 4, push = h.dir * 4f, waist = 0.85f, neck = 0.5f, part = 0.55f, pow = 1f }));
             Destroy(gameObject);
         }
+
+        // ---------------------------------------------------------------- без руки, без ноги, без крыла (Limbs.cs)
+
+        /// <summary>Части тела: null — этого врага на куски не разобрать (Пастырь).</summary>
+        public LimbState limb;
+        /// <summary>Лежит, ползёт или стоит на колене.</summary>
+        public bool low;
+        /// <summary>Застрял там, откуда не выбраться, — истекает кровью.</summary>
+        [System.NonSerialized] public bool bleeds;
+        protected Transform mid;                           // грудь: у лежачего центр тела — она
+        protected float hurtT;                             // вздрогнул от потери
+        float dripT, smearS;
+
+        public float Flash { get { return flash; } }
+        public float Sky { get { return sky; } }
+        /// <summary>С какой скоростью он на самом деле движется.</summary>
+        public Vector3 Going { get { return lively != null ? lively.Going : Vector3.zero; } }
+
+        /// <summary>Разметить части тела. Звать, когда собраны кости и тела для попаданий.</summary>
+        protected void Limbed(string kind, Transform chest)
+        {
+            limb = Limbs.Attach(this, kind, bones, transform.lossyScale.y);
+            mid = chest;
+            if (pose != null) pose.OnPosed += Settle;
+        }
+
+        /// <summary>Цела ли часть: 0 левая рука, 1 правая, 2 левая нога, 3 правая, 4 левое крыло, 5 правое.</summary>
+        public bool Has(int id) { return limb == null || limb.Has(id); }
+
+        /// <summary>Материалы сменились на «со срезами»: всё, что красит врага каждый кадр, должно красить новые.</summary>
+        public void Reclothe(List<Material> was, List<Material> now)
+        {
+            for (int i = 0; i < was.Count; i++)
+            {
+                int k = tintMats.IndexOf(was[i]);
+                if (k >= 0) tintMats[k] = now[i];
+                Own(now[i]);
+            }
+            var jc = GetComponent<JointCracks>();
+            if (jc != null && jc.mats != null) for (int i = 0; i < jc.mats.Length; i++) { int k = was.IndexOf(jc.mats[i]); if (k >= 0) jc.mats[i] = now[k]; }
+        }
+
+        /// <summary>Оторвало часть id (звено seg).</summary>
+        public virtual void Lost(int id, int seg, Hit h) { }
+
+        /// <summary>Смертельное попадание, после которого он ещё немного живёт (Послушник без ноги ползёт).</summary>
+        protected virtual bool Spare(Hit h) { return false; }
+
+        /// <summary>Куда пришёл удар: в какую руку или ногу — там и оторвёт при смерти.</summary>
+        protected bool Where(Hit h, out int id, out int seg, out float at)
+        {
+            Hitbox v = h.box;
+            Vector3 p = h.point;
+            if (h.limbs != null)
+            {
+                v = null;
+                float m = -1f;
+                for (int i = 0; i < h.limbs.Count; i++) if (h.limbs[i].d > m && h.limbs[i].box != null) { m = h.limbs[i].d; v = h.limbs[i].box; p = h.limbs[i].p; }
+            }
+            id = -1; seg = 0; at = 0f;
+            if (v == null || v.limb < 0 || limb == null) return false;
+            id = v.limb; seg = v.seg; at = v.Along(p);
+            return true;
+        }
+
+        /// <summary>Разлететься на настоящие части модели. Возвращает, сколько их вышло.</summary>
+        protected int Break(Hit h, Limbs.Fate f)
+        {
+            if (limb == null) return 0;
+            int id, seg; float at;
+            Where(h, out id, out seg, out at);
+            return Limbs.Shatter(limb, f, headKill, id, seg, at);
+        }
+
+        /// <summary>Лежит, ползёт или стоит на колене: опустить тело так, чтобы оно касалось пола самой низкой уцелевшей точкой.</summary>
+        void Settle(float dt)
+        {
+            if (!low || limb == null || !Settles) return;
+            float y = -limb.Lowest(this is MageAI) / Mathf.Max(0.01f, transform.lossyScale.y);
+            pose.lift += (y - pose.lift) * Mathf.Min(1f, dt * 16f);
+        }
+        protected virtual bool Settles { get { return true; } }
+
+        /// <summary>Драться больше нечем — истекает кровью; затих — остаётся лежать целиком.</summary>
+        protected void BleedOut(float dt, float k = 0.09f)
+        {
+            if (dead) return;
+            hp -= maxHp * k * dt;
+            if ((dripT -= dt) <= 0f)
+            {
+                dripT = 0.22f;
+                Vector3 c = Center;
+                float g = GroundY(c, -999f, 0.3f, 3f);
+                if (g > -900f) Gore.Mark(new Vector3(c.x + Random.Range(-0.2f, 0.2f), g, c.z + Random.Range(-0.2f, 0.2f)), Vector3.up, Random.Range(0.10f, 0.24f) * transform.lossyScale.y);
+            }
+            if (hp <= 0f) Expire();
+        }
+
+        protected void Expire()
+        {
+            if (dead) return;
+            hp = 0f; dead = true;
+            Drop();
+            Battle.Kill(this);
+            Snd.At("bodyfall", Center, 0.7f, 0.9f);
+            Limbs.Lay(limb);
+            Destroy(gameObject);
+        }
+
+        /// <summary>Кровавый след за ползущим.</summary>
+        protected void Smear(float s)
+        {
+            float k = transform.lossyScale.y;
+            if ((smearS += s) < 0.34f * k || bones == null) return;
+            smearS = 0f;
+            Vector3 c = bones[0].position;
+            float g = GroundY(c, -999f, 0.4f, 3f);
+            if (g > -900f) Gore.Mark(new Vector3(c.x + Random.Range(-0.12f, 0.12f), g, c.z + Random.Range(-0.12f, 0.12f)), Vector3.up, Random.Range(0.20f, 0.34f) * k, Gore.Spot.Blood, 0f, 2.2f, Gore.Along(Vector3.up, transform.forward));
+        }
+
+        /// <summary>Тяжёлое тело рухнуло: пыль, крошка, дрожь.</summary>
+        protected static void Slump(Vector3 c, float k)
+        {
+            float g = GroundY(c, -999f, 0.5f, 4f);
+            if (g < -900f) return;
+            Vector3 q = new Vector3(c.x, g, c.z);
+            for (int i = 0; i < 7; i++)
+            {
+                float a = i * 0.9f, x = Mathf.Cos(a), z = Mathf.Sin(a);
+                Gore.Puff(q + new Vector3(x * 0.5f * k, 0.1f, z * 0.5f * k), 0.25f * k, 1.5f * k, new Color(0.52f, 0.47f, 0.42f, 0.5f), Random.Range(0.5f, 0.8f), new Vector3(x * 1.6f, 0.4f, z * 1.6f));
+                Gore.Throw(q + Vector3.up * 0.1f, new Vector3(x * 2.4f, Random.Range(1.4f, 3f), z * 2.4f), Random.Range(0.05f, 0.12f) * k, Gore.Bit.Stone);
+            }
+            Snd.At("bodyfall", q, 0.95f, 0.85f / Mathf.Sqrt(k));
+            if (Hero == null) return;
+            float d = (HeroFeet - q).magnitude;
+            if (d < 16f) Hero.AddShake(0.22f * k * (1f - d / 16f));
+        }
+
+        /// <summary>Клип доиграл (накладной гаснет раньше своего конца, поэтому смотрим на время, а не на вес).</summary>
+        protected bool Ended(PoseClip c) { float u = pose.TimeOf(c); return c == null || u < 0f || u >= c.Length - 0.02f; }
+        protected static PoseClip Side(PoseClip r, PoseClip l, int id) { return id % 2 != 0 ? r : l; }
 
         /// <summary>Убить без урона (F8, сброс).</summary>
         public void Kill()
@@ -231,7 +376,7 @@ namespace Imago
 
         // ---------------------------------------------------------------- перенос кругом (WaveDirector.Strays)
 
-        float carryHp; bool carryRage;
+        float carryHp; bool carryRage; LimbState carryLimb;
         /// <summary>Занят ударом или заклинанием — сейчас не переносить.</summary>
         public virtual bool Busy { get { return false; } }
         /// <summary>В ярости.</summary>
@@ -239,7 +384,7 @@ namespace Imago
         /// <summary>Насколько он красный от ярости: 1 — звереет, 0.5 — подбодрён Пастырем.</summary>
         protected virtual float RageLook { get { return Raging ? 1f : 0f; } }
         /// <summary>Вышел из круга заново: здоровье и ярость — какие были.</summary>
-        public void Carry(float h, bool rage) { carryHp = h; carryRage = rage; }
+        public void Carry(float h, bool rage, LimbState was = null) { carryHp = h; carryRage = rage; carryLimb = was; }
         protected virtual void OnCarry(bool rage) { }
         /// <summary>Убрать без смерти: ушёл в круг.</summary>
         public void Vanish() { dead = true; All.Remove(this); Destroy(gameObject); }
@@ -288,7 +433,7 @@ namespace Imago
                 if (lively.looks) lively.look = Hero.Eye;
                 lively.shake = stunT > 0f ? 1f : 0f; lively.fly = flying; lively.still = Rising;
             }
-            if (carryHp > 0f) { hp = Mathf.Min(maxHp, carryHp); carryHp = 0f; OnCarry(carryRage); }
+            if (carryHp > 0f) { hp = Mathf.Min(maxHp, carryHp); carryHp = 0f; OnCarry(carryRage); if (carryLimb != null) { Limbs.Restore(limb, carryLimb); carryLimb = null; } }
             flash = Mathf.Max(0f, flash - dt * 7f);
             recentDmg = Mathf.Max(0f, recentDmg - dt * 30f);
             if (tintMats.Count > 0)
@@ -405,6 +550,8 @@ namespace Imago
             var cc = go.AddComponent<CapsuleCollider>();
             cc.center = center; cc.radius = r; cc.height = h; cc.direction = dir;
             var hb = go.AddComponent<Hitbox>();
+            Vector3 ax = (dir == 0 ? Vector3.right : dir == 1 ? Vector3.up : Vector3.forward) * Mathf.Max(0f, h * 0.5f - r);
+            hb.a = center - ax; hb.b = center + ax; hb.r = r;
             hb.owner = this; hb.mult = mult; hb.weakPoint = weak;
             return hb;
         }
@@ -418,6 +565,7 @@ namespace Imago
             sc.center = center; sc.radius = r;
             if (weak) { headOn = bone; headAt = center; }
             var hb = go.AddComponent<Hitbox>();
+            hb.a = hb.b = center; hb.r = r;
             hb.owner = this; hb.mult = mult; hb.weakPoint = weak;
             return hb;
         }
@@ -431,18 +579,20 @@ namespace Imago
                 Capsule(r.Hips, new Vector3(0f, len * 0.5f + torsoR * 0.3f, 0f), torsoR, len + torsoR * 2.2f, 1, 1f, false);
             }
             if (r.Head != null && headR > 0f) Sphere(r.Head, new Vector3(0f, headR * 0.6f, 0.02f), headR, headMult, true);
-            Limb(r.UpperArmL, r.ForeArmL, limbR); Limb(r.UpperArmR, r.ForeArmR, limbR);
-            Limb(r.ForeArmL, r.HandL, limbR * 0.85f); Limb(r.ForeArmR, r.HandR, limbR * 0.85f);
-            Limb(r.ThighL, r.ShinL, limbR * 1.2f); Limb(r.ThighR, r.ShinR, limbR * 1.2f);
-            Limb(r.ShinL, r.FootL, limbR); Limb(r.ShinR, r.FootR, limbR);
+            float s;
+            s = Limb(r.UpperArmL, r.ForeArmL, limbR, 1.5f, 0, 0, 0f); Limb(r.ForeArmL, r.HandL, limbR * 0.85f, 1.5f, 0, 1, s);
+            s = Limb(r.UpperArmR, r.ForeArmR, limbR, 1.5f, 1, 0, 0f); Limb(r.ForeArmR, r.HandR, limbR * 0.85f, 1.5f, 1, 1, s);
+            s = Limb(r.ThighL, r.ShinL, limbR * 1.2f, 1.5f, 2, 0, 0f); Limb(r.ShinL, r.FootL, limbR, 1.5f, 2, 1, s);
+            s = Limb(r.ThighR, r.ShinR, limbR * 1.2f, 1.5f, 3, 0, 0f); Limb(r.ShinR, r.FootR, limbR, 1.5f, 3, 1, s);
         }
 
-        protected void Limb(Transform a, Transform b, float r, float mult = 1.5f)
+        /// <summary>Звено от кости a до кости b: limb, seg — какая это часть и какое звено, s0 — где оно начинается. Возвращает, где кончается.</summary>
+        protected float Limb(Transform a, Transform b, float r, float mult = 1.5f, int limb = -1, int seg = 0, float s0 = 0f)
         {
-            if (a == null || b == null) return;
+            if (a == null || b == null) return s0;
             Vector3 local = b.localPosition;        // кость b — дочерняя a
             float len = local.magnitude;
-            if (len < 0.01f) return;
+            if (len < 0.01f) return s0;
             var go = new GameObject("Hit_" + a.name);
             go.layer = Layers.Body;
             go.transform.SetParent(a, false);
@@ -451,6 +601,8 @@ namespace Imago
             cc.center = new Vector3(0f, len * 0.5f, 0f); cc.radius = r; cc.height = len + r * 2f; cc.direction = 1;
             var hb = go.AddComponent<Hitbox>();
             hb.owner = this; hb.mult = mult; hb.weakPoint = false;
+            hb.limb = limb; hb.seg = seg; hb.s0 = s0; hb.s1 = s0 + len; hb.b = Vector3.up * len; hb.r = r;
+            return s0 + len;
         }
     }
 

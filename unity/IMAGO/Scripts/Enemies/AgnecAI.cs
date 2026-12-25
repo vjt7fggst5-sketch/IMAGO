@@ -11,16 +11,19 @@ namespace Imago
     /// • Бросок (от 8 м): отрывает кусок мрамора от пола и швыряет по дуге с упреждением (20, осколки).
     /// Агнцы на постаментах и крышах не ходят — только бросают и бьют об пол.
     /// Исполин (4.5 м): больше здоровья, медленнее замах, шире волна.
+    /// Без руки бьёт и бросает другой (слабее), без обеих — только таранит, без ноги падает и ползёт: вблизи бьёт кулаком в пол, издали бросает.
     /// </summary>
     public class AgnecAI : Enemy
     {
         AgnecAnimator anim;
-        PoseClip slam, throwC, charge, idle, walk, roar;
+        PoseClip slam, throwC, throwL, charge, idle, walk, roar, crawl, crawl0, crawl1R, crawl1L, fallR, fallL, tearR, tearL, oneR, oneL, cslamR, cslamL, cthrowR, cthrowL;
+        PoseClip act;                                      // чем бьёт или бросает сейчас
+        int hand = 1;                                      // какой рукой: 0 левая, 1 правая
         ImagoRigLite rig;
         float scale = 1f;
         bool giant, stationary;
 
-        enum St { Idle, Engage, Slam, Throw, Charge }
+        enum St { Idle, Engage, Slam, Throw, Charge, Fall }
         St st = St.Idle;
         float stT, slamCd, throwCd, chargeCd, seen, wWalk, actSpeed = 1f;
         bool hitDone, glide, chargeHit;
@@ -59,16 +62,8 @@ namespace Imago
             shardMat = anim.Mat;
             AddTint(anim.Mat);
             var cap = GetComponent<CapsuleCollider>();
-            if (cap != null)
-            {
-                gameObject.layer = Layers.Body;
-                cap.center = new Vector3(0f, 1.2f, 0f);
-                cap.height = 2.4f;
-                cap.radius = 0.5f;
-                var hb = gameObject.AddComponent<Hitbox>();
-                hb.owner = this; hb.mult = 1f;
-            }
-            if (rig.Head != null) Sphere(rig.Head, new Vector3(0f, 0.12f, 0.03f), 0.25f, 1.5f, true);
+            if (cap != null) cap.enabled = false;                                  // вместо одной капсулы — корпус, голова, руки и ноги отдельно
+            HumanHitboxes(rig, 0.5f, 0.25f, 0.14f, 2f);
             pose = gameObject.AddComponent<PosePlayer>();
             pose.Init(bones, anim.HipsRest, Life.Agnec);
             lively = pose.life;
@@ -78,12 +73,18 @@ namespace Imago
             charge = ClipBank.Get(bank, "charge");
             idle = ClipBank.Get(bank, "idle"); walk = ClipBank.Get(bank, "walk"); riseClip = ClipBank.Get(bank, "rise");
             roar = ClipBank.Get(bank, "roar");
-            if (roar != null && roar.mask == null) roar.MaskFrom(bones, "Spine", 0.9f);        // ревёт на ходу: корпус и руки, ноги идут дальше
+            if (roar != null) roar.MaskFrom(bones, "Spine", 0.9f);                             // ревёт на ходу: корпус и руки, ноги идут дальше
+            throwL = ClipBank.Get(bank, "throwL"); crawl = ClipBank.Get(bank, "crawl"); crawl0 = ClipBank.Get(bank, "crawl0"); crawl1R = ClipBank.Get(bank, "crawl1R"); crawl1L = ClipBank.Get(bank, "crawl1L");
+            fallR = ClipBank.Get(bank, "fallR"); fallL = ClipBank.Get(bank, "fallL"); tearR = ClipBank.Get(bank, "tearR"); tearL = ClipBank.Get(bank, "tearL");
+            oneR = ClipBank.Get(bank, "oneR"); oneL = ClipBank.Get(bank, "oneL"); cslamR = ClipBank.Get(bank, "cslamR"); cslamL = ClipBank.Get(bank, "cslamL"); cthrowR = ClipBank.Get(bank, "cthrowR"); cthrowL = ClipBank.Get(bank, "cthrowL");
+            if (tearR != null) tearR.MaskFrom(bones, "Spine", 1f);
+            if (tearL != null) tearL.MaskFrom(bones, "Spine", 1f);
             pose.OnEvent += OnClipEvent;
             pose.Play(idle, 0f, 1f, true);
             pose.SetTime(idle, Random.value * 9f);
             PlayRise();
             gameObject.AddComponent<JointCracks>().Init(rig, new[] { anim.Mat });
+            Limbed("agnec", rig.Chest);
             // на постаменте, крыше или в яме (не на земле площади) — стоит на месте
             Vector3 p = StandAt;
             stationary = !NavGrid.WalkAt(p, navMask);
@@ -93,10 +94,69 @@ namespace Imago
             chargeCd = Random.Range(1.5f, 3f);
         }
 
-        void Roar(float speed = 1f) { if (pose != null) pose.Play(roar, 0.16f, speed, true); }
+        void Roar(float speed = 1f) { if (pose != null && !low && hurtT <= 0f) pose.Play(roar, 0.16f, speed, true); }
 
         protected override void OnAlert() { if (st == St.Idle) st = St.Engage; Roar(); Snd.At("agnecroar", Eye, 0.7f, (giant ? 0.72f : 1f) * Random.Range(0.92f, 1.08f), 0.4f); }
-        protected override void OnStun() { if (st == St.Slam || st == St.Throw || st == St.Charge) { st = St.Engage; glide = false; DropHeld(); pose.Play(idle, 0.15f, 1f, false); } }
+        protected override void OnStun() { if (st == St.Slam || st == St.Throw || st == St.Charge) { st = St.Engage; glide = false; DropHeld(); Rest(0.15f); } }
+
+        // ---------------------------------------------------------------- без руки, без ноги
+
+        PoseClip Crawl { get { bool l = Has(0), r = Has(1); return l && r ? crawl : r ? crawl1R : l ? crawl1L : crawl0; } }
+        void Rest(float fade) { if (low) pose.Play(Crawl, fade, 0.12f, false); else pose.Play(idle, fade, 1f, false); }
+
+        /// <summary>Оторвало руку — вздрогнул и дерётся другой; ногу — рухнул и дальше ползёт.</summary>
+        public override void Lost(int id, int seg, Hit h)
+        {
+            if (pose == null) return;
+            pose.Stop(roar, 0.1f);
+            DropHeld(); glide = false; wWalk = 0f;
+            if (id > 1)
+            {
+                if (low) return;
+                low = true; height *= 0.42f; st = St.Fall; stT = 0f;
+                act = Side(fallR, fallL, id);
+                pose.Play(act, 0.07f, giant ? 0.82f : 1f, true);
+                Snd.At("agnecroar", Eye, 0.8f, (giant ? 0.8f : 1.15f) * Random.Range(0.95f, 1.05f));
+                return;
+            }
+            if (st == St.Fall) return;
+            st = St.Engage; hurtT = 0.72f; act = null;
+            Rest(0.12f);
+            pose.Play(Side(tearR, tearL, id), 0.05f, 1f, true);
+            slamCd = Mathf.Max(slamCd, 0.4f); throwCd = Mathf.Max(throwCd, 0.8f); chargeCd = Mathf.Max(chargeCd, 0.8f);
+            if (!Has(0) && !Has(1)) chargeCd = Mathf.Min(chargeCd, 1f);
+            Snd.At("agnecroar", Eye, 0.75f, (giant ? 0.8f : 1.2f) * Random.Range(0.95f, 1.05f));
+        }
+
+        /// <summary>Лёжа: ползёт к герою, вблизи бьёт кулаком в пол, издали бросает камень.</summary>
+        void EngageLow(float dt, Vector3 to, float dy, float dist)
+        {
+            bool l = Has(0), r = Has(1), any = l || r;
+            PoseClip c = Crawl;
+            if (!any || bleeds) BleedOut(dt, any ? 0.14f : 0.09f);
+            if (dead) return;
+            if (!HeroAlive) { pose.Play(c, 0.3f, 0.12f, false); return; }
+            bool see = Clear(Eye, HeroChest);
+            float ya = Mathf.Abs(YawTo(HeroFeet));
+            hand = r && (!l || Random.value < 0.6f) ? 1 : 0;
+            if (any && dist < 4.2f * scale && dy > -1.5f && dy < 2.5f * scale && ya < 50f && slamCd <= 0f)
+            {
+                Begin(St.Slam, hand == 1 ? cslamR : cslamL);
+                Snd.At("agnecwind", Eye, 0.6f, giant ? 0.85f : 1.1f);
+                return;
+            }
+            if (any && dist > 6f && dist < 45f && throwCd <= 0f && see && ya < 40f && RangedTurn()) { Begin(St.Throw, hand == 1 ? cthrowR : cthrowL); return; }
+            if (stationary || dist < 2f * scale) { TurnTo(to, 55f, dt); pose.Play(c, 0.3f, ya > 12f ? 0.55f : 0.12f, false); return; }
+            float pl;
+            Vector3 dir = NavGrid.Steer(transform.position, HeroFeet, navMask, out pl);
+            pose.Play(c, 0.25f, enraged ? 1.45f : 1.15f, false);
+            TurnTo(dir, 70f, dt);
+            float s = Mathf.Max(0f, pose.RootDelta.z) * scale * Mathf.Clamp01(Vector3.Dot(transform.forward, dir) * 0.7f + 0.4f);
+            MoveGround(transform.forward * s);
+            Smear(s);
+            stepS += s;
+            if (stepS > 0.9f * scale) { stepS = 0f; Snd.At("drag", transform.position, 0.5f, Random.Range(0.88f, 1.1f) / Mathf.Sqrt(scale), 0.08f); }
+        }
 
         float WalkPlayback { get { return (giant ? 1.6f : 2.0f) * (enraged ? 1.3f : 1f); } }
 
@@ -124,9 +184,10 @@ namespace Imago
 
         void OnClipEvent(PoseClip c, string ev)
         {
-            if (c == slam && ev == "hit") DoSlam();
-            else if (c == throwC && ev == "grab") Grab();
-            else if (c == throwC && ev == "throw") Throw();
+            if (ev == "thud") Slump(Center, scale);
+            else if (c == act && st == St.Slam && ev == "hit") DoSlam();
+            else if (c == act && st == St.Throw && ev == "grab") Grab();
+            else if (c == act && st == St.Throw && ev == "throw") Throw();
             else if (c == charge && ev == "go") { glide = true; chargeHit = false; LockChargeDir(); Snd.At("charge", Center, 1f, giant ? 0.8f : 1f); }
             else if (c == charge && ev == "stop") glide = false;
         }
@@ -136,6 +197,7 @@ namespace Imago
             float dt = Time.deltaTime;
             if (!BaseTick(dt) || dead) return;
             stT += dt; slamCd -= dt; throwCd -= dt; chargeCd -= dt;
+            if (hurtT > 0f) hurtT -= dt;
             Vector3 to = HeroFeet - transform.position; float dy = to.y; to.y = 0f;
             float dist = to.magnitude;
 
@@ -148,16 +210,21 @@ namespace Imago
             switch (st)
             {
                 case St.Idle: Patrol(dt); break;
-                case St.Engage: Engage(dt, to, dy, dist); break;
+                case St.Engage:
+                    if (hurtT > 0f) { TurnTo(to, 60f, dt); break; }
+                    if (low) EngageLow(dt, to, dy, dist); else Engage(dt, to, dy, dist);
+                    if (dead) return;
+                    break;
+                case St.Fall: if (Ended(act)) { st = St.Engage; slamCd = Mathf.Max(slamCd, 0.3f); } break;
                 case St.Slam:
                     Lunge(dist);
-                    if (pose.TimeOf(slam) < 0.55f) TurnTo(to, 160f, dt);
-                    if (Done(slam)) { st = St.Engage; slamCd = Random.Range(2.4f, 3.2f) * CdK; }
+                    if (pose.TimeOf(act) < 0.55f) TurnTo(to, low ? 70f : 160f, dt);
+                    if (Done(act)) { st = St.Engage; slamCd = Random.Range(2.4f, 3.2f) * CdK * (Has(0) && Has(1) ? 1f : 1.3f); }
                     break;
                 case St.Throw:
                     Lunge(dist);
-                    if (pose.TimeOf(throwC) < 1.0f) TurnTo(to, 150f, dt);
-                    if (Done(throwC)) { st = St.Engage; throwCd = Random.Range(2.0f, 2.8f) * CdK; DropHeld(); }
+                    if (pose.TimeOf(act) < 1.0f) TurnTo(to, low ? 80f : 150f, dt);
+                    if (Done(act)) { st = St.Engage; throwCd = Random.Range(2.0f, 2.8f) * CdK; DropHeld(); }
                     break;
                 case St.Charge:
                     Charging(dt, to, dist);
@@ -225,15 +292,17 @@ namespace Imago
             if (!HeroAlive) { pose.Play(idle, 0.3f, 1f, false); return; }
             bool see = Clear(Eye, HeroChest);
             float slamR = 5.5f * scale;
+            bool l = Has(0), r = Has(1), any = l || r;
+            hand = r ? 1 : 0;
             // удар об пол — если герой рядом и примерно на нашем уровне
-            if (dist < slamR && dy > -1.5f && dy < 4f * scale && slamCd <= 0f)
+            if (any && dist < slamR && dy > -1.5f && dy < 4f * scale && slamCd <= 0f)
             {
-                Begin(St.Slam, slam);
+                Begin(St.Slam, l && r ? slam : r ? oneR : oneL);
                 Snd.At("agnecwind", Eye, 0.7f, giant ? 0.75f : 1f);
                 return;
             }
             // рывок — средняя дистанция, прямая дорога, герой на земле рядом с нашим уровнем
-            if (!stationary && dist > 7f && dist < 22f && Mathf.Abs(dy) < 2f && chargeCd <= 0f && see
+            if (!stationary && dist > (any ? 7f : 2.6f) && dist < 22f && Mathf.Abs(dy) < 2f && chargeCd <= 0f && see
                 && NavGrid.LineWalkable(transform.position, HeroFeet, navMask) && Mathf.Abs(YawTo(HeroFeet)) < 70f)
             {
                 Begin(St.Charge, charge);
@@ -242,9 +311,9 @@ namespace Imago
                 return;
             }
             // бросок — издалека
-            if (dist > 8f && dist < 55f && throwCd <= 0f && see && Mathf.Abs(YawTo(HeroFeet)) < 50f && RangedTurn())
+            if (any && dist > 8f && dist < 55f && throwCd <= 0f && see && Mathf.Abs(YawTo(HeroFeet)) < 50f && RangedTurn())
             {
-                Begin(St.Throw, throwC);
+                Begin(St.Throw, r ? throwC : throwL);
                 return;
             }
             // идём к герою (статуи на постаментах — только поворачиваются)
@@ -263,7 +332,7 @@ namespace Imago
 
         void Begin(St s, PoseClip c)
         {
-            st = s; stT = 0f; hitDone = false;
+            st = s; act = c; stT = 0f; hitDone = false;
             wWalk = 0f;
             pose.Stop(roar, 0.12f);
             pose.Play(c, 0.18f, actSpeed, true);
@@ -275,15 +344,20 @@ namespace Imago
         {
             if (hitDone) return;
             hitDone = true;
-            Vector3 impact = (rig.HandL != null && rig.HandR != null) ? (rig.HandL.position + rig.HandR.position) * 0.5f : transform.position + transform.forward * 1.3f * scale;
+            bool one = act != slam, right = act == oneR || act == cslamR;
+            Transform hl = rig.HandL, hr = rig.HandR;
+            Vector3 impact = hl == null || hr == null ? transform.position + transform.forward * 1.3f * scale : one ? (right ? hr : hl).position : (hl.position + hr.position) * 0.5f;
             impact.y = GroundY(impact, transform.position.y);
-            var wave = Shockwave.Spawn(impact, giant ? 12f : 14f, giant ? 22f : 16f, giant ? 30f : 25f);
+            // двумя руками — в полную силу; одной — волна короче и слабее; лёжа — ещё меньше
+            float speed = low ? (giant ? 10f : 12f) : giant ? 12f : 14f, reach = low ? (giant ? 11f : 7.5f) : one ? (giant ? 16f : 11f) : giant ? 22f : 16f;
+            float wd = low ? (giant ? 20f : 15f) : one ? (giant ? 24f : 18f) : giant ? 30f : 25f, fd = low ? (giant ? 24f : 18f) : one ? (giant ? 27f : 21f) : giant ? 30f : 25f;
+            var wave = Shockwave.Spawn(impact, speed, reach, wd);
             Shatter.Burst(impact + Vector3.up * 0.2f, 0.3f * scale, 7, 6f, Vector3.up);
             var hh = Hero;
             if (hh != null)
             {
                 float d = (hh.Feet - impact).magnitude;
-                if (d < 2.6f * scale) wave.hitDone = hh.Damage(giant ? 30f : 25f, impact, 12f) || wave.hitDone;     // кулаками или волной — один раз
+                if (d < (one ? 2.2f : 2.6f) * scale) wave.hitDone = hh.Damage(fd, impact, 12f) || wave.hitDone;     // кулаками или волной — один раз
                 if (d < 30f) hh.AddShake(0.6f * (1f - d / 30f));
             }
         }
@@ -292,10 +366,11 @@ namespace Imago
 
         void Grab()
         {
-            if (rig.HandR == null) return;
+            Transform fist = Fist;
+            if (fist == null) return;
             DropHeld();
             var go = new GameObject("Chunk");
-            go.transform.SetParent(rig.HandR, false);
+            go.transform.SetParent(fist, false);
             go.transform.localPosition = new Vector3(0f, -0.2f, 0.05f);
             go.transform.localRotation = Random.rotation;
             go.transform.localScale = Vector3.one * 0.5f;
@@ -305,19 +380,20 @@ namespace Imago
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             Casters.Add(mr);
             held = go.transform;
-            Vector3 g = rig.HandR.position; g.y = GroundY(g, transform.position.y);
+            Vector3 g = fist.position; g.y = GroundY(g, transform.position.y);
             Fx.Puff(g + Vector3.up * 0.2f, 0.6f * scale, 2f * scale, new Color(0.5f, 0.45f, 0.4f, 0.7f), 0.8f, Vector3.up * 0.6f);
             Shatter.Burst(g + Vector3.up * 0.1f, 0.18f * scale, 4, 3f, Vector3.up);
             Snd.At("rockgrab", g, 0.8f, Random.Range(0.95f, 1.1f));
         }
 
+        Transform Fist { get { return hand == 1 ? rig.HandR : rig.HandL; } }
         static Mesh ShardMesh() { return Shatter.RandomShape(); }
 
         void DropHeld() { if (held != null) { Destroy(held.gameObject); held = null; } }
 
         void Throw()
         {
-            Vector3 from = held != null ? held.position : (rig.HandR != null ? rig.HandR.position : Eye);
+            Vector3 from = held != null ? held.position : Fist != null ? Fist.position : Eye;
             DropHeld();
             if (!HeroAlive) return;
             float speed = giant ? 26f : 30f, g = 9f;
@@ -391,7 +467,7 @@ namespace Imago
                     }
                 }
             }
-            if (Done(charge)) { st = St.Engage; glide = false; chargeCd = Random.Range(4f, 5.5f) * CdK; }
+            if (Done(charge)) { st = St.Engage; glide = false; chargeCd = Random.Range(4f, 5.5f) * CdK * (Has(0) || Has(1) ? 1f : 0.55f); }
         }
 
         protected override void Die(Hit h)
@@ -411,7 +487,7 @@ namespace Imago
                 }
                 if (near != null) near.Enrage();
             }
-            Shatter.Body(bones, Center, scale * 1.35f, giant ? 44 : 32, h.dir * 3.5f, 2.2f, headKill);
+            Shatter.Body(bones, Center, scale * 1.35f, giant ? 44 : 32, h.dir * 3.5f, 2.2f, headKill, Break(h, new Limbs.Fate { n = 7, push = h.dir * 3f, waist = 0.95f, neck = 0.65f, part = 0.6f, pow = 1f }));
             Snd.At("agnecdie", Center, 1f, giant ? 0.75f : 1f);
             Snd.At("gibbig", Center, 1f, Random.Range(0.92f, 1.05f));
             var hh = Hero;

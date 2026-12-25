@@ -15,13 +15,14 @@ namespace Imago
                            Hp = 10f, RunK = 1.2f;
 
         PawnAnimator anim;
-        PoseClip attackClip, current, stance, gait, stagger, air;
+        PoseClip attackClip, current, stance, gait, stagger, air, crawl, fallR, fallL;
+        float leak, bite;                              // ползёт без ноги: сколько ему осталось и когда снова вцепится
         bool running, moving;                          // что играет: бег или стойка; moving — ничего из них (удар, кувырок)
         PoseClip[] strikes;
         int lastStrike = -1;
         ImagoRigLite rig;
 
-        enum St { Idle, Chase, Attack, Stagger, Rise, Return, Hooked, Drop }
+        enum St { Idle, Chase, Attack, Stagger, Rise, Return, Hooked, Drop, Fall, Crawl }
         St st = St.Idle;
         float stunFor = 0.4f, dropV;
         Vector3 dropSide;
@@ -54,18 +55,10 @@ namespace Imago
             rig = new ImagoRigLite(bones);
             shardMat = anim.Mat;
             AddTint(anim.Mat);
-            // капсула фабрики — только тело до шеи; голова — отдельная сфера (слабое место)
+            // капсула фабрики не нужна: корпус, голова (слабое место), руки и ноги — отдельно
             var cap = GetComponent<CapsuleCollider>();
-            if (cap != null)
-            {
-                gameObject.layer = Layers.Body;
-                cap.center = new Vector3(0f, 0.78f, 0f);
-                cap.height = 1.56f;
-                cap.radius = 0.34f;
-                var hb = gameObject.AddComponent<Hitbox>();
-                hb.owner = this; hb.mult = 1f;
-            }
-            if (rig.Head != null) Sphere(rig.Head, new Vector3(0f, 0.1f, 0.04f), 0.2f, 1.5f, true);
+            if (cap != null) cap.enabled = false;
+            HumanHitboxes(rig, 0.34f, 0.2f, 0.09f, 2f);
             pose = gameObject.AddComponent<PosePlayer>();
             pose.Init(bones, anim.HipsRest, Life.Pawn);
             lively = pose.life;
@@ -73,11 +66,13 @@ namespace Imago
             attackClip = ClipBank.Get(bank, "attack");
             strikes = new[] { ClipBank.Get(bank, "swipe_r"), ClipBank.Get(bank, "swipe_l"), ClipBank.Get(bank, "overhead") };
             stance = ClipBank.Get(bank, "stance"); stagger = ClipBank.Get(bank, "stagger"); air = ClipBank.Get(bank, "air"); riseClip = ClipBank.Get(bank, "rise");
+            crawl = ClipBank.Get(bank, "crawl"); fallR = ClipBank.Get(bank, "fallR"); fallL = ClipBank.Get(bank, "fallL");
             // бег у каждого свой: прямой, рваный или боком — толпа не марширует
             string[] gaits = { "run", "run", "run1", "run1", "run2" };
             gait = ClipBank.Get(bank, gaits[Random.Range(0, 5)]);
             pose.OnEvent += OnClipEvent;
             gameObject.AddComponent<JointCracks>().Init(rig, new[] { anim.Mat });
+            Limbed("pawn", rig.Chest);
             cd = Random.Range(0f, 0.4f);
             Loco(false, 0f);
             pose.SetTime(stance, Random.value * 6f);
@@ -127,7 +122,7 @@ namespace Imago
 
         protected override void OnHurt(Hit h, float dmg, bool weak)
         {
-            if ((h.kind == HitKind.Heavy || h.kind == HitKind.Blast) && st != St.Rise && st != St.Hooked && st != St.Drop)
+            if ((h.kind == HitKind.Heavy || h.kind == HitKind.Blast) && !low && st != St.Rise && st != St.Hooked && st != St.Drop)
             {
                 st = St.Stagger; stT = 0f; stunFor = 0.4f;
                 current = null;
@@ -135,6 +130,20 @@ namespace Imago
                 Vector3 d = h.dir; d.y = 0f;
                 MoveGround(d.normalized * (h.kind == HitKind.Blast ? 3f : 1.2f));
             }
+        }
+
+        /// <summary>Выстрелили в ногу: через раз не умирает сразу — валится и ползёт, пока не истечёт.</summary>
+        protected override bool Spare(Hit h)
+        {
+            int id, seg; float at;
+            if (low || h.kind != HitKind.Bullet || (st != St.Idle && st != St.Chase && st != St.Attack && st != St.Stagger) || !Where(h, out id, out seg, out at)) return false;
+            if (id < 2 || id > 3 || Random.value < 0.4f) return false;
+            int n = 0;
+            for (int i = 0; i < All.Count; i++) if (All[i].low && All[i] is PawnAI) n++;
+            if (n > 3 || !Limbs.Tear(limb, id, seg, at, h)) return false;
+            low = true; st = St.Fall; stT = 0f; current = null; leak = Random.Range(2.4f, 3.8f); bite = 0.6f; height = 0.7f;
+            Move1(Side(fallR, fallL, id), 0.05f, 1.5f);
+            return true;
         }
 
         // цепь: летит к герою, потом 0,6 с оглушён — время на выстрел в упор
@@ -152,13 +161,14 @@ namespace Imago
         public override void ChainFree()
         {
             if (dead || st != St.Hooked) return;
+            if (low) { st = St.Crawl; stT = 9f; return; }
             st = St.Drop; stT = 0f; dropV = 0f; dropSide = Vector3.zero;
         }
 
         /// <summary>Волна от удара героя вниз: летит вверх и в сторону, падает и на миг оглушён.</summary>
         public override void Launch(float up, Vector3 away)
         {
-            if (dead || Rising || st == St.Rise || st == St.Hooked) return;
+            if (dead || Rising || low || st == St.Rise || st == St.Hooked) return;
             st = St.Drop; stT = 0f; dropV = -up; dropSide = away;
             current = null;
             Move1(air, 0.1f);
@@ -251,6 +261,28 @@ namespace Imago
                     }
                     else transform.position = q;
                     return;
+                }
+
+                case St.Fall:
+                    if (stT > 0.75f) { st = St.Crawl; stT = 0f; }
+                    leak -= dt;
+                    break;
+
+                case St.Crawl:
+                {
+                    moving = false;
+                    pose.Play(crawl, 0.15f, 1f, false);
+                    TurnTo(to, 150f, dt);
+                    float s = Mathf.Max(0f, pose.RootDelta.z) * transform.lossyScale.y;
+                    if (dist > 0.8f) { MoveGround(transform.forward * s); Smear(s); }
+                    bite -= dt; leak -= dt;
+                    if (bite <= 0f && dist < 1.35f && Mathf.Abs(dy) < 1f && HeroAlive)
+                    {
+                        bite = 0.9f;
+                        if (Hero.Damage(10f, transform.position, 2f)) Snd.At("claw", feet, 0.7f, Random.Range(1f, 1.2f));
+                    }
+                    if (leak <= 0f) { Expire(); return; }
+                    break;
                 }
 
                 case St.Chase:
@@ -352,7 +384,8 @@ namespace Imago
         protected override void Die(Hit h)
         {
             bool blast = h.kind == HitKind.Blast;
-            Shatter.Body(bones, Center, 0.95f, h.kind == HitKind.Saw ? 9 : 13, h.dir * (blast ? 7f : 4.5f), blast ? 1.25f : 1f, headKill);
+            Shatter.Body(bones, Center, 0.95f, h.kind == HitKind.Saw ? 9 : 13, h.dir * (blast ? 7f : 4.5f), blast ? 1.25f : 1f, headKill,
+                Break(h, new Limbs.Fate { n = 4, push = h.dir * (blast ? 4.9f : 3.15f), waist = blast ? 1f : 0.7f, neck = 0.5f, part = blast ? 0.7f : 0.42f, pow = blast ? 1.35f : 0.9f }));
             Snd.At("gib", Center, 1.2f, Random.Range(0.86f, 1.08f), 0.05f);
             Destroy(gameObject);
         }

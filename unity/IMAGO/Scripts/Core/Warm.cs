@@ -34,6 +34,8 @@ namespace Imago
             Try(() => HiveMind.Spawn(Vector3.zero, 0f, t));
             Try(() => Anatomy.Find("heart"));
             Try(() => MageWall.Warm(t));
+            string[] kinds = { "pawn", "agnec", "mage", "archer" };
+            for (int i = 0; i < kinds.Length && i < t.childCount; i++) { GameObject g = t.GetChild(i).gameObject; string k = kinds[i]; Try(() => LimbLook.Queue(g, k)); }
         }
 
         static void Try(System.Action a)
@@ -49,8 +51,9 @@ namespace Imago
             if (frame == 6) Try(Hide);
             if (frame > 6)
             {
+                bool meshes = LimbLook.Cook();
                 if (sounds) sounds = Snd.Unpack(3f);
-                else enabled = false;
+                else if (!meshes) enabled = false;
             }
         }
 
@@ -106,6 +109,8 @@ namespace Imago
             Gore.Organ("heart", true, at, Vector3.zero, 0.3f);
             HeroOrbs.Burst(at, 1);
             City.Warm(at);
+            held.transform.position = at;                              // отстреленная рука со срезом: у них свои шейдеры
+            foreach (MageAI m in held.GetComponentsInChildren<MageAI>(true)) Try(() => Limbs.Warm(m, m.bones, "mage"));
             if (Casings.I != null) Casings.I.Eject(Casings.Kind.Small, at, Vector3.zero, Vector3.forward, 0);
         }
 
@@ -114,7 +119,7 @@ namespace Imago
             if (stage != null) Destroy(stage);
             if (held != null) Destroy(held);
             stage = held = null;
-            Gore.Clear(); HeroOrbs.Clear();
+            Gore.Clear(); Limbs.Clear(); HeroOrbs.Clear();
             if (Casings.I != null) Casings.I.Clear();
             City.WarmDone();
         }
