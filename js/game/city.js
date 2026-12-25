@@ -18,7 +18,7 @@ export function makeCity(G, {panes = [], clear = [], lights = [], tvs = [], spot
   for (const p of panes) if (p){ const a = p.u.map((x, i) => Math.abs(x) * p.w / 2 + Math.abs(p.v[i]) * p.h / 2 + 0.3); gp.put(p.c.map((x, i) => x - a[i]), p.c.map((x, i) => x + a[i]), p); }
   for (const p of clear){ p.o = p.c.map((x, i) => x - p.u[i] * p.w / 2 - p.v[i] * p.h / 2); p.home = p.b; gc.put([0, 1, 2].map(i => Math.min(...p.q.map(c => c[i])) - 0.3), [0, 1, 2].map(i => Math.max(...p.q.map(c => c[i])) + 0.3), p); }
   lights.forEach((l, i) => { l.i = i; l.hp = l.k ? 34 : 9; l.on = 1; l.mid = l.lo.map((x, k) => (x + l.hi[k]) / 2); gl.put(l.lo.map(x => x - 0.3), l.hi.map(x => x + 0.3), l); });
-  const tvHp = p => p.w > 9 ? 1e9 : Math.min(150, 26 + p.w * p.h * 6), COL = [[0.16, 0.76, 1], [1, 0.56, 0.14], [1, 0.68, 0.18], [1, 0.22, 0.52], [1, 0.18, 0.74], [1, 0.46, 0.14], [1, 0.2, 0.14], [0.16, 1, 0.44], [0.54, 0.32, 1]];
+  const tvHp = p => Math.min(p.w > 9 ? 240 : 150, 26 + p.w * p.h * 6), COL = [[0.16, 0.76, 1], [1, 0.56, 0.14], [1, 0.68, 0.18], [1, 0.22, 0.52], [1, 0.18, 0.74], [1, 0.46, 0.14], [1, 0.2, 0.14], [0.16, 1, 0.44], [0.54, 0.32, 1]];
   for (const p of tvs){ p.hp = tvHp(p); p.out = p.st > 1; const a = [0, 1, 2].map(i => Math.abs(p.u[i]) * p.w / 2 + Math.abs(p.v[i]) * p.h / 2 + Math.abs(p.n[i]) * 0.2 + 0.2); gt.put(p.c.map((x, i) => x - a[i]), p.c.map((x, i) => x + a[i]), p); }
   const barrels = spots.slice(0, BARREL.max).map((s, i) => ({i, slot: BARREL.slot + i, p: [s[0], s[1], s[2]], yaw: (s[3] || 0) * Math.PI / 180, hp: BARREL.hp, live: false, fuse: 0, jet: 0, dead: false, t: 0}));
   const pane = (id, k, v) => view.pane && view.pane(id, k, v), show = (p, k, v) => p.clear ? view.glass && view.glass(p.id, k, v) : pane(p.id, k, v), lamp = (l, v) => view.lamp && view.lamp(l.i, v), big = !G.coarse;
@@ -76,6 +76,7 @@ export function makeCity(G, {panes = [], clear = [], lights = [], tvs = [], spot
     if (cam < 45 && view.shard) for (let i = 0, n = big ? (G.coarse ? 5 : 12) : (G.coarse ? 1 : 3); i < n; i++) view.shard(add(hit, [range(-0.06, 0.06), range(-0.06, 0.06), range(-0.06, 0.06)]), add(p.n.map(e => e * range(0.6, 2.8)), [range(-1.2, 1.2), range(-0.3, 1.6), range(-1.2, 1.2)]), range(0.012, 0.045));
     if (p.out) return; p.hp -= dmg; if (p.hp > 0) return; p.out = true; TV.kill(p.id); const C = [[1, 0.97, 0.9], COL[p.prog]]; G.sfx.play('tvdie', hit, 1.05 * far, range(0.92, 1.08) * (p.w > 4 ? 0.85 : 1), 0.05); G.fx.sparks(hit, p.n, C, G.coarse ? 12 : 26, 8); G.gore.puff(hit, 0.2, 1.3, [0.26, 0.25, 0.27], 0.45, 1.6, [p.n[0] * 0.5, 0.9, p.n[2] * 0.5]);
     for (const l of gl.near(add(p.c, p.v, -p.h / 2), 1)) if (l.on && !l.k){ const q = sub(l.mid, p.c); if (Math.abs(dot(q, p.n)) < 0.5 && Math.abs(dot(q, p.u)) < p.w / 2 && Math.abs(dot(q, p.v)) < p.h / 2 + 0.3){ l.on = 0; dead.add(l); lamp(l, 0.5); later.push({t: 0.6, f: () => lamp(l, 0)}); } }
+    if (p.w > 7.4) for (let i = 0; i < 9; i++) later.push({t: 0.1 + 0.19 * i, f: () => { const q = add(add(add(p.c, p.u, (rnd() - 0.5) * p.w * 0.92), p.v, (rnd() - 0.5) * p.h * 0.92), p.n, 0.12); G.fx.sparks(q, p.n, C, G.coarse ? 6 : 14, 8); if (i % 3 === 0) G.sfx.play('spark', q, 0.7 * far, range(0.7, 1.0), 0.05); }});      // большой щит гаснет блоками, каждый искрит
     later.push({t: range(0.35, 0.7), f: () => { const q = add(hit, p.v, -y - p.h / 2); G.fx.sparks(q, [0, -1, 0], C, 10, 5); G.sfx.play('spark', q, 0.4 * far, range(1, 1.3), 0.05); }});
   }
   const onTv = (p, at, gap) => { const q = sub(at, p.c); return Math.abs(dot(q, p.n) + (p.flat ? 0 : 0.015 * p.w)) < gap + 0.02 * p.w && Math.abs(dot(q, p.u)) < p.w / 2 + 0.05 && Math.abs(dot(q, p.v)) < p.h / 2 + 0.05; };
@@ -101,7 +102,7 @@ export function makeCity(G, {panes = [], clear = [], lights = [], tvs = [], spot
     hit(p, n, dmg = 10, kind = 'bullet', d = null){
       const dir = d || n.map(x => -x); for (const q of gp.near(p, 0.4)) if (!q.gone && onPane(q, p, 0.62) && dot(q.n, n) > 0.6){ strike(q, p, dir, kind === 'heavy' ? 1.3 : Math.max(0.5, Math.min(1.2, 0.45 + dmg / 45)), kind === 'heavy' || dmg > 40 ? 1 : 0); break; }
       for (const q of gc.near(p, 0.4)) if (!q.gone){ const r = sub(p, q.c); if (Math.abs(dot(r, q.n)) < (q.kind ? 0.34 : 0.12) && inPane(q, dot(r, q.u), dot(r, q.v), 0.05)) strike(q, p, dir, 0.8, kind === 'heavy' ? 1 : 0); }
-      for (const q of gt.near(p, 0.4)) if (onTv(q, p, 0.45) && dot(q.n, n) > 0.5){ telly(q, p, dir, dmg, kind === 'heavy'); break; }
+      for (const q of gt.near(p, 0.6)) if (onTv(q, p, 0.60) && dot(q.n, n) > 0.5){ telly(q, p, dir, dmg, kind === 'heavy'); break; }
       for (const l of gl.near(p, 0.3)) if (l.on && l.at !== shot && near(l, p, l.k ? 0.16 : 0.14)) knock(l, p, n, dmg);
     },
     /** Взрыв рядом: волна идёт от середины, окна лопаются одно за другим. */

@@ -1,5 +1,11 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.2.5', date: '25 December 2026', items: [
+    'TV screens: a black background and one neon word, no bricks.',
+    'Any screen can be broken now, even the giant rooftop boards: they go dark block by block and spark.',
+    'Broken windows no longer crack in mid-air: the frames hold real shards, and you can knock them out.',
+    'No more shards floating in the balcony railings.',
+  ]},
   {v: '3.2.3', date: '24 December 2026', items: [
     'Reflections in windows and on weapons were captured again, with the new signs in them.',
     'Cracks and screens are computed more reliably on iPhone.',
