@@ -144,6 +144,7 @@ namespace Imago
             Shader sh = Shader.Find("IMAGO/Gun");
             if (sh == null) { Debug.LogError("IMAGO: не найден шейдер IMAGO/Gun"); sh = Shader.Find("Universal Render Pipeline/Unlit"); }
             var m = new Material(sh) { name = "IMAGO_Gun" + tint };
+            if (firstPerson) m.renderQueue = 1990;               // ближе всего к глазу — рисуется первым, город под ним видеокарта пропускает
             m.SetTexture("_Det", det); m.SetTexture("_Dec", dec);
             EnergyPal p = HeroGuns.Tint[tint];
             m.SetVector("_A", p.a); m.SetVector("_B", p.b); m.SetVector("_Fc", p.b);

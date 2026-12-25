@@ -1,4 +1,4 @@
-3.3.0
-6d9b8b2dc2e93e175f001e85c4517bb7c1673d3b8d135aa7d9b64177377bd078
-Every place in the city has its own neon sign, and the game has a new icon
-У каждого места в городе своя неоновая вывеска, и у игры новый значок
+3.4.0
+dba0f4f985b957e4f21787aded8959e132704c75967a90ab4596a94e10417150
+Much lighter with the same look: hidden parts of the city are no longer drawn, no hitches from first enemies and sounds, the tower ceiling no longer flickers
+Игра намного легче при той же картинке: закрытое домами не рисуется, первые враги и звуки не дёргают кадр, потолок в башнях не мигает

@@ -24,9 +24,13 @@ namespace Imago
         class Field
         {
             public int mask;
-            public float[] dist;
+            public float[] dist, u;               // расстояния до героя: по клеткам улицы и по узлам метро и этажей
             public bool valid;
             public int hero = -1;                 // узел под героем, −1 — он на улице
+            public byte[] way;                    // в какие из восьми сторон можно шагнуть с клетки (углы не срезаем)
+            // новое поле считается здесь по частям и встаёт на место готовым
+            public float[] nextDist, nextU;
+            public int nextHero = -1;
         }
 
         static readonly Field[] fields = { new Field { mask = Small }, new Field { mask = Big }, new Field { mask = Huge } };
@@ -34,10 +38,16 @@ namespace Imago
         static float timer;
         static Vector3 goal;
 
-        // куча для Дейкстры
-        static int[] heapIdx;
-        static float[] heapKey;
-        static int heapN;
+        // Дейкстра корзинами: шаг не короче клетки, поэтому внутри корзины шириной в клетку порядок не важен — итог тот же, что у кучи, а быстрее в несколько раз
+        static readonly int[][] pile = new int[4][];
+        static readonly int[] pileN = new int[4];
+        static int lap, waiting, seedAt;           // какая корзина сейчас, сколько клеток ещё ждёт, сколько лестниц уже влилось
+        static float[] empty, emptyU;
+        static readonly int[] off = new int[8];
+        static readonly float[] price = new float[8];
+        static Field busy;                         // поле, которое сейчас считается
+        /// <summary>Сколько клеток обрабатывать за кадр: полный расчёт разложен на несколько кадров, чтобы не было рывка каждые 0,1 с.</summary>
+        public static int PerFrame = 7000;
 
         public static bool Load()
         {
@@ -58,13 +68,30 @@ namespace Imago
             if (n2 != N || d.Length < 24 + N * N) { Debug.LogWarning("IMAGO: размер arena_nav.bytes не сходится."); return false; }
             g = new byte[N * N];
             System.Array.Copy(d, 24, g, 0, N * N);
-            for (int i = 0; i < fields.Length; i++) { fields[i].dist = new float[N * N]; fields[i].valid = false; }
-            heapIdx = new int[N * N * 4];
-            heapKey = new float[N * N * 4];
+            empty = new float[N * N];
+            for (int i = 0; i < empty.Length; i++) empty[i] = float.MaxValue;
+            for (int e = 0; e < 8; e++) { off[e] = DJ[e] * N + DI[e]; price[e] = (e < 4 ? 1f : 1.41421356f) * Cell; }
+            for (int i = 0; i < pile.Length; i++) pile[i] = new int[8192];
+            busy = null;
+            foreach (Field f in fields)
+            {
+                f.dist = new float[N * N]; f.nextDist = new float[N * N]; f.valid = false;
+                f.way = new byte[N * N];
+                for (int j = 0; j < N; j++)
+                    for (int i = 0; i < N; i++)
+                    {
+                        int w = 0;
+                        for (int e = 0; e < 8; e++)
+                            if (Cross(i + DI[e], j + DJ[e], f.mask) && (e < 4 || (Cross(i + DI[e], j, f.mask) && Cross(i, j + DJ[e], f.mask)))) w |= 1 << e;
+                        f.way[j * N + i] = (byte)w;
+                    }
+            }
             Loaded = true;
             LoadUnder();
             return true;
         }
+
+        static bool Cross(int i, int j, int mask) { return i >= 0 && j >= 0 && i < N && j < N && (g[j * N + i] & mask) != 0; }
 
         public static bool Walk(int i, int j, int mask)
         {
@@ -122,13 +149,12 @@ namespace Imago
         static int[] nb;
         static readonly Dictionary<int, List<int>> at = new Dictionary<int, List<int>>(), down = new Dictionary<int, List<int>>();
         static readonly List<int> doors = new List<int>();
-        static readonly Dictionary<int, float[]> ud = new Dictionary<int, float[]>();
-        static readonly Queue<int> queue = new Queue<int>();
+        static int[] line = new int[4096];                     // очередь разлива по узлам
         static readonly List<KeyValuePair<int, float>> seeds = new List<KeyValuePair<int, float>>();
 
         static void LoadUnder()
         {
-            un = 0; at.Clear(); down.Clear(); doors.Clear(); ud.Clear();
+            un = 0; at.Clear(); down.Clear(); doors.Clear();
             var ta = Resources.Load<TextAsset>("Arena/arena_under");
             if (ta == null) { Debug.LogWarning("IMAGO: нет Resources/Arena/arena_under.bytes — в метро и наверх враги не пойдут."); return; }
             byte[] d = ta.bytes;
@@ -146,7 +172,9 @@ namespace Imago
                 doors.Add(k);
                 for (int q = 0; q < 8; q++) if ((uup[k] >> q & 1) != 0) Put(down, (uj[k] + DJ[q]) * N + ui[k] + DI[q], k);
             }
-            foreach (Field f in fields) ud[f.mask] = new float[n];
+            foreach (Field f in fields) { f.u = new float[n]; f.nextU = new float[n]; }
+            emptyU = new float[n];
+            for (int k = 0; k < n; k++) emptyU[k] = float.MaxValue;
         }
 
         static void Put(Dictionary<int, List<int>> m, int c, int k)
@@ -155,8 +183,6 @@ namespace Imago
             if (!m.TryGetValue(c, out l)) m[c] = l = new List<int>();
             l.Add(k);
         }
-
-        static float Cost(int q) { return (q < 4 ? 1f : 1.41421356f) * Cell; }
 
         static int Node(int i, int j, float y, float tol)
         {
@@ -197,62 +223,159 @@ namespace Imago
         }
 
         // разлив расстояний по узлам метро от уже посчитанных
-        static void Flood(int mask)
+        static void Flood(Field f)
         {
-            float[] u = ud[mask];
-            queue.Clear();
-            foreach (var s in seeds) if ((ub[s.Key] & mask) != 0 && s.Value < u[s.Key]) { u[s.Key] = s.Value; queue.Enqueue(s.Key); }
-            for (int guard = 0; queue.Count > 0 && guard < 60000; guard++)
+            float[] u = f.nextU;
+            int head = 0, n = 0, cap = line.Length;
+            for (int i = 0; i < seeds.Count; i++)
             {
-                int k = queue.Dequeue();
-                float v = u[k];
+                KeyValuePair<int, float> s = seeds[i];
+                if ((ub[s.Key] & f.mask) == 0 || s.Value >= u[s.Key]) continue;
+                u[s.Key] = s.Value;
+                if (n == cap) { Longer(head); head = 0; cap = line.Length; }
+                line[(head + n++) % cap] = s.Key;
+            }
+            for (int guard = 0; n > 0 && guard < 60000; guard++)
+            {
+                int k = line[head], a = k * 8;
+                if (++head == cap) head = 0;
+                n--;
+                float v = u[k], y = uy[k];
                 for (int e = 0; e < 8; e++)
                 {
-                    int t = nb[k * 8 + e];
-                    if (t < 0 || (ub[t] & mask) == 0) continue;
-                    float w = v + Cost(e) + (Mathf.Abs(uy[t] - uy[k]) > 0.9f ? 1.2f : 0f);
-                    if (w < u[t]) { u[t] = w; queue.Enqueue(t); }
+                    int t = nb[a + e];
+                    if (t < 0 || (ub[t] & f.mask) == 0) continue;
+                    float dy = uy[t] - y, w = v + price[e] + (dy > 0.9f || dy < -0.9f ? 1.2f : 0f);
+                    if (w >= u[t]) continue;
+                    u[t] = w;
+                    if (n == cap) { Longer(head); head = 0; cap = line.Length; }
+                    int z = head + n++;
+                    line[z >= cap ? z - cap : z] = t;
                 }
             }
         }
 
-        // оба слоя: герой наверху — сначала улица, потом вниз по лестнице; герой в метро — наоборот
-        static void BuildAll(Field f, Vector3 target)
+        // очередь полна: вдвое длиннее, начало — в начало
+        static void Longer(int head)
         {
-            f.hero = -1;
-            if (un == 0) { Build(f, target, null); return; }
-            float[] u = ud[f.mask];
-            for (int i = 0; i < un; i++) u[i] = float.MaxValue;
+            var q = new int[line.Length * 2];
+            System.Array.Copy(line, head, q, 0, line.Length - head);
+            System.Array.Copy(line, 0, q, line.Length - head, head);
+            line = q;
+        }
+
+        // Оба слоя: герой наверху — сначала улица, потом вниз по лестнице; герой в метро — наоборот. Начало расчёта; улицу дальше считает Step по частям.
+        static void Begin(Field f, Vector3 target)
+        {
+            busy = f;
+            f.nextHero = -1;
+            System.Array.Copy(empty, f.nextDist, empty.Length);
+            for (int i = 0; i < 4; i++) pileN[i] = 0;
+            lap = waiting = seedAt = 0;                      // seeds — откуда считать: клетки у героя или выходы лестниц, по возрастанию
             seeds.Clear();
-            int k = f.hero = UnderAt(target, f.mask);
+            if (un > 0)
+            {
+                System.Array.Copy(emptyU, f.nextU, un);
+                f.nextHero = UnderAt(target, f.mask);
+            }
+            int k = f.nextHero;
             if (k < 0)
             {
-                Build(f, target, null);
-                foreach (int e in doors)
-                    for (int q = 0; q < 8; q++)
-                    {
-                        if ((uup[e] >> q & 1) == 0) continue;
-                        float v = f.dist[(uj[e] + DJ[q]) * N + ui[e] + DI[q]];
-                        if (v < float.MaxValue) seeds.Add(new KeyValuePair<int, float>(e, v + Cost(q)));
-                    }
-                Flood(f.mask);
+                // источник: клетка героя или ближайшие проходимые вокруг (герой стоит на постаменте — враги собираются под ним)
+                int ci = CellI(target.x), cj = CellJ(target.z);
+                bool ok = false;
+                for (int rr = 0; rr <= 8 && !ok; rr++)
+                    for (int dj = -rr; dj <= rr; dj++)
+                        for (int di = -rr; di <= rr; di++)
+                        {
+                            if (Mathf.Abs(di) != rr && Mathf.Abs(dj) != rr) continue;
+                            if (!Cross(ci + di, cj + dj, f.mask)) continue;
+                            seeds.Add(new KeyValuePair<int, float>((cj + dj) * N + ci + di, Mathf.Sqrt(di * di + dj * dj) * Cell));
+                            ok = true;
+                        }
+                seeds.Sort(Nearer);
                 return;
             }
             seeds.Add(new KeyValuePair<int, float>(k, 0f));
             if ((ub[k] & f.mask) == 0) for (int e = 0; e < 8; e++) { int t = nb[k * 8 + e]; if (t < 0) continue; seeds.Add(new KeyValuePair<int, float>(t, 1f)); for (int g2 = 0; g2 < 8; g2++) { int t2 = nb[t * 8 + g2]; if (t2 >= 0) seeds.Add(new KeyValuePair<int, float>(t2, 2f)); } }
-            Flood(f.mask);
+            Flood(f);
             seeds.Clear();
             foreach (int e in doors)
             {
-                if (u[e] == float.MaxValue) continue;
+                if (f.nextU[e] == float.MaxValue) continue;
                 for (int q = 0; q < 8; q++)
                 {
                     if ((uup[e] >> q & 1) == 0) continue;
                     int c = (uj[e] + DJ[q]) * N + ui[e] + DI[q];
-                    if ((g[c] & f.mask) != 0) seeds.Add(new KeyValuePair<int, float>(c, u[e] + Cost(q)));
+                    if ((g[c] & f.mask) != 0) seeds.Add(new KeyValuePair<int, float>(c, f.nextU[e] + price[q]));
                 }
             }
-            Build(f, target, seeds);
+            seeds.Sort(Nearer);
+        }
+
+        static readonly System.Comparison<KeyValuePair<int, float>> Nearer = (a, b) => a.Value.CompareTo(b.Value);
+
+        static void Drop(Field f, int idx, float d)
+        {
+            if (d >= f.nextDist[idx]) return;
+            f.nextDist[idx] = d;
+            int b = (int)(d / Cell) & 3, n = pileN[b];
+            int[] p = pile[b];
+            if (n == p.Length) { System.Array.Resize(ref p, n * 2); pile[b] = p; }
+            p[n] = idx; pileN[b] = n + 1;
+            waiting++;
+        }
+
+        // Улица: не больше budget клеток за раз. true — поле готово.
+        static bool Step(Field f, int budget)
+        {
+            float[] dist = f.nextDist;
+            byte[] way = f.way;
+            while (true)
+            {
+                bool more = seedAt < seeds.Count;
+                if (waiting == 0)
+                {
+                    if (!more) break;
+                    lap = Mathf.Max(lap, (int)(seeds[seedAt].Value / Cell));      // пусто до следующей лестницы
+                }
+                while (more && (int)(seeds[seedAt].Value / Cell) <= lap) { Drop(f, seeds[seedAt].Key, seeds[seedAt].Value); more = ++seedAt < seeds.Count; }
+                int b = lap & 3;
+                while (pileN[b] > 0)
+                {
+                    int n = --pileN[b], idx = pile[b][n];
+                    waiting--;
+                    float k = dist[idx];
+                    if ((int)(k / Cell) != lap) continue;          // клетку уже прошли с меньшим числом
+                    int w = way[idx];
+                    for (int e = 0; w != 0; e++, w >>= 1)
+                    {
+                        if ((w & 1) == 0) continue;
+                        float d = k + price[e];
+                        int t = idx + off[e];
+                        if (d < dist[t]) Drop(f, t, d);
+                    }
+                    if (--budget <= 0) return false;
+                }
+                lap++;
+            }
+            // улица готова: теперь вниз по лестницам, если герой наверху
+            if (un > 0 && f.nextHero < 0)
+            {
+                seeds.Clear();
+                foreach (int e in doors)
+                    for (int q = 0; q < 8; q++)
+                    {
+                        if ((uup[e] >> q & 1) == 0) continue;
+                        float v = dist[(uj[e] + DJ[q]) * N + ui[e] + DI[q]];
+                        if (v < float.MaxValue) seeds.Add(new KeyValuePair<int, float>(e, v + price[q]));
+                    }
+                Flood(f);
+            }
+            float[] x = f.dist; f.dist = f.nextDist; f.nextDist = x;
+            x = f.u; f.u = f.nextU; f.nextU = x;
+            f.hero = f.nextHero; f.valid = true;
+            return true;
         }
 
         /// <summary>Есть ли у врага дорога до героя (по улице и лестницам).</summary>
@@ -262,7 +385,7 @@ namespace Imago
             Field f = FieldOf(mask);
             if (!f.valid) return true;
             int i = CellI(p.x), j = CellJ(p.z), k = On(p, mask);
-            if (k >= 0) return ud[f.mask][k] < float.MaxValue;
+            if (k >= 0) return f.u[k] < float.MaxValue;
             for (int dj = -1; dj <= 1; dj++) for (int di = -1; di <= 1; di++) if (Walk(i + di, j + dj, mask) && f.dist[(j + dj) * N + i + di] < float.MaxValue) return true;
             return false;
         }
@@ -291,7 +414,7 @@ namespace Imago
             Vector3 res = l > 0.001f ? direct / l : Vector3.zero;
             Field f = FieldOf(mask);
             if (!f.valid || (Mathf.Abs(target.y - from.y) < 1.4f && LineUnder(from, target, mask))) return res;
-            float[] u = ud[f.mask], d = f.dist;
+            float[] u = f.u, d = f.dist;
             int I = CellI(from.x), J = CellJ(from.z), k = On(from, mask), c = k < 0 ? J * N + I : -1;
             if (k < 0 && !Walk(I, J, mask)) return res;
             Vector3 aim = from;
@@ -383,98 +506,22 @@ namespace Imago
             return fields[0];
         }
 
-        /// <summary>Каждые 0.1 с пересчитывает одно из трёх полей (каждое — раз в 0.3 с).</summary>
+        /// <summary>Каждые 0,1 с начинает пересчёт одного из трёх полей (каждое — раз в 0,3 с) и считает его частями, по кадрам.</summary>
         public static void Tick(Vector3 target, float dt)
         {
             if (!Loaded) return;
             timer -= dt;
             goal = target;
+            if (busy != null)
+            {
+                if (!Step(busy, timer <= 0f ? int.MaxValue : PerFrame)) return;      // пора начинать следующее — это доделываем разом
+                busy = null;
+            }
             if (timer > 0f) return;
             timer = 0.1f;
-            BuildAll(fields[nextField], target);
+            Begin(fields[nextField], target);
             nextField = (nextField + 1) % fields.Length;
-        }
-
-
-        static void Push(int idx, float key)
-        {
-            if (heapN >= heapIdx.Length) return;
-            int i = heapN++;
-            heapIdx[i] = idx; heapKey[i] = key;
-            while (i > 0)
-            {
-                int p = (i - 1) >> 1;
-                if (heapKey[p] <= heapKey[i]) break;
-                int ti = heapIdx[p]; heapIdx[p] = heapIdx[i]; heapIdx[i] = ti;
-                float tk = heapKey[p]; heapKey[p] = heapKey[i]; heapKey[i] = tk;
-                i = p;
-            }
-        }
-
-        static int Pop(out float key)
-        {
-            int top = heapIdx[0]; key = heapKey[0];
-            heapN--;
-            if (heapN > 0)
-            {
-                heapIdx[0] = heapIdx[heapN]; heapKey[0] = heapKey[heapN];
-                int i = 0;
-                while (true)
-                {
-                    int l = i * 2 + 1, r = l + 1, m = i;
-                    if (l < heapN && heapKey[l] < heapKey[m]) m = l;
-                    if (r < heapN && heapKey[r] < heapKey[m]) m = r;
-                    if (m == i) break;
-                    int ti = heapIdx[m]; heapIdx[m] = heapIdx[i]; heapIdx[i] = ti;
-                    float tk = heapKey[m]; heapKey[m] = heapKey[i]; heapKey[i] = tk;
-                    i = m;
-                }
-            }
-            return top;
-        }
-
-        // from — откуда считать, если герой в метро: выходы лестниц и сколько от них до героя
-        static void Build(Field f, Vector3 target, List<KeyValuePair<int, float>> from)
-        {
-            float[] dist = f.dist;
-            int mask = f.mask;
-            for (int i = 0; i < dist.Length; i++) dist[i] = float.MaxValue;
-            heapN = 0;
-            // источник: клетка героя или ближайшие проходимые вокруг (герой стоит на постаменте — враги собираются под ним)
-            int ci = CellI(target.x), cj = CellJ(target.z);
-            bool seeded = from != null;
-            if (from != null) foreach (var s in from) if (s.Value < dist[s.Key]) { dist[s.Key] = s.Value; Push(s.Key, s.Value); }
-            for (int rr = 0; rr <= 8 && !seeded; rr++)
-                for (int dj = -rr; dj <= rr; dj++)
-                    for (int di = -rr; di <= rr; di++)
-                    {
-                        if (Mathf.Abs(di) != rr && Mathf.Abs(dj) != rr) continue;
-                        int i = ci + di, j = cj + dj;
-                        if (!Walk(i, j, mask)) continue;
-                        float d0 = Mathf.Sqrt(di * di + dj * dj) * Cell;
-                        int idx = j * N + i;
-                        if (d0 < dist[idx]) { dist[idx] = d0; Push(idx, d0); seeded = true; }
-                    }
-            const float D = 1.41421356f;
-            while (heapN > 0)
-            {
-                float k;
-                int idx = Pop(out k);
-                if (k > dist[idx]) continue;
-                int i = idx % N, j = idx / N;
-                for (int dj = -1; dj <= 1; dj++)
-                    for (int di = -1; di <= 1; di++)
-                    {
-                        if (di == 0 && dj == 0) continue;
-                        int ni = i + di, nj = j + dj;
-                        if (!Walk(ni, nj, mask)) continue;
-                        if (di != 0 && dj != 0 && (!Walk(i + di, j, mask) || !Walk(i, j + dj, mask))) continue;   // углы не срезаем
-                        float nd = k + (di != 0 && dj != 0 ? D : 1f) * Cell;
-                        int nidx = nj * N + ni;
-                        if (nd < dist[nidx]) { dist[nidx] = nd; Push(nidx, nd); }
-                    }
-            }
-            f.valid = true;
+            if (Step(busy, PerFrame)) busy = null;
         }
 
         /// <summary>

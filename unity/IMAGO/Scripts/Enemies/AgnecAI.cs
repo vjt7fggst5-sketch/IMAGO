@@ -303,6 +303,7 @@ namespace Imago
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = shardMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            Casters.Add(mr);
             held = go.transform;
             Vector3 g = rig.HandR.position; g.y = GroundY(g, transform.position.y);
             Fx.Puff(g + Vector3.up * 0.2f, 0.6f * scale, 2f * scale, new Color(0.5f, 0.45f, 0.4f, 0.7f), 0.8f, Vector3.up * 0.6f);
@@ -337,6 +338,7 @@ namespace Imago
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = shardMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            Casters.Add(mr);
             var pr = go.AddComponent<Projectile>();
             pr.velocity = v; pr.gravity = g; pr.radius = 0.35f * scale; pr.damage = giant ? 30f : 20f; pr.knock = 7f;
             pr.splash = 2.5f; pr.life = 6f; pr.shardsOnImpact = true;

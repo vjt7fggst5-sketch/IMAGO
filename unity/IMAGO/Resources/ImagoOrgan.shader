@@ -157,7 +157,9 @@ Shader "IMAGO/Organ"
                 float bl = smoothstep(0.56, 0.68, gn(i.o.xz * 2.4 + s * 1.7) * 0.55 + gn(i.o.yx * 4.6 + s) * 0.30 + gn(i.o.zy * 9.0 + s) * 0.15) * (m > 6.5 && m < 7.5 ? 0.25 : 0.72) * i.s.y;
                 c = lerp(c, float3(0.27, 0.010, 0.009), bl);      // кровь сверху
                 w = lerp(w, float3(1.25, 80.0, 0.06), bl * 0.8);
-                float nl = dot(n, _ImagoSun), sh = min(ImagoCity(p + n * 0.05), ImagoLiveSun(p + n * 0.03)), sun = max((nl + 0.30) / 1.30, 0.0) * sh, ao = 0.25 + 0.75 * va;
+                float nl = dot(n, _ImagoSun), sh = ImagoCity(p + n * 0.05);
+                if (sh > 0.0) sh = min(sh, ImagoLiveSun(p + n * 0.03));      // в тени дома живую тень не считаем
+                float sun = max((nl + 0.30) / 1.30, 0.0) * sh, ao = 0.25 + 0.75 * va;
                 float3 lv = ImagoLive(p, n), lit = lv + lerp(float3(0.40, 0.31, 0.28), float3(0.86, 0.86, 0.94), n.y * 0.5 + 0.5) * ao + _ImagoSunC * sun * (0.35 + 0.65 * va);
                 float bk = pow(max(dot(v, -_ImagoSun), 0.0), 3.0) * (1.0 - abs(dot(n, v))) * sh;
                 c = c * lit + float3(0.85, 0.12, 0.05) * w.z * bk * 0.9 * _ImagoSunC;      // тонкие края просвечивают на закате

@@ -225,6 +225,7 @@ namespace Imago
                     smr.sharedMaterial = mat;
                     smr.quality = SkinQuality.Bone4;
                     smr.shadowCastingMode = ShadowCastingMode.On;
+                    Casters.Add(smr);
                     smr.receiveShadows = true;
                     smr.updateWhenOffscreen = false;
                     smr.localBounds = new Bounds(Vector3.zero, boundsSize);
@@ -244,6 +245,7 @@ namespace Imago
                     var mr = go.AddComponent<MeshRenderer>();
                     mr.sharedMaterial = mat;
                     mr.shadowCastingMode = ShadowCastingMode.On;
+                    Casters.Add(mr);
                     mr.receiveShadows = true;
                     mr.enabled = mat != null;
                     rig.partObjects[part.name] = go.transform;

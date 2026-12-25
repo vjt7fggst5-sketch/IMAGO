@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -213,6 +214,39 @@ namespace Imago
             return new Color(table[Mathf.Clamp(t + o, 0, 255)], table[Mathf.Clamp(l + g, 0, 255)], table[Mathf.Clamp(t - o, 0, 255)], 1f);
         }
 
+        /// <summary>Угол стены в видеопамяти: 24 байта вместо 48. Место — те же 16 бит, что в файле (начало и шаг куска стоят у его предмета), номер лампы — четвёртым числом.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        struct Corner
+        {
+            public ushort x, y, z, lamp;
+            public sbyte nx, ny, nz, nw;
+            public ushort r, g, b, a;                    // свет — половинная точность
+            public ushort u, v;
+        }
+
+        static readonly VertexAttributeDescriptor[] CornerLayout =
+        {
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.UNorm16, 4),
+            new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.Float16, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.UNorm16, 2),
+        };
+
+        static Corner Make(int x, int y, int z, int u, int v, ushort[] half, int cy, int co, int cg, Vector3 n)
+        {
+            int l = (cy & 255) * 2, o = (sbyte)co * 2, g = (sbyte)cg * 2, t = l - g;
+            Corner c;
+            c.x = (ushort)x; c.y = (ushort)y; c.z = (ushort)z; c.lamp = 0;
+            c.nx = (sbyte)Mathf.RoundToInt(n.x * 127f); c.ny = (sbyte)Mathf.RoundToInt(n.y * 127f); c.nz = (sbyte)Mathf.RoundToInt(n.z * 127f); c.nw = 0;
+            c.r = half[Mathf.Clamp(t + o, 0, 255)]; c.g = half[Mathf.Clamp(l + g, 0, 255)]; c.b = half[Mathf.Clamp(t - o, 0, 255)]; c.a = 0x3C00;
+            c.u = (ushort)u; c.v = (ushort)v;
+            return c;
+        }
+
+        // два треугольника грани
+        static void Two3(int[] t, int o, int a) { t[o] = a; t[o + 1] = a + 1; t[o + 2] = a + 2; t[o + 3] = a; t[o + 4] = a + 2; t[o + 5] = a + 3; }
+        static void Two3(ushort[] t, int o, int a) { t[o] = (ushort)a; t[o + 1] = (ushort)(a + 1); t[o + 2] = (ushort)(a + 2); t[o + 3] = (ushort)a; t[o + 4] = (ushort)(a + 2); t[o + 5] = (ushort)(a + 3); }
+
         /// <summary>Строит сетку уровня и коллайдеры. Свет уже запечён в цвет вершин.</summary>
         public static bool Build(Transform parent, Material mat)
         {
@@ -272,6 +306,13 @@ namespace Imago
                     l.Add(f.quad[k]); l.Add(i + 1);
                 }
             }
+            var half = new ushort[256];
+            for (int k = 0; k < 256; k++) half[k] = Mathf.FloatToHalf(light[k]);
+            // рисунок в файле — 16 долей точки атласа; в шейдере: место = число из вершины × шаг, верх атласа — единица
+            float us = 1f / 16f / atlasW, vs = 1f / 16f / atlasH;
+            foreach (Material m in new[] { mat, Mats.WorldCut }) { m.SetTextureScale("_MainTex", new Vector2(65535f * us, -65535f * vs)); m.SetTextureOffset("_MainTex", new Vector2(0f, 1f)); }
+            const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+            var wet = new List<int>();
             int q0 = 0;
             for (int c = 0; c < chunks; c++)
             {
@@ -281,85 +322,114 @@ namespace Imago
                 float ox = System.BitConverter.ToSingle(raw, h + 8), oy = System.BitConverter.ToSingle(raw, h + 12), oz = System.BitConverter.ToSingle(raw, h + 16), sc = System.BitConverter.ToSingle(raw, h + 20);
                 int cell = System.BitConverter.ToInt16(raw, h + 24) * 4096 + System.BitConverter.ToInt16(raw, h + 26);
                 int nv = nq * 4;
-                var verts = new Vector3[nv];
-                var uvs = new Vector2[nv];
-                var cols = new Color[nv];
-                var norms = new Vector3[nv];
-                var tris = new int[nq * 6];
-                bool shiny = (flags & Gloss) != 0;
+                bool shiny = (flags & Gloss) != 0;         // краска и хром: свои гладкие нормали, обычные числа
+                Vector3[] verts = shiny ? new Vector3[nv] : null, norms = shiny ? new Vector3[nv] : null;
+                Vector2[] uvs = shiny ? new Vector2[nv] : null;
+                Color[] cols = shiny ? new Color[nv] : null;
                 List<Vector4> paint = shiny ? new List<Vector4>(nv) : null;
-                bool road = false;                         // есть ли в куске асфальт: ему нужен второй материал — лужи
+                Corner[] corner = shiny ? null : new Corner[nv];
+                int lx = 65535, ly = 65535, lz = 65535, hx = 0, hy = 0, hz = 0;
+                wet.Clear();                               // где в куске асфальт: по нему вторым разом рисуются лужи
                 int px = 0, py = 0, pz = 0, tu = 0, tv = 0, cy = 0, co = 0, cg = 0;
                 for (int q = 0; q < nq; q++)
                 {
-                    int i = start + q, a = q * 4, t = q * 6;
+                    int i = start + q, a = q * 4;
                     px = (px + Two(raw, P[0], total * 3, i)) & 65535; py = (py + Two(raw, P[0], total * 3, total + i)) & 65535; pz = (pz + Two(raw, P[0], total * 3, total * 2 + i)) & 65535;
                     int x1 = Two(raw, P[1], total * 3, i), y1 = Two(raw, P[1], total * 3, total + i), z1 = Two(raw, P[1], total * 3, total * 2 + i);
                     int x3 = Two(raw, P[2], total * 3, i), y3 = Two(raw, P[2], total * 3, total + i), z3 = Two(raw, P[2], total * 3, total * 2 + i);
-                    int x2 = Two(raw, P[3], total * 3, i), y2 = Two(raw, P[3], total * 3, total + i), z2 = Two(raw, P[3], total * 3, total * 2 + i);
-                    verts[a] = At(ox, oy, oz, sc, px, py, pz);
-                    verts[a + 1] = At(ox, oy, oz, sc, px + x1, py + y1, pz + z1);
-                    verts[a + 2] = At(ox, oy, oz, sc, px + x1 + x3 + x2, py + y1 + y3 + y2, pz + z1 + z3 + z2);
-                    verts[a + 3] = At(ox, oy, oz, sc, px + x3, py + y3, pz + z3);
+                    int x2 = x1 + x3 + Two(raw, P[3], total * 3, i), y2 = y1 + y3 + Two(raw, P[3], total * 3, total + i), z2 = z1 + z3 + Two(raw, P[3], total * 3, total * 2 + i);
+                    x1 = (px + x1) & 65535; y1 = (py + y1) & 65535; z1 = (pz + z1) & 65535;
+                    x2 = (px + x2) & 65535; y2 = (py + y2) & 65535; z2 = (pz + z2) & 65535;
+                    x3 = (px + x3) & 65535; y3 = (py + y3) & 65535; z3 = (pz + z3) & 65535;
 
                     tu = (tu + Two(raw, U[0], total * 2, i)) & 65535; tv = (tv + Two(raw, U[0], total * 2, total + i)) & 65535;
-                    int u1 = Two(raw, U[1], total * 2, i), v1 = Two(raw, U[1], total * 2, total + i), u3 = Two(raw, U[2], total * 2, i), v3 = Two(raw, U[2], total * 2, total + i), u2 = Two(raw, U[3], total * 2, i), v2 = Two(raw, U[3], total * 2, total + i);
-                    float us = 1f / 16f / atlasW, vs = 1f / 16f / atlasH;
-                    uvs[a] = new Vector2(tu * us, 1f - tv * vs); uvs[a + 1] = new Vector2((tu + u1) * us, 1f - (tv + v1) * vs);
-                    uvs[a + 2] = new Vector2((tu + u1 + u3 + u2) * us, 1f - (tv + v1 + v3 + v2) * vs); uvs[a + 3] = new Vector2((tu + u3) * us, 1f - (tv + v3) * vs);
+                    int u1 = Two(raw, U[1], total * 2, i), v1 = Two(raw, U[1], total * 2, total + i), u3 = Two(raw, U[2], total * 2, i), v3 = Two(raw, U[2], total * 2, total + i);
+                    int u2 = tu + u1 + u3 + Two(raw, U[3], total * 2, i), v2 = tv + v1 + v3 + Two(raw, U[3], total * 2, total + i);
+                    u1 += tu; v1 += tv; u3 += tu; v3 += tv;
 
                     // цвет света: яркость и два цветовых отклонения
                     cy = (cy + raw[K[0] + i]) & 255; co = (sbyte)(co + raw[K[0] + total + i]); cg = (sbyte)(cg + raw[K[0] + total * 2 + i]);
-                    int l1 = raw[K[1] + i], o1 = raw[K[1] + total + i], g1 = raw[K[1] + total * 2 + i], l3 = raw[K[2] + i], o3 = raw[K[2] + total + i], g3 = raw[K[2] + total * 2 + i];
-                    int l2 = raw[K[3] + i], o2 = raw[K[3] + total + i], g2 = raw[K[3] + total * 2 + i];
-                    cols[a] = Light(light, cy, co, cg); cols[a + 1] = Light(light, cy + l1, co + o1, cg + g1);
-                    cols[a + 2] = Light(light, cy + l1 + l3 + l2, co + o1 + o3 + o2, cg + g1 + g3 + g2); cols[a + 3] = Light(light, cy + l3, co + o3, cg + g3);
+                    int l1 = cy + raw[K[1] + i], o1 = co + raw[K[1] + total + i], g1 = cg + raw[K[1] + total * 2 + i], l3 = cy + raw[K[2] + i], o3 = co + raw[K[2] + total + i], g3 = cg + raw[K[2] + total * 2 + i];
+                    int l2 = l1 + l3 - cy + raw[K[3] + i], o2 = o1 + o3 - co + raw[K[3] + total + i], g2 = g1 + g3 - cg + raw[K[3] + total * 2 + i];
 
-                    Vector3 n = Vector3.Cross(verts[a + 1] - verts[a], verts[a + 3] - verts[a]);
-                    if (n.sqrMagnitude < 1e-12f) n = Vector3.Cross(verts[a + 1] - verts[a], verts[a + 2] - verts[a]);
-                    n = n.normalized;
-                    if (n.y > 0.94f && uvs[a].y > 0.9f && uvs[a].x < 0.375f) road = true;
-                    norms[a] = n; norms[a + 1] = n; norms[a + 2] = n; norms[a + 3] = n;
                     if (shiny)
                     {
+                        verts[a] = At(ox, oy, oz, sc, px, py, pz); verts[a + 1] = At(ox, oy, oz, sc, x1, y1, z1); verts[a + 2] = At(ox, oy, oz, sc, x2, y2, z2); verts[a + 3] = At(ox, oy, oz, sc, x3, y3, z3);
+                        uvs[a] = new Vector2(tu * us, 1f - tv * vs); uvs[a + 1] = new Vector2(u1 * us, 1f - v1 * vs); uvs[a + 2] = new Vector2(u2 * us, 1f - v2 * vs); uvs[a + 3] = new Vector2(u3 * us, 1f - v3 * vs);
+                        cols[a] = Light(light, cy, co, cg); cols[a + 1] = Light(light, l1, o1, g1); cols[a + 2] = Light(light, l2, o2, g2); cols[a + 3] = Light(light, l3, o3, g3);
                         var tint = new Vector4(raw[gtint + gi] / 127.5f, raw[gtint + gn + gi] / 127.5f, raw[gtint + 2 * gn + gi] / 127.5f, raw[gmat + gi]);
                         for (int k = 0; k < 4; k++) { norms[a + k] = Octa(System.BitConverter.ToInt16(raw, gnorm + (k * 2 * gn + gi) * 2) / 32767f, System.BitConverter.ToInt16(raw, gnorm + ((k * 2 + 1) * gn + gi) * 2) / 32767f); paint.Add(tint); }
                         gi++;
+                        continue;
                     }
-                    tris[t] = a; tris[t + 1] = a + 1; tris[t + 2] = a + 2;
-                    tris[t + 3] = a; tris[t + 4] = a + 2; tris[t + 5] = a + 3;
+                    Vector3 e1 = new Vector3(x1 - px, y1 - py, z1 - pz), e3 = new Vector3(x3 - px, y3 - py, z3 - pz), n = Vector3.Cross(e1, e3);      // шаг у всех осей один — направление верное и в числах файла
+                    if (n.sqrMagnitude * sc * sc * sc * sc < 1e-12f) n = Vector3.Cross(e1, new Vector3(x2 - px, y2 - py, z2 - pz));
+                    float nl = n.magnitude;
+                    n = nl > 1e-9f ? n / nl : Vector3.zero;
+                    if (n.y > 0.94f && 1f - tv * vs > 0.9f && tu * us < 0.375f) wet.Add(a);
+                    corner[a] = Make(px, py, pz, tu, tv, half, cy, co, cg, n); corner[a + 1] = Make(x1, y1, z1, u1, v1, half, l1, o1, g1, n);
+                    corner[a + 2] = Make(x2, y2, z2, u2, v2, half, l2, o2, g2, n); corner[a + 3] = Make(x3, y3, z3, u3, v3, half, l3, o3, g3, n);
+                    lx = Mathf.Min(lx, Mathf.Min(Mathf.Min(px, x1), Mathf.Min(x2, x3))); ly = Mathf.Min(ly, Mathf.Min(Mathf.Min(py, y1), Mathf.Min(y2, y3))); lz = Mathf.Min(lz, Mathf.Min(Mathf.Min(pz, z1), Mathf.Min(z2, z3)));
+                    hx = Mathf.Max(hx, Mathf.Max(Mathf.Max(px, x1), Mathf.Max(x2, x3))); hy = Mathf.Max(hy, Mathf.Max(Mathf.Max(py, y1), Mathf.Max(y2, y3))); hz = Mathf.Max(hz, Mathf.Max(Mathf.Max(pz, z1), Mathf.Max(z2, z3)));
                 }
+                bool puddles = wet.Count > 0 && (flags & 16) == 0;
+                int ni = (nq + (puddles ? wet.Count : 0)) * 6;
                 var mesh = new Mesh { name = "IMAGO_Arena_" + c };
-                mesh.indexFormat = nv > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.vertices = verts;
-                mesh.normals = norms;
-                mesh.uv = uvs;
-                mesh.colors = cols;
-                if (shiny) mesh.SetUVs(1, paint);
-                List<int> lamps;
-                if (!shiny && lit.TryGetValue(c, out lamps))
-                {
-                    var lamp = new Vector2[nv];
-                    for (int k = 0; k < lamps.Count; k += 2) for (int j = 0; j < 4; j++) lamp[lamps[k] * 4 + j] = new Vector2(lamps[k + 1], 0f);
-                    mesh.uv2 = lamp;
-                }
-                mesh.triangles = tris;
-                mesh.RecalculateBounds();
-                Bounds bounds = mesh.bounds;
-                mesh.UploadMeshData(true);                 // копия в обычной памяти не нужна
-
                 var go = new GameObject("Chunk_" + c);
                 go.transform.SetParent(geo, false);
-                go.isStatic = true;
+                Bounds bounds;
+                if (shiny)
+                {
+                    mesh.indexFormat = nv > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+                    mesh.vertices = verts; mesh.normals = norms; mesh.uv = uvs; mesh.colors = cols; mesh.SetUVs(1, paint);
+                    var tris = new int[nq * 6];
+                    for (int q = 0; q < nq; q++) Two3(tris, q * 6, q * 4);
+                    mesh.triangles = tris;
+                    mesh.RecalculateBounds();
+                    bounds = mesh.bounds;
+                }
+                else
+                {
+                    List<int> lamps;
+                    if (lit.TryGetValue(c, out lamps)) for (int k = 0; k < lamps.Count; k += 2) for (int j = 0; j < 4; j++) corner[lamps[k] * 4 + j].lamp = (ushort)lamps[k + 1];
+                    float full = sc * 65535f;
+                    go.transform.localPosition = new Vector3(ox, oy, oz);
+                    go.transform.localScale = new Vector3(full, full, full);
+                    var lo = new Vector3(lx, ly, lz) / 65535f; var hi = new Vector3(hx, hy, hz) / 65535f;
+                    var box = new Bounds((lo + hi) * 0.5f, hi - lo);
+                    mesh.SetVertexBufferParams(nv, CornerLayout);
+                    mesh.SetVertexBufferData(corner, 0, 0, nv, 0, quiet);
+                    if (nv > 65535)
+                    {
+                        var ix = new int[ni];
+                        for (int q = 0; q < nq; q++) Two3(ix, q * 6, q * 4);
+                        if (puddles) for (int q = 0; q < wet.Count; q++) Two3(ix, (nq + q) * 6, wet[q]);
+                        mesh.SetIndexBufferParams(ni, IndexFormat.UInt32); mesh.SetIndexBufferData(ix, 0, 0, ni, quiet);
+                    }
+                    else
+                    {
+                        var ix = new ushort[ni];
+                        for (int q = 0; q < nq; q++) Two3(ix, q * 6, q * 4);
+                        if (puddles) for (int q = 0; q < wet.Count; q++) Two3(ix, (nq + q) * 6, wet[q]);
+                        mesh.SetIndexBufferParams(ni, IndexFormat.UInt16); mesh.SetIndexBufferData(ix, 0, 0, ni, quiet);
+                    }
+                    mesh.subMeshCount = puddles ? 2 : 1;
+                    mesh.SetSubMesh(0, new SubMeshDescriptor(0, nq * 6) { firstVertex = 0, vertexCount = nv, bounds = box }, quiet);
+                    if (puddles) mesh.SetSubMesh(1, new SubMeshDescriptor(nq * 6, wet.Count * 6) { firstVertex = 0, vertexCount = nv, bounds = box }, quiet);
+                    mesh.bounds = box;
+                    bounds = new Bounds(new Vector3(ox, oy, oz) + box.center * full, box.size * full);
+                }
+                mesh.UploadMeshData(true);                 // копия в обычной памяти не нужна
+
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = shiny ? Mats.Gloss : (flags & 16) != 0 ? Mats.WorldCut : mat;      // 16 — решётки со сквозными дырами
-                if (road && (flags & 16) == 0) mr.sharedMaterials = new[] { mat, Mats.Puddle };
+                if (puddles) mr.sharedMaterials = new[] { mat, Mats.Puddle };
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 mr.receiveShadows = true;                  // тени врагов; сами дома теней не бросают — их свет запечён
                 mr.lightProbeUsage = LightProbeUsage.Off;
                 mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                if ((flags & 12) != 0) lod.Add(cell, mr, bounds, (flags & 4) != 0);
+                if ((flags & 2) == 0) lod.Add(cell, (flags & 12) != 0, mr, bounds, (flags & 4) != 0);      // 2 — башни за краем карты, видны всегда
                 QuadCount += nq; ChunkCount++;
             }
 

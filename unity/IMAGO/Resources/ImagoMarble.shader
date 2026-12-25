@@ -110,7 +110,8 @@ Shader "IMAGO/Marble"
                     tone = lerp(tone, 0.94, 0.30) * (0.88 + 0.14 * a * close + 0.10 * a2);
                 }
                 float3 base = Stone(tone);
-                float d = dot(n, _ImagoSun), sd = min(ImagoCity(p + n * 0.05), ImagoLiveSun(p + n * 0.03)), up = n.y * 0.5 + 0.5, high = saturate((p.y - _Floor) / 0.9);
+                float d = dot(n, _ImagoSun), sd = ImagoCity(p + n * 0.05), up = n.y * 0.5 + 0.5, high = saturate((p.y - _Floor) / 0.9);
+                if (sd > 0.0) sd = min(sd, ImagoLiveSun(p + n * 0.03));      // в тени дома живую тень не считаем
                 float ao = i.uv.w * lerp(0.50, 1.0, smoothstep(0.0, 0.55, high)) * lerp(0.86, 1.0, high), dif = max(d, 0.0);
                 float3 amb = (rough > 0.5 ? lerp(float3(0.40, 0.385, 0.39), float3(0.80, 0.80, 0.83), up) : lerp(float3(0.42, 0.40, 0.42), float3(0.76, 0.79, 0.88), up)) * ao, l = ImagoLive(p, n);
                 float3 c = base * (amb + _ImagoSunC * dif * sd * 0.60 + l * lerp(0.75, 1.0, ao));

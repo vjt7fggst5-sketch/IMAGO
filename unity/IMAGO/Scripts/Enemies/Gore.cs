@@ -189,6 +189,7 @@ namespace Imago
             go.AddComponent<MeshFilter>().sharedMesh = I.lumps[(int)Bit.Stone][Random.Range(0, Shapes)];
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = I.lumpMats[(int)Bit.Stone]; r.shadowCastingMode = ShadowCastingMode.On;
+            Casters.Add(r);
         }
 
         // гранёный кусок: многогранник, помятый по зерну; у каждой грани своя нормаль

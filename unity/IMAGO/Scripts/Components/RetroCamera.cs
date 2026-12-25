@@ -49,6 +49,7 @@ namespace Imago
         void Awake()
         {
             I = this;
+            useGUILayout = false;                                // раскладка GUI не нужна: рисуем сами
             cam = GetComponent<Camera>();
             var go = new GameObject("Screen Camera");
             go.transform.SetParent(transform.parent, false);
@@ -59,6 +60,9 @@ namespace Imago
             screenCam.depth = cam.depth + 10f;
             screenCam.allowHDR = false;
             screenCam.allowMSAA = false;
+            screenCam.useOcclusionCulling = false;
+            UniversalAdditionalCameraData sd = screenCam.GetUniversalAdditionalCameraData();      // она ничего не рисует: пусть URP не готовит ей ни теней, ни копий кадра
+            if (sd != null) { sd.requiresColorTexture = false; sd.requiresDepthTexture = false; sd.renderShadows = false; sd.renderPostProcessing = false; sd.volumeLayerMask = 0; }
 
             Shader sh = Shader.Find("IMAGO/Post");
             if (sh != null && sh.isSupported) post = new Material(sh) { name = "IMAGO_Post" };

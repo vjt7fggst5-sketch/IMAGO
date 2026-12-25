@@ -178,6 +178,7 @@ namespace Imago
             Shader sh = Shader.Find("IMAGO/Hero");
             if (sh == null) { Debug.LogError("IMAGO: не найден шейдер IMAGO/Hero"); sh = ImagoModel.MarbleShader(); }
             var m = new Material(sh) { name = name };
+            if (firstPerson) m.renderQueue = 1990;               // руки ближе всего — рисуются первыми
             m.SetTexture("_MainTex", tex);
             m.SetColor("_Color", Color.white);
             m.SetFloat("_RealtimeLight", 1f); m.SetFloat("_LightMix", 0.5f); m.SetFloat("_FlatLevel", 0.78f);

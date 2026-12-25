@@ -130,7 +130,7 @@ namespace Imago
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 int fl = raw[aFl + s];
-                if (fl != 0 && lod != null) lod.Add(S(aG, s) * 4096 + S(aG, s + n), mr, b, (fl & 4) != 0);
+                if (lod != null) lod.Add(S(aG, s) * 4096 + S(aG, s + n), (fl & 12) != 0, mr, b, (fl & 4) != 0);
                 s = e;
             }
             raw = null;

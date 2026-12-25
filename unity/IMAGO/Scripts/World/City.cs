@@ -625,6 +625,10 @@ namespace Imago
             MageWall.RebuildBoxes();
         }
 
+        /// <summary>Прогрев (Warm.cs): один осколок под землёй, чтобы шейдер был готов до первого разбитого окна.</summary>
+        public static void Warm(Vector3 p) { Vector3 land; if (I != null && I.shards != null) I.shards.Put(p, Vector3.zero, 0.05f, out land); }
+        public static void WarmDone() { if (I != null && I.shards != null) I.shards.Clear(); }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -710,7 +714,7 @@ namespace Imago
             float time = Time.time;
             foreach (Barrel b in barrels)
             {
-                if (!b.live || n >= at.Length) continue;
+                if (!b.live || n >= at.Length || (ArenaData.Lod != null && !ArenaData.Lod.Sees(b.p))) continue;      // за домами — не рисуем
                 if (b.sun < 0f) b.sun = Physics.Raycast(b.p + Vector3.up * 1.15f, Palette.ToSun, 150f, Layers.WorldMask, QueryTriggerInteraction.Ignore) ? 0f : 1f;
                 Quaternion r = Quaternion.Euler(0f, b.yaw, 0f);
                 at[n] = Matrix4x4.TRS(b.p + r * Vector3.right * (b.fuse > 0f ? 0.012f * Mathf.Sin(time * 90f + b.i) : 0f), r, Vector3.one);

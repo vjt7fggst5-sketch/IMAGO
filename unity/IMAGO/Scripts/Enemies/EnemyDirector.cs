@@ -234,13 +234,12 @@ namespace Imago
                 if (e is PawnAI) nP++; else if (e is AgnecAI) nA++; else if (e is MageAI) nM++; else if (e is ArcherAI) nL++; else if (e is HiveMind) nH++;
                 if (e.boss && e.alerted) boss = e;
             }
-            string txt = Lang.T("Послушники") + " " + nP + "   " + Lang.T("Агнцы") + " " + nA + "   " + Lang.T("Маги") + " " + nM + "   " + Lang.T("Лучники") + " " + nL + (nH > 0 ? "   " + Lang.T("Пастырь") : "") +
-                         "\n" + Lang.T("F5 — заново") + "   F6 — " + Lang.T(Enemy.Paused ? "<b>ИИ стоит</b>" : "пауза ИИ") + "   " + Lang.T("F7 — бессмертие   F8 — убить всех") +
-                         "";
             var r = new Rect(16f, Screen.height * 0.40f, Screen.width - 32f, Screen.height * 0.31f);
             Color old = GUI.color;
             if (ImagoArena.Help)
             {
+                string txt = Lang.T("Послушники") + " " + nP + "   " + Lang.T("Агнцы") + " " + nA + "   " + Lang.T("Маги") + " " + nM + "   " + Lang.T("Лучники") + " " + nL + (nH > 0 ? "   " + Lang.T("Пастырь") : "") +
+                             "\n" + Lang.T("F5 — заново") + "   F6 — " + Lang.T(Enemy.Paused ? "<b>ИИ стоит</b>" : "пауза ИИ") + "   " + Lang.T("F7 — бессмертие   F8 — убить всех");
                 GUI.color = Ink.Gui(new Color(0f, 0f, 0f, 0.85f));
                 GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), txt, style);
                 GUI.color = old;

@@ -196,8 +196,12 @@ namespace Imago
             Shader.SetGlobalVector(ShK, new Vector4(SunMap() ? 1f : 0f, RealShadows ? 1f : 0f, q["shdark"], 0f));
 
             int fps = cap > 0 ? cap : Mathf.RoundToInt(q["fps"]);
-            QualitySettings.vSyncCount = fps > 0 ? 0 : 1;
-            Application.targetFrameRate = fps > 0 ? fps : -1;
+            // 60 на экране в 120 Гц — показывать каждый кадр ровно два обновления экрана: без этого кадры идут неровно, и движение дёргается
+            double beats = fps > 0 ? Screen.currentResolution.refreshRateRatio.value / fps : 1.0;
+            int even = Mathf.RoundToInt((float)beats);
+            bool exact = even >= 1 && even <= 4 && Mathf.Abs((float)beats - even) < 0.05f;
+            QualitySettings.vSyncCount = exact ? even : 0;
+            Application.targetFrameRate = exact ? -1 : fps;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             if (Palette.Sun != null) { Palette.Sun.shadows = !RealShadows ? LightShadows.None : q["shsoft"] < 0.5f ? LightShadows.Hard : LightShadows.Soft; Palette.Sun.shadowStrength = 1f; }
             Pipeline(q);
@@ -212,6 +216,7 @@ namespace Imago
             Poke("renderScale", "m_RenderScale", 1f);
             Poke("supportsHDR", "m_SupportsHDR", true);
             Poke("opaqueDownsampling", "m_OpaqueDownsampling", 0);
+            Quiet();
             if (!RealShadows) return;
             Poke("supportsMainLightShadows", "m_MainLightShadowsSupported", true);
             Poke("mainLightShadowmapResolution", "m_MainLightShadowmapResolution", Mathf.RoundToInt(q["shq"]));
@@ -244,11 +249,35 @@ namespace Imago
             catch (Exception e) { Debug.LogWarning("IMAGO: настройка URP «" + prop + "» не далась, остаётся как в шаблоне. " + e.Message); }
         }
 
+        static readonly List<ScriptableRendererFeature> muted = new List<ScriptableRendererFeature>();
+
+        // В шаблоне Universal 3D включено своё затенение углов. Наши шейдеры его не читают — картинке оно ничего не даёт, а стоит дорого: ради него URP каждый кадр
+        // второй раз рисует весь город (глубина и нормали) и ещё считает сами углы. Углы у нас свои (IMAGO/Air). Выключаем на время игры.
+        static void Quiet()
+        {
+            if (muted.Count > 0) return;
+            try
+            {
+                FieldInfo f = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic);
+                ScriptableRendererData[] all = f != null ? (ScriptableRendererData[])f.GetValue(asset) : null;
+                if (all == null) return;
+                foreach (ScriptableRendererData d in all)
+                {
+                    if (d == null) continue;
+                    foreach (ScriptableRendererFeature x in d.rendererFeatures)
+                        if (x != null && x.isActive && x.GetType().Name == "ScreenSpaceAmbientOcclusion") { x.SetActive(false); muted.Add(x); }
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("IMAGO: затенение URP не выключилось, игра пойдёт медленнее. " + e.Message); }
+        }
+
         static object Fit(object v, Type t) { return t.IsEnum ? Enum.ToObject(t, v) : Convert.ChangeType(v, t); }
 
         /// <summary>Игра остановлена: вернуть настройкам URP то, что было.</summary>
         public static void Restore()
         {
+            foreach (ScriptableRendererFeature x in muted) if (x != null) x.SetActive(true);
+            muted.Clear();
             if (asset == null) return;
             const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             foreach (var w in was)
@@ -268,6 +297,10 @@ namespace Imago
 
         static Texture2D sun;
         static bool sunTried;
+        /// <summary>Городская карта солнца на месте; SunX, SunY — куда на ней падает точка мира.</summary>
+        public static bool HasSunMap { get { return sun != null; } }
+        public static Vector4 SunX { get; private set; }
+        public static Vector4 SunY { get; private set; }
 
         static bool SunMap()
         {
@@ -287,21 +320,27 @@ namespace Imago
             sun.Apply(false, true);
             Shader.SetGlobalTexture("_ImagoSunMap", sun);
             string[] names = { "_ImagoSunX", "_ImagoSunY", "_ImagoSunZ" };
-            for (int i = 0; i < 3; i++) Shader.SetGlobalVector(names[i], new Vector4(BitConverter.ToSingle(b, 8 + i * 16), BitConverter.ToSingle(b, 12 + i * 16), BitConverter.ToSingle(b, 16 + i * 16), BitConverter.ToSingle(b, 20 + i * 16)));
+            for (int i = 0; i < 3; i++)
+            {
+                var row = new Vector4(BitConverter.ToSingle(b, 8 + i * 16), BitConverter.ToSingle(b, 12 + i * 16), BitConverter.ToSingle(b, 16 + i * 16), BitConverter.ToSingle(b, 20 + i * 16));
+                Shader.SetGlobalVector(names[i], row);
+                if (i == 0) SunX = row; else if (i == 1) SunY = row;
+            }
             return true;
         }
 
         /// <summary>Игра запущена заново (в редакторе прошлые значения остаются в памяти).</summary>
-        public static void Forget() { sun = null; sunTried = false; asset = null; was.Clear(); }
+        public static void Forget() { sun = null; sunTried = false; asset = null; was.Clear(); muted.Clear(); }
 
         // ================================================================ держать плавность (makeHold в js/game/gfx.js)
 
         const float Floor = 0.6f;
-        static float sum, clock, t0, s0 = 1f, roof = 9f, roofT, sys, hz = 60f;
+        static float sum, clock, t0, s0 = 1f, roof = 9f, roofT, sys, hz = 60f, w1, w2, w3;      // w — три самых долгих кадра: случайная заминка не повод мутить картинку
         static int n, skip, good, k0;
         static bool down;
 
-        static void Put() { Apply(); skip = 6; sum = 0f; n = 0; }
+        static void Put() { Apply(); skip = 6; Zero(); }
+        static void Zero() { sum = w1 = w2 = w3 = 0f; n = 0; }
         static void Restart() { s = Now["scale"]; trim = cap = 0; good = 0; sys = 0f; down = false; roof = 9f; Put(); }
 
         public static float Scale { get { return s; } }
@@ -309,13 +348,14 @@ namespace Imago
         /// <summary>dt — сколько прошло между кадрами на самом деле, в секундах. Не хватает кадров — убавляет чёткость, потом самое тяжёлое; отпустило — возвращает.</summary>
         public static void Tick(float dt)
         {
-            if (dt > 0.25f) { sum = 0f; n = 0; return; }
+            if (dt > 0.25f) { Zero(); return; }
             clock += dt;
             if (skip > 0) { skip--; return; }
             sum += dt;
+            if (dt > w1) { w3 = w2; w2 = w1; w1 = dt; } else if (dt > w2) { w3 = w2; w2 = dt; } else if (dt > w3) w3 = dt;
             if (++n < 40) return;
-            float a = sum / n;
-            sum = 0f; n = 0;
+            float a = (sum - w1 - w2 - w3) / (n - 3);
+            Zero();
             if (a < 0.0105f) hz = 120f;
             Look q = Now;
             if (q["hold"] < 0.5f || q["retro"] > 0.5f) return;

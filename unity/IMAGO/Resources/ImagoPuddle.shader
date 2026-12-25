@@ -1,4 +1,4 @@
-// IMAGO — лужи и мокрый асфальт: отражают то, что на экране, а чего на экране нет — закатное небо. Второй материал на кусках карты с дорогой.
+// IMAGO — лужи и мокрый асфальт: отражают то, что на экране, а чего на экране нет — закатное небо. Второй материал на асфальте карты.
 // Нужны картинка и глубина камеры (RetroCamera включает их сам). Тот же расчёт — mirror() в js/map/glow.js.
 Shader "IMAGO/Puddle"
 {
@@ -34,18 +34,14 @@ Shader "IMAGO/Puddle"
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                float2 uv         : TEXCOORD0;
                 half4  color      : COLOR;
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float2 uv         : TEXCOORD0;
                 float3 light      : TEXCOORD1;
                 float3 posWS      : TEXCOORD2;
-                float  up         : TEXCOORD3;
                 float4 scr        : TEXCOORD4;
             };
 
@@ -74,17 +70,15 @@ Shader "IMAGO/Puddle"
                 }
                 o.positionCS = cs;
                 o.scr = cs;
-                o.uv = v.uv;
                 o.light = v.color.rgb;
                 o.posWS = p;
-                o.up = TransformObjectToWorldNormal(v.normalOS).y;
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
-                // только верх асфальта: первые три ячейки атласа
-                clip(_ImagoWet > 0.5 && i.up > 0.94 && i.uv.y > 0.9 && i.uv.x < 0.375 ? 1.0 : -1.0);
+                // сюда попадает только верх асфальта: ArenaData кладёт его отдельной частью сетки
+                clip(_ImagoWet - 0.5);
                 float3 view = i.posWS - GetCameraPositionWS();
                 float dist = length(view);
                 view /= max(dist, 0.001);
@@ -102,9 +96,10 @@ Shader "IMAGO/Puddle"
                 float dt = 0.18, t = 0.14, hit = 0.0;
                 float2 uv = ScreenOf(i.scr);
                 int steps = int(_ImagoMirror.x);
+                float4 c0 = TransformWorldToHClip(i.posWS), cr = mul(UNITY_MATRIX_VP, float4(r, 0.0));      // место на экране вдоль луча — прямая: начало и шаг на метр
                 for (int s = 0; s < steps; s++)
                 {
-                    float4 c = TransformWorldToHClip(i.posWS + r * t);
+                    float4 c = c0 + cr * t;
                     if (c.w < 0.2) break;
                     float2 u = ScreenOf(c);
                     if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
@@ -117,7 +112,7 @@ Shader "IMAGO/Puddle"
                         for (int q = 0; q < 4; q++)
                         {
                             float m = (a + b) * 0.5;
-                            float4 c2 = TransformWorldToHClip(i.posWS + r * m);
+                            float4 c2 = c0 + cr * m;
                             float2 u2 = ScreenOf(c2);
                             if (EyeAt(u2) < c2.w) { b = m; uv = u2; } else a = m;
                         }

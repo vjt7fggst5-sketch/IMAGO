@@ -10,15 +10,6 @@ float4 _ImagoShK;                 // x — есть ли городская ка
 
 float ImagoSunOne(float2 uv, float z) { return SAMPLE_TEXTURE2D_LOD(_ImagoSunMap, sampler_ImagoSunMap, uv, 0.0).r > z ? 0.0 : 1.0; }
 
-// одна проба — для лучей в дымке
-float ImagoCityFast(float3 p)
-{
-    float4 w = float4(p, 1.0);
-    float2 u = float2(dot(_ImagoSunX, w), dot(_ImagoSunY, w));
-    if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) return 1.0;
-    return ImagoSunOne(u, dot(_ImagoSunZ, w) + 0.00107);
-}
-
 // 1 — солнце светит, 0 — тень дома; край сглажен по четырём точкам
 float ImagoCity(float3 p)
 {
@@ -33,6 +24,21 @@ float ImagoCity(float3 p)
 }
 
 #if defined(IMAGO_RECEIVE)
+TEXTURE2D(_ImagoCastMap);         // 256 × 256 на всю карту, вид вдоль солнца: 1 — сюда может лечь чья-то тень (Scripts/Rendering/Casters.cs)
+SAMPLER(sampler_ImagoCastMap);
+float _ImagoCastOn;               // 0 — карты нет, считать везде
+
+// Может ли в точку упасть тень живого. Тень вдоль солнца не сдвигается, поэтому хватает одной пробы сверху; где пусто — мягкую тень
+// (шестнадцать проб) не считаем вовсе: там всё равно вышла бы единица.
+bool ImagoCast(float3 p)
+{
+    if (_ImagoCastOn < 0.5) return true;
+    float4 w = float4(p, 1.0);
+    float2 u = float2(dot(_ImagoSunX, w), dot(_ImagoSunY, w));
+    if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) return true;
+    return SAMPLE_TEXTURE2D_LOD(_ImagoCastMap, sampler_ImagoCastMap, u, 0.0).r > 0.0;
+}
+
 // тень живых: 1 — светло, 0 — темно; вдали плавно пропадает
 float ImagoLiveSun(float3 p)
 {

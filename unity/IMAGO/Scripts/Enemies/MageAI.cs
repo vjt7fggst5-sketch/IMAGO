@@ -409,6 +409,7 @@ namespace Imago
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = WallMat();
             mr.shadowCastingMode = ShadowCastingMode.On;
+            Casters.Add(mr);
             var pb = new MaterialPropertyBlock(); pb.SetFloat(FloorId, groundPos.y); mr.SetPropertyBlock(pb);
             var w = go.AddComponent<MageWall>();
             w.basePos = groundPos;
@@ -421,6 +422,15 @@ namespace Imago
             Energy.Play(1.6f, (b, t) => EnergyFx.Slam(b, groundPos, t, 2.6f, 0.5f, 5f, EnergyPal.Storm, 0.8f));
             Snd.At("wallrise", groundPos);
             return w;
+        }
+
+        /// <summary>Прогрев (Warm.cs): плита и мрамор готовы до первой стены.</summary>
+        public static void Warm(Transform parent)
+        {
+            var go = new GameObject("wall");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = WallMesh();
+            go.AddComponent<MeshRenderer>().sharedMaterial = WallMat();
         }
 
         static Texture2D stone;

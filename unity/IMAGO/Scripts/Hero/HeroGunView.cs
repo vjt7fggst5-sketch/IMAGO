@@ -26,7 +26,7 @@ namespace Imago
         HeroGuns guns; HeroView view; Transform cam;
         float kz, kr, ky, kyv, pumpT = 9f, time, saw;
         bool built;
-        string fitted = "";
+        int fitted;
         readonly List<Wait> later = new List<Wait>();
         // откуда вылетают гильзы у ручного оружия, если модель не говорит сама: пистолет, дробовик, плазменная пушка
         static readonly Vector3[] Ej = { new Vector3(-0.018f, 0.072f, 0.060f), new Vector3(0.040f, 0.128f, 0.120f), Vector3.zero, Vector3.zero, new Vector3(0.060f, 0.150f, 0.080f) };
@@ -118,7 +118,8 @@ namespace Imago
         // рисунки моделей для выбранной пятёрки; остальные из видеопамяти уходят
         void Fit()
         {
-            string want = "" + guns.kinds[0] + guns.kinds[1] + guns.kinds[2] + guns.kinds[3] + guns.kinds[4];
+            int want = 1;
+            for (int s = 0; s < 5; s++) want = want * 4 + guns.kinds[s];
             if (want == fitted) return;
             fitted = want;
             var need = new HashSet<string> { "bochka", "bochka2" };

@@ -17,9 +17,9 @@ namespace Imago
             World.SetTexture("_MainTex", ArenaData.Atlas != null ? ArenaData.Atlas : Tex.White);
             World.SetFloat("_EmissionStrength", 3f);        // окна и неон: шейдер считает «как на экране», число то же, что в приложении
             World.SetTexture("_EmisTex", ArenaData.Emission != null ? ArenaData.Emission : Texture2D.blackTexture);
-            World.SetFloat("_EmisFromTex", 1f);
-            WorldCut = new Material(World) { name = "IMAGO_World_Grates", renderQueue = 2450 };
-            WorldCut.SetFloat("_Cutout", 1f);
+            WorldCut = new Material(Find("IMAGO/Grates")) { name = "IMAGO_World_Grates", renderQueue = 2450 };      // решётки с дырами — свой шейдер, иначе видеокарта рисовала бы и закрытые стены
+            WorldCut.CopyPropertiesFromMaterial(World);
+            WorldCut.renderQueue = 2450;
 
             Gloss = new Material(Find("IMAGO/Gloss")) { name = "IMAGO_Gloss" };          // машины, челнок, тёмные стёкла
             Gloss.SetTexture("_MainTex", ArenaData.Atlas != null ? ArenaData.Atlas : Tex.White);

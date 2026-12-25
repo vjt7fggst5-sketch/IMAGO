@@ -80,6 +80,21 @@ namespace Imago
             return t.clip;
         }
 
+        /// <summary>Распаковать заранее ещё немного звуков, не дольше ms миллисекунд. false — распакованы все.</summary>
+        public static bool Unpack(float ms)
+        {
+            if (host == null) Build();
+            float end = Time.realtimeSinceStartup + ms * 0.001f;
+            foreach (var kv in names)
+                foreach (Take t in kv.Value.takes)
+                {
+                    if (t.clip != null) continue;
+                    if (Time.realtimeSinceStartup >= end) return true;
+                    Clip(kv.Key, t);
+                }
+            return false;
+        }
+
         /// <summary>Звук героя и оружия: одинаково громкий, где бы ни стоял.</summary>
         public static void Play(string id, float vol = 1f, float pitch = 1f, float gap = 0.022f) { Go(id, false, Vector3.zero, vol, pitch, gap); }
         /// <summary>Звук в точке мира.</summary>

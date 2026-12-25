@@ -107,11 +107,12 @@ Shader "IMAGO/Gloss"
                 float nl = dot(n, _ImagoSun), sunny = smoothstep(0.55, 0.95, max(Lg.r, max(Lg.g, Lg.b)));
                 if (_ImagoShK.y > 0.5 && dist < 95.0 && nl > 0.02)                 // тень живых
                 {
-                    float shd = ImagoLiveSun(p);
+                    float lit = smoothstep(0.02, 0.14, nl) * smoothstep(0.16, 0.42, max(Lg.r, max(Lg.g, Lg.b))), shd = 1.0;      // где света нет, тень ничего не меняет
+                    if (lit > 0.0 && ImagoCast(p)) shd = ImagoLiveSun(p);
                     if (shd < 0.995)
                     {
                         float3 dark = pow(float3(0.27, 0.32, 0.43), max(_ImagoShK.z, 0.01));
-                        float s = (1.0 - shd) * smoothstep(0.02, 0.14, nl) * ImagoCity(p + n * 0.14) * smoothstep(0.16, 0.42, max(Lg.r, max(Lg.g, Lg.b)));
+                        float s = (1.0 - shd) * lit * ImagoCity(p + n * 0.14);
                         Lg *= lerp(float3(1.0, 1.0, 1.0), dark, s);
                         sunny *= shd;
                     }

@@ -74,6 +74,7 @@ namespace Imago
             SkyBuilder.Build(transform, camT);
             FxBuilder.Build(transform, camT);
             gameObject.AddComponent<Shade>();                      // тени под врагами и героем
+            gameObject.AddComponent<Casters>();                    // где вообще может лежать настоящая тень
             director = gameObject.AddComponent<EnemyDirector>();
             director.agnecs = spawnAgnecs; director.pawns = spawnPawns; director.hive = spawnHive;
             director.mages = spawnMages; director.archers = spawnArchers;
@@ -83,6 +84,7 @@ namespace Imago
             HeroHealth hp = p.GetComponent<HeroHealth>(); HeroGuns guns = p.GetComponent<HeroGuns>(); Battle battle = p.GetComponent<Battle>(); HeroHud hud = p.GetComponent<HeroHud>();
             retro.over = new System.Action[] { hud.Paint, hp.Paint, director.Paint, PaintWaves, battle.Paint, guns.Paint, Paint, menu.Paint };      // снизу вверх, меню — выше всех
 
+            gameObject.AddComponent<Warm>();                       // всё, что впервые понадобится в бою, — сейчас, а не посреди боя
             buildMs = (float)sw.Elapsed.TotalMilliseconds;
             Debug.Log(string.Format("IMAGO: карта загружена за {0:0} мс — граней {1}, кусков {2}, коллайдеров {3}, врагов {4}.",
                                     buildMs, ArenaData.QuadCount, ArenaData.ChunkCount, ArenaData.ColliderCount, Enemy.All.Count));

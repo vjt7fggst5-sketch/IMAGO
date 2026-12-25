@@ -185,6 +185,7 @@ namespace Imago
             smr.sharedMaterial = mat;
             smr.quality = SkinQuality.Bone4;
             smr.shadowCastingMode = ShadowCastingMode.On;
+            Casters.Add(smr);
             smr.receiveShadows = true;
             smr.updateWhenOffscreen = false;
             smr.localBounds = new Bounds(new Vector3(0f, 0f, 0f), new Vector3(3.6f, 4.8f, 4.0f));

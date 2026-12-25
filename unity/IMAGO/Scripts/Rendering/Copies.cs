@@ -18,12 +18,16 @@ namespace Imago
             if (mesh == null || mat == null) return;
             if (own == null) own = new MaterialPropertyBlock();
             var rp = new RenderParams(mat) { matProps = mine != null ? own : null, shadowCastingMode = cast, receiveShadows = receive, lightProbeUsage = LightProbeUsage.Off };
+            float rad = 0f;
+            if (cast != ShadowCastingMode.Off) { Bounds b = mesh.bounds; rad = b.extents.magnitude + b.center.magnitude; }
             for (int i = 0; i < n; i++)
             {
                 if (cast != ShadowCastingMode.Off)
                 {
                     float x = at[i].m03 - eye.x, y = at[i].m13 - eye.y, z = at[i].m23 - eye.z;
-                    rp.shadowCastingMode = x * x + y * y + z * z < castFar * castFar ? cast : ShadowCastingMode.Off;
+                    bool dark = x * x + y * y + z * z < castFar * castFar;
+                    rp.shadowCastingMode = dark ? cast : ShadowCastingMode.Off;
+                    if (dark) Casters.Mark(new Vector3(at[i].m03, at[i].m13, at[i].m23), rad * Mathf.Max(at[i].GetColumn(0).magnitude, at[i].GetColumn(1).magnitude));
                 }
                 if (mine != null) own.SetVector(id, mine[i]);      // числа копируются в момент вызова
                 Graphics.RenderMesh(rp, mesh, 0, at[i]);
