@@ -598,7 +598,7 @@ export async function createMap(root, onProgress){
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },
-      paint(){ camera.updateMatrixWorld(); cull(); sunMap.update(camera, true); post.render(scene, camera, time, fight && fight.fx); },
+      paint(){ camera.updateMatrixWorld(); cull(); const q = look0.shq === undefined ? GFX.now : look0; if (!sunMap.liveOn && q.shadow > 1) sunMap.setLive(q.shq, q.shsoft, q.shdark, q.shfar); sunMap.update(camera, true); post.render(scene, camera, time, fight && fight.fx); },
       get size(){ return [stage.clientWidth, stage.clientHeight]; }})).then(f => { fight = f; return f; });
     return fightP.then(f => f.open()).catch(e => { fightP = null; throw e; });
   }

@@ -1,5 +1,14 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.5.0', date: '26 December 2026', items: [
+    'You can shoot off arms, legs and wings. Cracks creep over the stone first, then the part breaks away: marble, muscle and bone at the break, blood coming in pulses.',
+    'What you tear off falls for real: it bends at the joints, rolls, flies from blasts and stays on the ground.',
+    'The wounded fight differently. A Lamb without an arm hits with the other, without both it only charges, without a leg it crawls. A Mage without the left hand cannot throw lightning, without a leg he kneels. An Archer without a wing falls and shoots from the ground, without an arm he dives at you.',
+    'The dead break into the real parts of their own model.',
+    'Enemy health is the same. A big blast or a point-blank shotgun tears faster; the minigun and the pistol need to stay on one spot.',
+    'Archers no longer get stuck behind buildings: they fly around and find you.',
+    'The first meeting with an enemy no longer makes the picture stutter.',
+  ]},
   {v: '3.4.0', date: '25 December 2026', items: [
     'The game is much lighter and looks the same: anything fully hidden behind buildings is no longer drawn.',
     'The city goes to the graphics chip in one parcel instead of hundreds of small ones: about five times fewer draw commands per frame.',

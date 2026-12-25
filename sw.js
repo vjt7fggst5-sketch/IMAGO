@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.4.0';
+const VERSION = '3.5.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -42,7 +42,7 @@ const REVS = {
  "audio/fight1.mp3": "4ea967acb916",
  "audio/fight2.mp3": "8f39fcddb388",
  "audio/music.json": "2df25171f3d3",
- "audio/sfx.bin": "d404e13f1f11",
+ "audio/sfx.bin": "4e9cdbbbffff",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
  "models/crack-1.webp": "f4f72044cfe8",
@@ -98,6 +98,7 @@ const REVS = {
  "models/hero-fp.json": "2147931f1f15",
  "models/hero.glb": "adebad957cc2",
  "models/hive.glb": "bf53e13d0a11",
+ "models/limbs.bin": "49573d6de28b",
  "models/mage-fist.bin": "f29ddd9fac30",
  "models/mage-wall.bin": "01c1710c2da7",
  "models/mage-wall.jpg": "bc4f96f24545",
@@ -144,6 +145,12 @@ const SHELL_FILES = [
   'js/fx/layer.js',
   'js/map/arena-load.js',
   'js/map/map.js', 'js/map/seen.js', 'js/map/batch.js',
+  'js/anim/hurt.js',
+  'js/game/limb-data.js',
+  'js/game/limb-glsl.js',
+  'js/game/limb-view.js',
+  'js/game/limbs.js',
+  'js/game/ragdoll.js',
   'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/frac.js', 'js/map/tv.js', 'js/map/tvdata.js', 'js/game/shatter.js', 'js/map/gloss.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
   'js/game/anatomy.js', 'js/game/gfx.js', 'js/game/icon-map.js', 'js/game/organ-view.js', 'js/map/pads.js', 'js/map/sunshade.js', 'img/icons.webp', 'img/guns.webp', 'js/game/cockpit.js', 'js/game/cockpit-data.js', 'js/game/dials.js', 'js/game/dials-font.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',

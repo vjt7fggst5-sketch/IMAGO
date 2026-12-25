@@ -76,13 +76,13 @@ export function hitscan(G, o, d, maxT, r = 0){
 }
 /** Нанести урон тому, что вернул hitscan. */
 export function strike(G, h, amount, d, kind = 'bullet', precise = false){
-  if (G.city && h.t > 0.5) G.city.pass(h.p, d, h.t, amount); const H = {amount, point: h.p, dir: d, kind, precise}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else { if (h.world && G.city) G.city.hit(h.p, h.n || [0, 1, 0], amount, kind, d); return false; } return true;
+  if (G.city && h.t > 0.5) G.city.pass(h.p, d, h.t, amount); const H = {amount, point: h.p, dir: d, kind, precise, vol: h.vol}; if (h.e) h.e.hit(H, h.vol ? h.vol.mult : 1, !!(h.vol && h.vol.weak)); else if (h.shot) h.shot.hit(H); else if (h.wall) h.wall.hit(H); else { if (h.world && G.city) G.city.hit(h.p, h.n || [0, 1, 0], amount, kind, d); return false; } return true;
 }
 /** Взрыв: урон всем в радиусе (к краю слабеет до edge). Возвращает, скольких задел. */
 export function blast(G, p, R, dmg, o = {}){
   let n = 0; for (const e of G.enemies.slice()){ if (e.dead || e.gone || e === o.skip) continue; const c = e.center, v = sub(c, p), l = Math.max(0, len(v) - e.radius); if (l > R || (o.los !== false && !G.rays.clear(add(p, UP, 0.15), c))) continue; const d = norm(v); n++;
-    e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast'}, 1, e === o.weak); }
-  if (G.city) G.city.blast(p, R, dmg); if (G.shells) G.shells.push(p, R * 1.3, 5 + Math.min(5, dmg / 40));
+    e.hit({amount: dmg * (1 - (1 - (o.edge ?? 0.4)) * l / R), point: add(c, d, -e.radius), dir: d, kind: o.kind || 'blast', from: p}, 1, e === o.weak); }
+  if (G.city) G.city.blast(p, R, dmg); if (G.shells) G.shells.push(p, R * 1.3, 5 + Math.min(5, dmg / 40)); if (G.limb) G.limb.push(p, R * 1.2, 4 + Math.min(6, dmg / 35));
   for (const w of G.walls.slice()) if (len(sub(w.p, p)) < R + 2) w.hit({amount: dmg, point: w.p, dir: UP, kind: 'blast'});
   for (const s of G.shots) if (s.shootHp > 0 && len(sub(s.p, p)) < R) s.hit({amount: 999});
   return n;

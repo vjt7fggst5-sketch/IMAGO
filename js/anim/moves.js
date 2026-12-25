@@ -39,7 +39,7 @@ function keyed(keys, u){
 const under = (hips, w) => local([hips], w);
 
 // torso: Hips, Spine, Chest, Neck, Head; arms: {side: [clav, upper, fore, hand]}; legsSpec: {side: [th, kn, fg, to, roll]}
-function pose(torso, arms, legsSpec){
+export function pose(torso, arms, legsSpec){
   const P = {};
   for (const k in torso) P[k] = torso[k];
   const hp = torso.Hips[0];
@@ -53,7 +53,7 @@ function pose(torso, arms, legsSpec){
 }
 
 // одинаково для обеих рук (рыскание и крен зеркалятся)
-function sym(c, u, f, h){
+export function sym(c, u, f, h){
   const m = (v, sg) => [v[0], sg * v[1], sg * v[2]];
   const out = {};
   for (const [s, sg] of SIDES) out[s] = [m(c, sg), m(u, sg), m(f, sg), m(h, sg)];
@@ -64,7 +64,7 @@ const T = (h, s, c, n, hd) => ({Hips: [h, 0, 0], Spine: [s, 0, 0], Chest: [c, 0,
 
 // ======================= ПОСЛУШНИК: прыжок-бросок
 export const PAWN_ATTACK_T = 0.78, PAWN_ATTACK_HIT = 0.34, PAWN_LEAP = 2.4;
-const PN = pose(T(24, 12, 10, -22, -18), sym([0, -6, 8], [-26, -8, 8], [-60, -8, 0], [-6, 0, 0]), {L: [-30, 50, 6, 0, 4], R: [-6, 42, 24, -20, -4]});
+export const PN = pose(T(24, 12, 10, -22, -18), sym([0, -6, 8], [-26, -8, 8], [-60, -8, 0], [-6, 0, 0]), {L: [-30, 50, 6, 0, 4], R: [-6, 42, 24, -20, -4]});
 // сжался в комок, руки ушли за спину → выстрелил собой, тело струной, когти впереди → на лету сомкнул когти → упал на согнутые, проехал, рука в пол → встал
 const LEAP = [[0, PN],
   [0.07, pose({Hips: [36, -5, 0], Spine: [20, -3, 0], Chest: [14, -2, 0], Neck: [-30, 4, 0], Head: [-26, 6, 0]}, sym([0, 6, 14], [12, -10, 26], [-84, -10, 0], [-24, 0, 0]), {L: [-52, 92, 12, -8, 8], R: [-34, 88, 24, -18, -8]})],
@@ -91,7 +91,7 @@ export function mirrorPose(P){
   return out;
 }
 // корпус: наклон таза/спины/груди, разворот tw по трём частям, голова держит цель; крен r
-const body = (h, s, c, tw, r = 0, look = 0) => ({Hips: [h, tw * 0.36, r], Spine: [s, tw * 0.34, r * 0.5], Chest: [c, tw * 0.30, r * 0.4], Neck: [-(h + s + c) * 0.42, -tw * 0.42 + look, -r * 0.8], Head: [-(h + s + c) * 0.36, -tw * 0.40 + look, -r * 0.8]});
+export const body = (h, s, c, tw, r = 0, look = 0) => ({Hips: [h, tw * 0.36, r], Spine: [s, tw * 0.34, r * 0.5], Chest: [c, tw * 0.30, r * 0.4], Neck: [-(h + s + c) * 0.42, -tw * 0.42 + look, -r * 0.8], Head: [-(h + s + c) * 0.36, -tw * 0.40 + look, -r * 0.8]});
 
 // размашистый удар когтями справа: уходит плечом назад и вниз, нога в воздухе → выпад, корпус раскручивается первым, рука — последней → рука уносит его дальше цели
 const PNS = pose({...body(20, 10, 9, 0)}, sym([0, -6, 8], [-26, -8, 8], [-60, -8, 0], [-6, 0, 0]), {L: [-30, 50, 6, 0, 4], R: [-6, 42, 24, -20, -4]});
@@ -151,7 +151,7 @@ export const AG_SLAM_T = 1.55, AG_SLAM_HIT = 0.80;
 export const AG_THROW_T = 1.75, AG_THROW_GRAB = 0.48, AG_THROW_HIT = 1.12;
 export const AG_CHARGE_T = 2.2, AG_CHARGE_GO = 0.45, AG_CHARGE_STOP = 1.41, AG_RUN_T = 0.48, AG_RUN_V = 11.5;
 
-const AG = pose({...body(7, 6, 4, 0), Neck: [-5, 0, 0], Head: [-5, 0, 0]}, sym([0, -3, 4], [-6, 3, 11], [-24, 0, 0], [4, 0, 4]), {L: [-12, 20, 0, 0, 4], R: [-4, 16, 0, 0, -4]});
+export const AG = pose({...body(7, 6, 4, 0), Neck: [-5, 0, 0], Head: [-5, 0, 0]}, sym([0, -3, 4], [-6, 3, 11], [-24, 0, 0], [4, 0, 4]), {L: [-12, 20, 0, 0, 4], R: [-4, 16, 0, 0, -4]});
 function agIdle(){ return AG; }
 
 // удар об пол: присел, вдохнул → вытянулся на носки, руки далеко за голову, спина дугой, держит → рухнул на колено, кулаки в пол → поднял голову на героя → тяжело встал

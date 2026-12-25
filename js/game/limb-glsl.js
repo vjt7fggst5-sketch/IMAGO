@@ -1,0 +1,14 @@
+// Рисунок сколов: край среза на теле, трещины до отрыва, кольцо свежего мрамора и мясо внутри. Общий для тела и для среза — поэтому края совпадают точка в точку.
+export const LIMBS = 7, ROW = 4 + LIMBS * 3;                     // в ряду позы: 4 точки общих, по три на каждую часть, дальше кости
+// высота скола по кругу: ломаная с неровным шагом, как у разбитого камня. d — направление от оси, sd — зерно
+export const RIM_GLSL = `
+  float rh(float n){ return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
+  float rimLine(float x, float n, float sd){ float i = floor(x), a, b; a = i + (rh(mod(i, n) + sd) - 0.5) * 0.62; if (x < a) i -= 1.0; else { b = i + 1.0 + (rh(mod(i + 1.0, n) + sd) - 0.5) * 0.62; if (x >= b) i += 1.0; }
+    float i0 = mod(i + n, n), i1 = mod(i + 1.0 + n, n); a = i + (rh(i0 + sd) - 0.5) * 0.62; b = i + 1.0 + (rh(i1 + sd) - 0.5) * 0.62; return mix(rh(i0 * 1.7 + sd * 2.3 + 11.0), rh(i1 * 1.7 + sd * 2.3 + 11.0), clamp((x - a) / (b - a), 0.0, 1.0)) * 2.0 - 1.0; }
+  float rimH(vec2 d, float sd){ float a = atan(d.y, d.x) / 6.2831853 + 0.5; return rimLine(a * 8.0, 8.0, sd) * 0.80 + rimLine(a * 21.0, 21.0, sd + 5.7) * 0.20; }
+`;
+export const CRACK_GLSL = `
+  vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+  // клетки разлома: x — до границы, y — номер клетки
+  vec2 shard(vec3 x){ vec3 i = floor(x - 0.5), f = x - i; float a = 9.0, b = 9.0, id = 0.0; for (int k = 0; k < 8; k++){ vec3 g = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2)), h = h33(i + g), r = g + 0.18 + h * 0.64 - f; float d = dot(r, r); if (d < a){ b = a; a = d; id = h.x + h.y * 3.0; } else if (d < b) b = d; } return vec2(sqrt(b) - sqrt(a), fract(id * 7.31)); }
+`;

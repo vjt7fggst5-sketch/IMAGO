@@ -38,3 +38,5 @@ export function local(up, want){
   let H = [1, 0, 0, 0, 1, 0, 0, 0, 1]; for (const e of up) if (e) H = mul(H, rot(e)); const m = mul([H[0], H[3], H[6], H[1], H[4], H[7], H[2], H[5], H[8]], rot(want));
   return [Math.atan2(-m[5], m[8]) / D, Math.asin(Math.max(-1, Math.min(1, m[2]))) / D, Math.atan2(-m[1], m[0]) / D];
 }
+/** То же, но поза в осях модели задана цепочкой поворотов (сначала последний): бедро, вывернутое вокруг своей оси, а потом отведённое. */
+export function localBy(up, list){ let H = [1, 0, 0, 0, 1, 0, 0, 0, 1], W = H; for (const e of up) if (e) H = mul(H, rot(e)); for (const e of list) W = mul(W, rot(e)); const m = mul([H[0], H[3], H[6], H[1], H[4], H[7], H[2], H[5], H[8]], W); return [Math.atan2(-m[5], m[8]) / D, Math.asin(Math.max(-1, Math.min(1, m[2]))) / D, Math.atan2(-m[1], m[0]) / D]; }

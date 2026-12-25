@@ -54,6 +54,7 @@ export function makeGore(rays, big = true){
         if (T > q.trail && q.n < 2){ q.trail = T + 0.045; const s = 0.018 + 0.02 * rnd(); g.drop(q.p, [q.v0[0] * 0.25 + sr() * 0.5, (q.v0[1] - G * u) * 0.25, q.v0[2] * 0.25 + sr() * 0.5], s, rnd() < 0.45 ? 1 : 0); }
       }
     },
+    along: (n, v) => along(n, v),
     /** Дуга до первого столкновения: {t, p, n, v} или null. */
     arc: (p, v, gr = G, T = 2.4) => arc(p, v, gr, T),
     clear(){ drops.clear(); marks.clear(); puffs.clear(); gibs.length = 0; },

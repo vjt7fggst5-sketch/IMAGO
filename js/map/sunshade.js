@@ -17,9 +17,10 @@ export const SHADOW_GLSL = `
     q = (uShEm * vec4(w, 1.0)).xy; e = abs(q - 0.5); float d = max(e.x, e.y); if (d > 0.495) return 1.0; return 1.0 - shSoft(uShE, q, y, uShL.y) * smoothstep(0.495, 0.42, d); }
   // тень-касание: чем ближе тело к полу, тем темнее и чётче
   float shFeet(vec3 w){
-    if (uShK.w < 0.01) return 1.0; vec2 q = (uShTm * vec4(w, 1.0)).xy, e = abs(q - 0.5); float d = max(e.x, e.y); if (d > 0.495) return 1.0; float y = w.y, o = 1.0; vec4 a = textureLod(uShT, q, 6.0); if (a.g < 0.0012) return 1.0;
+    if (uShK.w < 0.01) return 1.0; vec2 q = (uShTm * vec4(w, 1.0)).xy, e = abs(q - 0.5); float d = max(e.x, e.y); if (d > 0.495) return 1.0; float y = w.y, o = 1.0, lie = 0.0; vec4 a = textureLod(uShT, q, 6.0); if (a.g < 0.0012) return 1.0;
     vec3 R = vec3(0.07, 0.20, 0.50) * uShL.z; for (int i = 0; i < 3; i++){ float r = max(R[i], 1.0), s = 0.55 * r / uShN.w; float l = log2(r); a = textureLod(uShT, q + vec2(s, s * 0.4), l) + textureLod(uShT, q - vec2(s, s * 0.4), l) + textureLod(uShT, q + vec2(-s * 0.4, s), l) + textureLod(uShT, q + vec2(s * 0.4, -s), l); if (a.g < 0.004) continue;
-      float h = a.r / a.g - y; if (h < -0.20) continue; h = max(h, 0.0); o *= 1.0 - (1.0 - exp(-a.g * (i == 0 ? 0.9 : i == 1 ? 1.7 : 3.4))) * (i == 0 ? 0.70 * exp(-h * 6.0) : i == 1 ? 0.72 * exp(-h * 1.7) : 0.74 * exp(-h * 0.60)); }
+      float h = a.r / a.g - y; if (h < -0.20) continue; h = max(h, 0.0); if (i == 2) lie = 1.0 - smoothstep(0.18, 0.60, h); o *= 1.0 - (1.0 - exp(-a.g * (i == 0 ? 0.9 : i == 1 ? 1.7 : 3.4))) * (i == 0 ? 0.70 * exp(-h * 6.0) : i == 1 ? 0.72 * exp(-h * 1.7) : 0.74 * exp(-h * 0.60)); }
+    o = mix(o, 0.46 + 0.54 * o, lie);      // лежит, а не стоит: под рукой или телом темно, но не чёрная лужа вокруг
     return mix(1.0, pow(o, uShK.w), smoothstep(0.495, 0.42, d)); }
   float sunShade(vec3 w){ return min(shCity(w), shLive(w, 0.10)); }`;
 

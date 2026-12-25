@@ -24,7 +24,7 @@ export function makeShade(scene, G, sun){
     update(dt){
       n = 0; if (!this.on || !this.mode){ m.visible = false; return; } const long = this.mode < 2, soft = long ? 1 : 0.62;
       if (long) for (const e of G.enemies){                                  // настоящие тени — и длинные, и под ногами — рисуют живые карты (sunshade.js)
-        if (e.gone || e.rising || e.seenNow === false && !e.shL) continue; const y = e.p[1] + (e.lift || 0); look(e, e.p[0], y, e.p[2], e.height || 1.8, dt); if (!(e.shY > -900)) continue; const up = Math.max(0, y - e.shY), f = Math.max(0, 1 - up / 9), r = (e.radius || 0.5) * (1.55 + 0.5 * up / 4);
+        if (e.gone || e.rising || e.seenNow === false && !e.shL) continue; const y = e.p[1] + (e.low ? 0 : e.lift || 0); look(e, e.p[0], y, e.p[2], e.height || 1.8, dt); if (!(e.shY > -900)) continue; const up = Math.max(0, y - e.shY), f = Math.max(0, 1 - up / 9), r = (e.radius || 0.5) * (1.55 + 0.5 * up / 4);
         put(e.p[0], e.shY, e.p[2], 0.86 * soft * f * f, r, 0, r, 0); if (!long) continue;
         e.shK = (e.shK || 0) + ((e.shL > 0 ? 1 : 0) - (e.shK || 0)) * Math.min(1, dt * 8); if (e.shL) e.shLl = e.shLl ? e.shLl + (e.shL - e.shLl) * Math.min(1, dt * 8) : e.shL; const l = e.shLl || 0; if (l && e.shK > 0.02) put(e.p[0] + sx * l * 0.5, e.shY, e.p[2] + sz * l * 0.5, 0.88 * (e.sun === undefined ? 1 : e.sun) * e.shK, sx * l * 0.5, sz * l * 0.5, (e.radius || 0.5) * 1.15, 1);
       }
