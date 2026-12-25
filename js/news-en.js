@@ -1,5 +1,10 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.3.0', date: '25 December 2026', items: [
+    'Every place in the city has its own neon sign now: its own lettering, colours and style. Bars, cinemas, noodles, hotels, metro, the sector gates and thirteen shops.',
+    'The letters are thick and fill the screen. Some light up one by one, some have a wave running through, and lamps run around the cinema.',
+    'A new game icon: a real fight from the game.',
+  ]},
   {v: '3.2.5', date: '25 December 2026', items: [
     'TV screens: a black background and one neon word, no bricks.',
     'Any screen can be broken now, even the giant rooftop boards: they go dark block by block and spark.',

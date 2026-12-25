@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.2.5';
+const VERSION = '3.3.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -28,9 +28,11 @@ const REVS = {
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
  "arena/spawn.txt": "ef93514e7341",
- "arena/tv.bin": "7c84affbad24",
- "arena/tv.webp": "b3b438526f20",
- "arena/tv_en.webp": "4eaa1416007d",
+ "arena/tv.bin": "93302e930d18",
+ "arena/tv.jpg": "8853241c429e",
+ "arena/tv_en.jpg": "a21d60d9e4b8",
+ "arena/tvid.png": "a15712e74eae",
+ "arena/tvid_en.png": "25b30439a8ca",
  "arena/under.bin": "c69a31fb64e4",
  "arena/windows.bin": "6548f4b6d889",
  "audio/boss.mp3": "bcd636136266",
@@ -147,8 +149,8 @@ const SHELL_FILES = [
   'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',
   'js/map/phys.js',
   'js/map/sky.js',
-  'icons/icon-180.png',
-  'icons/icon-192.png',
+  'icons/game-180.png',
+  'icons/game-192.png',
   'img/agnec.jpg',
   'img/archer.jpg',
   'img/fight.jpg',

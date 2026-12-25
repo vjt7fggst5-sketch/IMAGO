@@ -10,7 +10,7 @@ import {makeWindows} from './windows.js';
 import {makeClear, parseGlass} from './clear.js';
 import {makeFrac, loadFrac} from './frac.js';
 import {parseFrac, makeSets} from '../game/shatter.js';
-import {makeTv, parseTv, loadTvPic, SIZE} from './tv.js';
+import {makeTv, parseTv, loadTvPic} from './tv.js';
 import {makeGloss} from './gloss.js';
 import {loadProbes, probeTick} from './probes.js';
 import {makeSun, SHADOW_GLSL} from './sunshade.js';
@@ -165,7 +165,7 @@ export async function createMap(root, onProgress){
   // битое стекло: куски, трещины, острые края в рамах (frac.js)
   const frac = await Promise.all([fetch('arena/frac.bin').then(r => { if (!r.ok) throw new Error('нет узоров'); return r.arrayBuffer(); }), loadFrac()]).then(([b]) => { const pats = parseFrac(b), sets = makeSets(pats), u = worldMat.uniforms; return Object.assign(makeFrac(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, small: slow, sets, look: win ? win.look : null, uPan: win ? win.mat.uniforms.uPan : {value: null}, rooms: win ? win.panes.filter(p => p && p.st === 5 && Math.abs(p.c[0]) < 124 && Math.abs(p.c[2]) < 124) : [], clear: glass ? glass.panes.filter(p => p.st > 0) : [], uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), {pats}); }).catch(e => { console.warn('битое стекло', e); return null; });
   // телевизоры города: передачи, помехи, трещины (tv.js)
-  const tv = await Promise.all([fetch('arena/tv.bin').then(r => { if (!r.ok) throw new Error('нет экранов'); return r.arrayBuffer(); }).then(inflate), loadTvPic(`arena/tv${EN}.webp`, slow ? 0.75 : 1)]).then(([b, pic]) => { const u = worldMat.uniforms, tvs = parseTv(b); return {...makeTv(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, tvs, pic, size: SIZE[LANG === 'en' ? 'en' : 'ru'], uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), tvs}; }).catch(e => { console.warn('телевизоры', e); return null; });
+  const tv = await Promise.all([fetch('arena/tv.bin').then(r => { if (!r.ok) throw new Error('нет экранов'); return r.arrayBuffer(); }).then(inflate), loadTvPic(EN)]).then(([b, pic]) => { const u = worldMat.uniforms, tvs = parseTv(b); return {...makeTv(scene, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, tvs, pic, uniforms: {uFogC: u.uFogC, uSun: u.uSun, uSunC: u.uSunC, uDens: u.uDens, uTime, uSmog, uGrain, uSnap, ...live.U}}), tvs}; }).catch(e => { console.warn('телевизоры', e); return null; });
   // прибор i: 1 — горит, 0,5 — мигает, 0 — погас. Меняем только его вершины в видеопамяти
   const lamp = (i, v) => { for (const [c, q] of fixt[i].q){ const a = litAt.get(c); if (!a) continue; for (let k = 0; k < 4; k++) a.array[q * 16 + k * 4 + 3] = Math.round(v * 255); a.addUpdateRange ? a.addUpdateRange(q * 16, 16) : (a.updateRange.offset = 0, a.updateRange.count = -1); a.needsUpdate = true; } };
   let nearD = matchMedia('(pointer: coarse)').matches ? 36 : 60;
