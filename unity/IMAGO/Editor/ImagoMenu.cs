@@ -114,6 +114,7 @@ namespace Imago.EditorTools
                 int[] sizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
                 var icons = new Texture2D[sizes.Length];
                 for (int i = 0; i < icons.Length; i++) icons[i] = icon;
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);      // «Default Icon»: одной строки ниже Unity 6 мало, в сборку уходит значок Unity (ошибка UUM-77623)
                 PlayerSettings.SetIcons(NamedBuildTarget.Standalone, icons, IconKind.Application);
             }
             catch (System.Exception e) { Debug.LogWarning("IMAGO: icon — " + e.Message); }
@@ -136,9 +137,25 @@ namespace Imago.EditorTools
                 }
                 if (Directory.Exists(to)) FileUtil.DeleteFileOrDirectory(to);
                 Directory.Move(fresh, to);
+                Face(to);
                 return to;
             }
             catch (System.Exception e) { Debug.LogWarning("IMAGO: Desktop — " + e.Message); return null; }
+        }
+
+        // свой значок поверх готовой игры — как вставить его в «Свойствах» Finder: macOS не держит в памяти старый и не кладёт на серую подложку. Не вышло — останется тот, что в сборке
+        static void Face(string app)
+        {
+            try
+            {
+                string png = Path.GetFullPath("Assets/IMAGO/Icon/imago.png");
+                if (!File.Exists(png)) return;
+                string js = "ObjC.import('AppKit'); var i = $.NSImage.alloc.initWithContentsOfFile('" + png.Replace("'", "\\'") + "'); $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i, '" + app.Replace("'", "\\'") + "', 0);";
+                var how = new System.Diagnostics.ProcessStartInfo("/usr/bin/osascript", "-l JavaScript -e \"" + js + "\"") { UseShellExecute = false, CreateNoWindow = true };
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(how)) p.WaitForExit(15000);
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/touch", "\"" + app + "\"") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(5000);
+            }
+            catch (System.Exception e) { Debug.LogWarning("IMAGO: icon — " + e.Message); }
         }
 
         // открыть сцену арены; если её ещё нет — создать

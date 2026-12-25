@@ -1,4 +1,4 @@
-3.2.5
-6d81a35fc33ea739952bb5ee5403aee32076d477c9a4cce542eba3b6b208df99
-Black TV screens, every screen breaks, no cracks in the air
-Чёрный фон экранов, бьётся любой экран, без трещин в воздухе
+3.3.0
+6d9b8b2dc2e93e175f001e85c4517bb7c1673d3b8d135aa7d9b64177377bd078
+Every place in the city has its own neon sign, and the game has a new icon
+У каждого места в городе своя неоновая вывеска, и у игры новый значок

@@ -1,11 +1,12 @@
 // IMAGO — телевизоры города: гнутый экран с настоящими пикселями и подсветкой, на нём неоновая вывеска; трещины от пуль и погасшие экраны.
 // Сетку строит Scripts/World/CityTv.cs. Сам рисунок — ImagoTvCore.hlsl (собран из js/map/tv.js приложения командой unity_export/mk_glass_shaders.py).
-// NORMAL: вправо для зрителя · TANGENT: вверх, прогиб (м) · COLOR: свет · 0: место на экране 0…1, ширина, высота · 1: слово, состояние, зерно, когда разбит · 2–5: удары — x, y от середины, когда, рисунок и поворот · 6: слово, точек листа в метре, столбиком ли, половина длины слова
+// NORMAL: вправо для зрителя · TANGENT: вверх, прогиб (м) · COLOR: свет · 0: место на экране 0…1, ширина, высота · 1: как горит, состояние, зерно, когда разбит · 2–5: удары — x, y от середины, когда, рисунок и поворот · 6: клетка вывески на листе — x, y, ширина, высота
 Shader "IMAGO/Tv"
 {
     Properties
     {
-        _Tv ("Neon Words", 2D) = "black" {}
+        _Tv ("Neon Signs", 2D) = "black" {}
+        _TvN ("Letter Numbers", 2D) = "black" {}
         _K1 ("Cracks", 2D) = "gray" {}
         _K2 ("Crack Tilt", 2D) = "gray" {}
         _K3 ("Crack Age", 2D) = "black" {}
@@ -71,11 +72,11 @@ Shader "IMAGO/Tv"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float4 view : TEXCOORD0;                        // w — половина длины слова
+                float4 view : TEXCOORD0;                        // w — высота клетки
                 float4 q : TEXCOORD1;                           // место на экране, ширина, высота
                 nointerpolation float4 x : TEXCOORD2;           // вправо, прогиб
-                nointerpolation float4 y : TEXCOORD3;           // вверх, точек листа в метре
-                nointerpolation float4 l : TEXCOORD4;           // свет, слово (+16 — столбиком)
+                nointerpolation float4 y : TEXCOORD3;           // вверх, ширина клетки
+                nointerpolation float4 l : TEXCOORD4;           // свет, место клетки: x + y * 4096
                 nointerpolation float4 s : TEXCOORD5;
                 nointerpolation float4 a : TEXCOORD6;
                 nointerpolation float4 b : TEXCOORD7;
@@ -91,8 +92,8 @@ Shader "IMAGO/Tv"
                 o.view = float4(p - GetCameraPositionWS(), v.e.w);
                 o.q = v.q;
                 o.x = float4(v.normalOS, v.tangentOS.w);
-                o.y = float4(v.tangentOS.xyz, v.e.y);
-                o.l = float4(v.color.rgb * 2.0, v.e.x + v.e.z * 16.0);
+                o.y = float4(v.tangentOS.xyz, v.e.z);
+                o.l = float4(v.color.rgb * 2.0, v.e.x + v.e.y * 4096.0);
                 o.s = v.s;
                 o.a = v.a;
                 o.b = v.b;
@@ -103,8 +104,8 @@ Shader "IMAGO/Tv"
 
             half4 frag(Varyings i) : SV_Target
             {
-                float up = i.l.w > 15.5 ? 1.0 : 0.0;
-                vW = i.view.xyz; vQ = i.q.xy; fZ = float3(i.q.zw, i.x.w); fX = i.x.xyz; fY = i.y.xyz; fL = i.l.rgb; fS = i.s; fA = i.a; fB = i.b; fC = i.c; fD = i.d; fE = float4(floor(i.l.w - up * 16.0 + 0.5), i.y.w, up, i.view.w);
+                float row = floor(i.l.w / 4096.0);
+                vW = i.view.xyz; vQ = i.q.xy; fZ = float3(i.q.zw, i.x.w); fX = i.x.xyz; fY = i.y.xyz; fL = i.l.rgb; fS = i.s; fA = i.a; fB = i.b; fC = i.c; fD = i.d; fE = float4(i.l.w - row * 4096.0, row, i.y.w, i.view.w);
                 return half4(ImagoToLinear(TvShade()), 1.0);
             }
             ENDHLSL

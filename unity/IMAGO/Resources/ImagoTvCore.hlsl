@@ -15,25 +15,27 @@ float4 K3Tex(float2 t) { return SAMPLE_TEXTURE2D_LOD(_K3, sampler_K3, float2(t.x
 TEXTURE2D(_Tv);
 SAMPLER(sampler_Tv);
 float4 TvTex(float2 t, float2 gx, float2 gy) { return SAMPLE_TEXTURE2D_GRAD(_Tv, sampler_Tv, float2(t.x, 1.0 - t.y), gx, gy); }
+TEXTURE2D(_TvN);
+SAMPLER(sampler_TvN);
+float4 TvNum(float2 t) { return SAMPLE_TEXTURE2D_LOD(_TvN, sampler_TvN, float2(t.x, 1.0 - t.y), 0.0); }
 static float3 vW, fX, fY, fL, fZ;
 static float2 vQ;
 static float4 fS, fA, fB, fC, fD, fE;
 
-static const float2 SHEET = float2(2048.0, 2560.0);
+static const float2 SHEET = float2(4096.0, 2816.0);
 float h1(float n){ return frac(sin(n * 12.9898) * 43758.5453); }
 float sq(float x){ return x * x; }                                   // не pow(x, 2): у Apple степень отрицательного числа — не число
 float h2(float2 p){ return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
-// p — точки от середины слова (y вниз); up — буквы столбиком
-float3 word(float k, float2 p, float up, float2 gx, float2 gy){ float2 c = up > 0.5 ? float2(256.0, 1024.0) : float2(1024.0, 256.0), o = up > 0.5 ? float2(k * 256.0, 1536.0) : float2(md(k, 2.0) * 1024.0, floor(k * 0.5) * 256.0), q = p + c * 0.5; float m = clamp(max(length(gx), length(gy)) * 0.75, 1.0, 24.0); if (q.x < m || q.y < m || q.x > c.x - m || q.y > c.y - m) return float3(0.0, 0.0, 0.0); return TvTex((o + q) / SHEET, gx / SHEET, gy / SHEET).rgb; }
-float3 tint(float k){ return k < 0.5 ? float3(0.10, 0.74, 1.0) : k < 1.5 ? float3(1.0, 0.52, 0.08) : k < 2.5 ? float3(1.0, 0.66, 0.12) : k < 3.5 ? float3(1.0, 0.16, 0.50) : k < 4.5 ? float3(1.0, 0.10, 0.72) : k < 5.5 ? float3(1.0, 0.40, 0.07) : k < 6.5 ? float3(1.0, 0.13, 0.09) : k < 7.5 ? float3(0.10, 1.0, 0.40) : float3(0.50, 0.26, 1.0); }
-// горит ли буква n: изредка моргнёт, у неисправного экрана часть букв мертва
-float glow(float n, float t, float sd, float bad){ float s = floor(t / 6.0) + n * 7.0 + sd, f = frac(t / 6.0) * 6.0, on = 1.0; if (h1(s) > 0.93 && f < 0.5) on = step(0.5, h1(floor(f * 22.0) + s)) * 0.85 + 0.10; if (bad > 0.5){ float a = h1(n * 3.7 + sd); if (a < 0.30) on = 0.0; else if (a < 0.55) on *= step(0.42, h1(floor(t * 9.0) + n + sd)) * 0.7 + 0.3 * step(0.6, h1(floor(t * 1.3) + n)); } return on * (0.985 + 0.015 * sin(t * 90.0 + n)); }
-// m — метры от левого верхнего угла, w — слово, точек в метре, столбиком ли, половина длины слова. Фон — просто чёрный
-float3 show(float4 w, float2 m, float t, float2 S, float2 mx, float2 my, float sd, float bad){
-  float2 p = (m - S * 0.5) * w.y; float3 C = tint(w.x), a = word(w.x, p, w.z, mx * w.y, my * w.y); float R = 8.0, u = (1.0 - a.r) * 60.0 / R, aa = max(length(mx) * w.y / R, 0.04), on = glow(floor(a.g * 10.625), t, sd, bad);
-  float3 c = C * on * (exp(-max(u - 0.9, 0.0) * 1.25) * 0.46 * step(0.004, a.r) + a.b * a.b * 0.085);      // свечение у самой трубки и слабый ореол
-  float body = smoothstep(1.0 + aa, 1.0 - aa, u); float3 tube_ = lerp(C * (1.25 - 0.40 * smoothstep(0.55, 1.0, u)), float3(1.0, 1.0, 1.0) + C * 0.16, exp(-u * u * 3.2) * 0.86), off = float3(0.085, 0.088, 0.096) * (1.35 - u) + C * 0.03; return lerp(c, lerp(off, tube_, on), body);
-}
+// горит ли буква n (0 — рамка и подпись, 200…203 — бегущие лампочки). mode: 1 — буквы зажигаются по одной, 2 — бежит волна. Изредка моргнёт; у неисправного экрана часть букв мертва
+float lamp(float n, float mode, float t, float sd, float bad){
+  if (n > 199.5) return md(n - 200.0 - floor(t * 5.0), 4.0) < 0.5 ? 0.12 : 1.0; if (n < 0.5) return 1.0;
+  float s = floor(t / 6.0) + n * 7.0 + sd, f = frac(t / 6.0) * 6.0, on = 1.0; if (h1(s) > 0.94 && f < 0.5) on = step(0.5, h1(floor(f * 22.0) + s)) * 0.85 + 0.10;
+  if (mode > 1.5) on *= 0.62 + 0.38 * smoothstep(-0.5, 0.6, sin(t * 2.4 - n * 0.9)); else if (mode > 0.5){ float c = md(t + sd, 13.0); on *= c > 12.55 ? 0.0 : c < 2.4 ? step(n * 0.24, c) : c > 11.6 && c < 12.2 ? step(0.5, frac(c * 3.3)) * 0.8 + 0.2 : 1.0; }
+  if (bad > 0.5){ float a = h1(n * 3.7 + sd); if (a < 0.30) on = 0.0; else if (a < 0.55) on *= step(0.42, h1(floor(t * 9.0) + n + sd)) * 0.7 + 0.3 * step(0.6, h1(floor(t * 1.3) + n)); } return on; }
+// m — метры от левого верхнего угла экрана, w — клетка листа. Вокруг вывески просто чёрный
+float3 show(float4 w, float mode, float2 m, float t, float2 S, float2 mx, float2 my, float sd, float bad){
+  float k = max(w.z / S.x, w.w / S.y), e = clamp(max(length(mx), length(my)) * k * 0.75, 0.5, 12.0); float2 p = (m - S * 0.5) * k + w.zw * 0.5; if (p.x < e || p.y < e || p.x > w.z - e || p.y > w.w - e) return float3(0.0, 0.0, 0.0);
+  float2 u = (w.xy + p) / SHEET; float3 c = TvTex(u, mx * k / SHEET, my * k / SHEET).rgb; c = c * c * 1.25; float n = floor(TvNum(u).r * 255.0 + 0.5); return lerp(dot(c, float3(0.3, 0.59, 0.11)) * 0.05 + c * 0.012, c, lamp(n, mode, t, sd, bad)); }
 // один удар: трещины, наклон осколков, белая крошка, чернота вокруг и мёртвые полосы
 void crack(float4 H, float2 q, float px, inout float ln, inout float wall, inout float frost, inout float gl, inout float sp, inout float2 tl, inout float ink, inout float3 bar){
   if (H.w < 0.0) return; float pat = floor(H.w), ang = (H.w - pat) * 6.28318, R = clamp(0.62 * fZ.y, 0.30, max(1.05, 0.20 * fZ.y)), age = max(_ImagoGlassT - H.z, 0.0), front = min(1.35, 0.10 + age * 9.0); float2 d = q - H.xy, v = d / R, w = float2(v.x * cos(ang) - v.y * sin(ang), v.x * sin(ang) + v.y * cos(ang)); float hit = length(w), sd = H.w * 7.13 + fS.z;
@@ -48,7 +50,7 @@ void crack(float4 H, float2 q, float px, inout float ln, inout float wall, inout
 float3 TvShade()
 {
   float vD = length(vW);      // по точке, а не между углами: экран большой, вблизи разница в разы
-  float2 S = fZ.xy, q = (vQ - 0.5) * S; float cx = vQ.x * 2.0 - 1.0, prog = fS.x, st = fS.y, sd = fS.z, t = _ImagoGlassT + sd * 0.37; float3 e = -vW / vD, N0 = normalize(cross(fY, fX)), N = normalize(N0 - fX * (4.0 * fZ.z * cx / S.x)); float nv = clamp(dot(N, e), 0.0, 1.0), fp = vD * _ImagoPx / max(0.20, nv), face = step(0.0, dot(N0, e));
+  float2 S = fZ.xy, q = (vQ - 0.5) * S; float cx = vQ.x * 2.0 - 1.0, st = fS.y, sd = fS.z, t = _ImagoGlassT + sd * 0.37; float3 e = -vW / vD, N0 = normalize(cross(fY, fX)), N = normalize(N0 - fX * (4.0 * fZ.z * cx / S.x)); float nv = clamp(dot(N, e), 0.0, 1.0), fp = vD * _ImagoPx / max(0.20, nv), face = step(0.0, dot(N0, e));
   float2 mx = ddx(q) * float2(1.0, -1.0), my = ddy(q) * float2(1.0, -1.0); float lum = max(fL.r, max(fL.g, fL.b)), rr = min(min(S.x, S.y) * 0.035, 0.05), bz = min(0.007 + 0.0062 * min(S.x, S.y), 0.034); float2 cr = abs(q) - S * 0.5 + rr + bz; float edge = length(max(cr, 0.0)) + min(max(cr.x, cr.y), 0.0) - rr, on = smoothstep(fp * 0.7, -fp * 0.7, edge);      // чёрный кант со скруглёнными углами
   // ---- удары
   float ln = 0.0, wall = 0.0, frost = 0.0, gl = 0.0, sp = 0.0, ink = 0.0; float2 tl = float2(0.0, 0.0); float3 bar = float3(0.0, 0.0, 0.0); crack(fA, q, fp, ln, wall, frost, gl, sp, tl, ink, bar); crack(fB, q, fp, ln, wall, frost, gl, sp, tl, ink, bar); crack(fC, q, fp, ln, wall, frost, gl, sp, tl, ink, bar); crack(fD, q, fp, ln, wall, frost, gl, sp, tl, ink, bar); float close_ = smoothstep(0.060, 0.012, fp); wall *= close_; frost *= close_; gl *= close_; sp *= close_; ln *= close_; tl *= close_;
@@ -58,7 +60,7 @@ float3 TvShade()
     float2 m = float2(q.x + S.x * 0.5, S.y * 0.5 - q.y) + tl * float2(0.05, -0.05), pit = float2(1.0, 1.0) * clamp(S.y / 320.0, 0.0034, 0.020); float led = smoothstep(pit.x * 0.80, pit.x * 0.26, fp); float2 mm = lerp(m, (floor(m / pit) + 0.5) * pit, smoothstep(0.0, 0.6, led)); float bad = st > 0.5 && st < 1.5 ? 1.0 : 0.0;
     float rough = dead > 0.0 ? 1.0 : fA.w >= 0.0 ? 0.45 * exp(-max(_ImagoGlassT - max(max(fA.z, fB.z), max(fC.z, fD.z)), 0.0) * 2.2) + 0.08 : 0.0; float2 blk = float2(0.0, 0.0); float tn = floor(t * 13.0);
     if (rough > 0.02){ float row = floor(m.y / S.y * 26.0 + h1(tn) * 5.0), a = h2(float2(row, tn)); if (a > 1.0 - rough * 0.62) mm.x += (h2(float2(row, tn + 3.0)) - 0.5) * S.x * 0.22 * rough; blk = floor(m / S * float2(20.0, 11.0)); }      // помехи после удара
-    pic = show(fE, mm, t, S, mx, my, sd, bad); if (rough > 0.02 && h2(blk + tn * 1.7) > 1.0 - rough * 0.16) pic *= 0.10;
+    pic = show(fE, fS.x, mm, t, S, mx, my, sd, bad); if (rough > 0.02 && h2(blk + tn * 1.7) > 1.0 - rough * 0.16) pic *= 0.10;
     if (S.x > 7.4){ float2 nm = max(float2(1.0, 1.0), floor(S / 1.28 + 0.5)), a = m / S * nm, id = floor(a), f = abs(frac(a) - 0.5) * S / nm; float hs = h2(id + sd); pic *= 0.965 + 0.07 * h2(id * 1.7 + sd); if (st > 0.5 && hs > 0.955) pic *= hs > 0.98 ? 0.03 : 0.55; float sm = max(f.x - S.x / nm.x * 0.5, f.y - S.y / nm.y * 0.5); pic *= 1.0 - 0.75 * smoothstep(-0.004 - fp, -0.002, sm) * smoothstep(0.03, 0.006, fp);      // большой щит собран из блоков
       for (int i = 0; i < 4; i++){ float4 H = i == 0 ? fA : i == 1 ? fB : i == 2 ? fC : fD; if (H.w >= 0.0){ float2 o = (id + 0.5) / nm * S - float2(H.x + S.x * 0.5, S.y * 0.5 - H.y); if (length(o) < 1.9 * (0.55 + 0.6 * h2(id + H.w))) pic *= step(0.86, h2(float2(floor(_ImagoGlassT * 11.0), id.x + id.y * 7.0))) * 0.7 * exp(-max(_ImagoGlassT - H.z, 0.0)); } } }
     // сама матрица: чёрное чуть светится подсветкой, у краёв просвет, сбоку краски бледнеют, по экрану ползёт полоса развёртки; вблизи видны красный, зелёный и синий столбики

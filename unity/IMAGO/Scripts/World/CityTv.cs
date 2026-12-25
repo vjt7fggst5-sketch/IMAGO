@@ -7,15 +7,15 @@ using UnityEngine.Rendering;
 namespace Imago
 {
     /// <summary>
-    /// Телевизоры города: гнутый экран с пикселями и подсветкой, на нём неоновая вывеска. От пуль трескаются, идут полосами и гаснут (правила — City).
-    /// Где какой — Resources/Arena/arena_tv.bytes, слова — tv.bytes и tv_en.bytes. Рисует шейдер IMAGO/Tv. Перенос js/map/tv.js.
+    /// Телевизоры города: гнутый экран с пикселями и подсветкой, на нём неоновая вывеска, у каждого места своя. От пуль трескаются, идут полосами и гаснут (правила — City).
+    /// Где какой и какая вывеска — Resources/Arena/arena_tv.bytes, лист вывесок — tv.bytes и tv_en.bytes, номера букв — tvid.bytes и tvid_en.bytes. Рисует шейдер IMAGO/Tv. Перенос js/map/tv.js.
     /// </summary>
     public class CityTv : MonoBehaviour
     {
-        /// <summary>Экран: c — середина, u — вправо, v — вверх, n — к зрителю; st: 0 работает, 1 часть букв мертва, 2 выключен, 3 разбит.</summary>
+        /// <summary>Экран: c — середина, u — вправо, v — вверх, n — к зрителю; how: 0 горит, 1 буквы зажигаются по одной, 2 бежит волна; st: 0 работает, 1 часть букв мертва, 2 выключен, 3 разбит.</summary>
         public class Tv
         {
-            public int id, word, st, hits, shot = -1, first, count;
+            public int id, word, how, st, hits, shot = -1, first, count;
             public bool flat, dead;
             public Vector3 c, u, v, n;
             public float w, h, hp;
@@ -24,9 +24,6 @@ namespace Imago
         public static CityTv I;
         public Tv[] All = new Tv[0];
         const float Sag = 0.030f;                              // насколько края гнутого экрана ближе к зрителю, доля ширины (как в tvset.py и js/map/tv.js)
-        // ширина слова и высота букв на листе: КОВЧЕГ, МЕТРО, СЕКТОР 7, ОТЕЛЬ, БАР, КИНО, ЛАПША, АПТЕКА, НОЧЬ
-        static readonly float[] WideRu = { 759f, 675f, 900f, 651f, 372f, 522f, 708f, 786f, 510f }, TallRu = { 150f, 150f, 135f, 150f, 150f, 150f, 150f, 150f, 150f };
-        static readonly float[] WideEn = { 372f, 678f, 900f, 639f, 375f, 720f, 900f, 900f, 567f }, TallEn = { 150f, 150f, 134f, 150f, 150f, 150f, 146f, 123f, 150f };
         static readonly Color[] Tints =
         {
             new Color(0.16f, 0.76f, 1f), new Color(1f, 0.56f, 0.14f), new Color(1f, 0.68f, 0.18f), new Color(1f, 0.22f, 0.52f), new Color(1f, 0.18f, 0.74f),
@@ -49,12 +46,12 @@ namespace Imago
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))
             using (var ms = new MemoryStream()) { gz.CopyTo(ms); raw = ms.ToArray(); }
             int n = System.BitConverter.ToInt32(raw, 4), aL = 8 + n * 48, aK = aL + n * 12, aS = aK + n;
-            if (aS + n != raw.Length) { Debug.LogError("IMAGO: arena_tv.bytes повреждён, длина не сходится."); return; }
+            int aW = aS + n, aC = aW + n;                      // номер вывески у каждого экрана, потом число вывесок и клетки листа: x, y, ширина, высота, как горит
+            if (aC >= raw.Length || aC + 1 + raw[aC] * 10 != raw.Length) { Debug.LogError("IMAGO: arena_tv.bytes повреждён, длина не сходится."); return; }
 
             All = new Tv[n];
             var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tan = new List<Vector4>(); var col = new List<Color32>(); var tri = new List<int>();
             var q0 = new List<Vector4>(); var q6 = new List<Vector4>();
-            float[] wide = Lang.En ? WideEn : WideRu, tall = Lang.En ? TallEn : TallRu;
             for (int i = 0; i < n; i++)
             {
                 var q = new Vector3[4];
@@ -66,9 +63,10 @@ namespace Imago
                 p.u = U / p.w; p.v = V / p.h; p.n = Vector3.Cross(p.v, p.u).normalized;
                 p.hp = Strong(p); p.dead = p.st > 1; p.first = pos.Count;
                 All[i] = p;
-                bool up = p.h > p.w;
-                int word = up && p.word > 7 ? 3 : p.word, cols = p.w >= 4.95f ? 10 : 6;
-                float sag = p.flat || p.w < 1.17f ? 0f : p.w * Sag * 0.985f, dots = up ? 1000f / (0.86f * p.h) : Mathf.Max(wide[word] / (0.80f * p.w), tall[word] / ((p.w > 4f * p.h ? 0.60f : 0.44f) * p.h));
+                int cols = p.w >= 4.95f ? 10 : 6, cell = aC + 1 + raw[aW + i] * 10;
+                float sag = p.flat || p.w < 1.17f ? 0f : p.w * Sag * 0.985f;
+                var place = new Vector4(System.BitConverter.ToUInt16(raw, cell), System.BitConverter.ToUInt16(raw, cell + 2), System.BitConverter.ToUInt16(raw, cell + 4), System.BitConverter.ToUInt16(raw, cell + 6));
+                p.how = System.BitConverter.ToUInt16(raw, cell + 8);
                 var light = new Color32((byte)(r / 4), (byte)(g / 4), (byte)(b / 4), 255);
                 for (int k = 0; k <= cols; k++)
                     for (int y = 0; y < 2; y++)
@@ -76,7 +74,7 @@ namespace Imago
                         float x = k / (float)cols, c = x * 2f - 1f;
                         pos.Add(Vector3.Lerp(Vector3.Lerp(q[0], q[3], x), Vector3.Lerp(q[1], q[2], x), y) - p.n * (sag * (1f - c * c)));
                         nor.Add(p.u); tan.Add(new Vector4(p.v.x, p.v.y, p.v.z, sag)); col.Add(light);
-                        q0.Add(new Vector4(x, y, p.w, p.h)); q6.Add(new Vector4(word, dots, up ? 1f : 0f, up ? 440f : wide[word] * 0.5f));
+                        q0.Add(new Vector4(x, y, p.w, p.h)); q6.Add(place);
                         state.Add(Vector4.zero);
                         for (int m = 0; m < 4; m++) hit[m].Add(Vector4.zero);
                     }
@@ -95,6 +93,9 @@ namespace Imago
             Texture2D words = CityProbes.Picture("Arena/tv" + Lang.Tail, true);
             words.anisoLevel = 8;
             mat.SetTexture("_Tv", words);
+            Texture2D letters = CityProbes.Picture("Arena/tvid" + Lang.Tail, false);
+            letters.filterMode = FilterMode.Point;
+            mat.SetTexture("_TvN", letters);
             if (cracks != null) cracks.Cracks(mat);
             var go = new GameObject("City TVs");
             go.transform.SetParent(transform, false);
@@ -114,7 +115,7 @@ namespace Imago
         {
             var none = new Vector4(0f, 0f, -1e4f, -1f);
             int i = p.id;
-            Put(p, state, new Vector4(p.word, p.st, (uint)(i * 2654435761L) % 997 / 7f, 0f));
+            Put(p, state, new Vector4(p.how, p.st, (uint)(i * 2654435761L) % 997 / 7f, 0f));
             Put(p, hit[0], p.st == 3 ? new Vector4((Rnd(i, 1) - 0.5f) * p.w * 0.55f, (Rnd(i, 2) - 0.5f) * p.h * 0.55f, -100f, 4f + Rnd(i, 3) * 0.99f) : none);
             Put(p, hit[1], p.st == 3 && Rnd(i, 4) > 0.45f ? new Vector4((Rnd(i, 5) - 0.5f) * p.w * 0.8f, (Rnd(i, 6) - 0.5f) * p.h * 0.7f, -100f, Mathf.Floor(Rnd(i, 7) * 3.99f) + Rnd(i, 8) * 0.99f) : none);
             Put(p, hit[2], none); Put(p, hit[3], none);

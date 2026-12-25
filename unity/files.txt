@@ -1,6 +1,6 @@
 f6b56302247a67320c1f75a2bf4b389f1ac2866976788d4b266fdeccdf64df9e  ./link.xml
-36eaac7ce240d5c7433aec76d0eae2e7923ca912b1328d8592ff0082ec85d053  ./Editor/ImagoMenu.cs
-e8d0b555f120d5e0115b854dc1e49096f008c3426f05ff48459a0f4ddc52f523  ./Icon/imago.png
+f6df6f8885e725e01ead54561f8a56326f8942526c494389ecd5ccb0f4233a5c  ./Editor/ImagoMenu.cs
+6f1f3fed2ca09ffd21dd187da0d509fb83294bafa8de5398463eb734c85fc131  ./Icon/imago.png
 6901af12ce9699c98b0e5ef4a0aad3bc7a1c0ee7d31935248beb567a64b2471f  ./Resources/ImagoAgnec.shader
 6572424bce8dad034db70dbea9e3d0d08711b7aff6260ad55a3faec5557b9a58  ./Resources/ImagoAir.shader
 97b42968678711c4287576b6d6b778b503c98d74f406f61a5609940b9fd39c07  ./Resources/ImagoAsh.shader
@@ -37,8 +37,8 @@ eb96241991be139480fd3284ff91389261818c3b9102c4ec9195732eb575f6b5  ./Resources/Im
 ac84473bbe55908aa590ea87055f80ab3fde2f0ba374068ce07c0958bb947353  ./Resources/ImagoSkyCommon.hlsl
 8e58aeab993176938903dd920dca71cf01ed3c480f4470bc030a159ae041fd67  ./Resources/ImagoSkyProc.shader
 c059c7bde3f52ca1b7f720845685813930b25d489754075152007b7aa73c6281  ./Resources/ImagoSmoke.shader
-e12daa8208e97583a9fc6751d52db9f824af51c8803395d6217f464095473c5f  ./Resources/ImagoTv.shader
-89ef025c8bcaf3f3aaf637139c946fb4752ec65c32d963ae6abe3d43ced3ff0d  ./Resources/ImagoTvCore.hlsl
+320f2913ad4655ac5f06edf3dfab6c9ad852982ff4ca1adf08b81fb5dd29d89b  ./Resources/ImagoTv.shader
+747b90c4b35662de8951fab7b6d6efcf98426157133c6611c465f593f3a3bdf9  ./Resources/ImagoTvCore.hlsl
 b84f1e8e8c337a1fe19ccc0ed33c59a83a5be9769c85b2e178475d4767e4b928  ./Resources/ImagoVisor.shader
 4b8838f42bb9129a246fc20705f9caa1384ec53ed00bd2aceeca0363ec9504b7  ./Resources/ImagoWindow.shader
 bfb25a33573f81325d5aeff6d911b417fb4916e907955bf74470a0c69ea2b887  ./Resources/Agnec/agnec_clips.bytes
@@ -62,7 +62,7 @@ c96389361a87e07f963fe391fe9b8392a43c94b6bbab970cd50f700a727c94f2  ./Resources/Ar
 3c05da84c69686af5ca9cada294eb1a49f28d326ced4a2b96ea887d97b2489d9  ./Resources/Arena/arena_nav.bytes
 ef93514e7341dc8765d69b1570cf42c45639aec91a02bf0175a3ee6dbe3da5db  ./Resources/Arena/arena_spawn.txt
 5772ced0c1e309798524ce19c1bc3992728d17d074bab85d24a47851e62ae109  ./Resources/Arena/arena_sun.bytes
-7c84affbad24c0fbf7c105e7293aa0e61d1ddbbacf8bf10c851a30848f111bc8  ./Resources/Arena/arena_tv.bytes
+93302e930d1867ec186795449fd8d2451afb241d9cdb49281c3d2b8608c7ae25  ./Resources/Arena/arena_tv.bytes
 c69a31fb64e4fc5ecfbdf22f731c8b3d8aae43ae1318341db5819c510b9c222b  ./Resources/Arena/arena_under.bytes
 7e7d69e47b2d49028dd9059923c4db9b285d96240c84dd571c8bfa3cd1a4e6b2  ./Resources/Arena/city.bytes
 913d233f91a6b2f4111226cede0b755e8b434d1f7ad288392f9b00b025dbb3c2  ./Resources/Arena/frac_1.bytes
@@ -72,8 +72,10 @@ c69a31fb64e4fc5ecfbdf22f731c8b3d8aae43ae1318341db5819c510b9c222b  ./Resources/Ar
 07ebbaf15145bbe450363899dc46f856ca6cc6bdeb12d294b9d9f95afece9969  ./Resources/Arena/probes.bytes
 82208b35ebf9fd59666f9d00dbfbcab1ba6ed479eb6bbaddc985c7367ecb21da  ./Resources/Arena/rooms_l.bytes
 6446838a5c34b6abd867a646bea3bcdb2e65e128e3ea220f69ae7e1009e570b2  ./Resources/Arena/rooms_s.bytes
-302e001b3cd147c89b16ea07082d9644e4302bcb5ef21cd03c1af09fd19a9ad2  ./Resources/Arena/tv.bytes
-1d46211af03b05b7f1c8c782804dbaa1bc79add033167424ae8bb5178ee414da  ./Resources/Arena/tv_en.bytes
+8853241c429e1616c42d9fc3924aa0223a3e1dbe2344c97455fe0165e5e21827  ./Resources/Arena/tv.bytes
+a21d60d9e4b8a1ccab1114c5ce928ae00a91701f5bf4ca1bead355fde53dff86  ./Resources/Arena/tv_en.bytes
+a15712e74eae058760ab3eb4bdee1b39b91458910a592f809a5a824f0d9a87e7  ./Resources/Arena/tvid.bytes
+25b30439a8cae2d29c2169547398f6e4090a01ca6c67787248a15fa305e3ea6b  ./Resources/Arena/tvid_en.bytes
 6548f4b6d8892daacbba38f6c9028b1b06c8a05e0c62cd82d3dbbf574c4edc11  ./Resources/Arena/windows.bytes
 b60380ce1e6e0b247e81e2fbd41fc03d590b71e75ee8047ef9b476e200f9fe36  ./Resources/Arsenal/gun_dec.bytes
 8367d933801d0e4272e9d9366c4c08daf53399fe9cff6fb56cb05155dc4181ca  ./Resources/Arsenal/gun_dec_en.bytes
@@ -191,7 +193,7 @@ bf6c33f087d34c3ac53687d0105262e411bc8a63c1e23e73c9ee44855e62e4b5  ./Scripts/Core
 03352d78055daf5bb0191ab3392b7148954dad6584912dcdb3eef5c1d839fcd3  ./Scripts/Core/Inp.cs
 82e96fa85f5f84f8e76990905473112243f96d6cc6c2fc6211a990c40e87d6cd  ./Scripts/Core/Lang.cs
 a43e0944e5a6e3e6903e84e36b15d57ec96857afc03d19073850a3ce5b1aef33  ./Scripts/Core/Snd.cs
-4b62ba89e30bb5366489534f0fc3126b7869e594256fcc2867cc0e8f23c6d5d4  ./Scripts/Core/Updater.cs
+e1fd385606bd6d11449cd44369dd0b0ab4551b1e942081a5258fb0d859253ac5  ./Scripts/Core/Updater.cs
 c4862b89fc6f9c4e9dd758e436c9aea38ef1a38b32639badcb04117b2b0226d7  ./Scripts/Enemies/AgnecAI.cs
 c72d11ba2f1eb8fd783b4da90e1377f5a3bfaf2607fd266269b8ff00bb86c5f8  ./Scripts/Enemies/Anatomy.cs
 2fa3fe9f3273e8dfc7a6c7606afc161f4386f86d8961a74a499c3f0e6c837493  ./Scripts/Enemies/ArcherAI.cs
@@ -243,7 +245,7 @@ af7f0e0edd43d3b1bd96bd007b854dae122a3ece085f311e7bb9c920fa1b6e2e  ./Scripts/Worl
 c9e9fda758b13bec042afef1d9e5f7ace78bdfc64797dedc71071e0a9e8a5b00  ./Scripts/World/City.cs
 2a3c23d1b271981a041b020d35f8a6a07c09c992b755dc5a68d3ee471521e52d  ./Scripts/World/CityFrac.cs
 15594b0e60e8baa1366b2a8b01a9bf91e7d7f23fa87104beeb5f5d5d30ae6c77  ./Scripts/World/CityGlass.cs
-5778f5ba1495fdc9a4924e3bdb0867515f4a23b348ae77d38c8cd009b240abb2  ./Scripts/World/CityTv.cs
+6bff7a76e4a5d65904c6a2ed15af1704b063bb967510aa91c33d5efecd7353eb  ./Scripts/World/CityTv.cs
 9b92ff2f8556086ca155351702d75c5670bf25341a2bdcc4ae6fec860cd2b3ae  ./Scripts/World/CityWindows.cs
 6efee1afc3a19129dcb58ff8166f156d7a4d76c8241a3300d1c618111a97a70c  ./Scripts/World/FxBuilder.cs
 cae2ea164570607d644bcbcf424a85d4a37f69cb67777d94cb7525556afda88b  ./Scripts/World/GlassBreak.cs

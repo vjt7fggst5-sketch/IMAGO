@@ -10,7 +10,7 @@ namespace Imago
     /// </summary>
     public static class Updater
     {
-        public const string Version = "3.2.5";
+        public const string Version = "3.3.0";
         public enum St { Off, Checking, Latest, New, NoNet, Working, Ready, Failed }
         public static St State { get; private set; }
         /// <summary>Номер новой версии и что в ней.</summary>
