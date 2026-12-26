@@ -93,9 +93,9 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
   float zAt(float d){ return -uProj[3][2] / (d * 2.0 - 1.0 + uProj[2][2]); } vec3 at(vec2 uv, float d){ float z = zAt(d); return vec3((1.0 - uv * 2.0) * z / vec2(uProj[0][0], uProj[1][1]), z); }
   vec3 dusk(vec3 d){                                                // небо для луж, если отражение не попало в кадр
     float m = max(d.y, 0.0), t = max(dot(d, uSun), 0.0); vec3 c = mix(vec3(0.50, 0.40, 0.36), vec3(0.24, 0.28, 0.38), smoothstep(0.02, 0.55, m)); return c + uSunC * (pow(t, 4.0) * 0.28 + pow(t, 40.0) * 0.6); }
-  vec3 mirror(vec3 base, float k){
+  vec3 mirror(vec3 base, float k, float wet){                       // wet — это мокрая кровь: она гладкая, рябь почти не видна, и отражает тем сильнее, чем положе смотришь
     float d = texture2D(tD, vUv).x; vec3 p = at(vUv, d), v = normalize(p), w = (uCam * vec4(p, 1.0)).xyz;
-    vec2 rp = vec2(texture2D(uSmog, w.xz * 0.21 + uTime * 0.021).r, texture2D(uSmog, w.zx * 0.23 - uTime * 0.017).g) - 0.5;      // рябь
+    vec2 rp = vec2(texture2D(uSmog, w.xz * 0.21 + uTime * 0.021).r, texture2D(uSmog, w.zx * 0.23 - uTime * 0.017).g) - 0.5; if (wet > 0.0){ rp *= 0.30; vec3 fn = normalize(cross(dFdx(w), dFdy(w))); float f = 1.0 - abs(normalize(mat3(uCam) * v).y); k *= smoothstep(0.40, 0.70, abs(fn.y)) * (0.03 + 0.80 * f * f * f); if (k < 0.01) return base; }      // рябь
     vec3 n = normalize(vec3(rp.x * 0.075, 1.0, rp.y * 0.075)), r = normalize(reflect(normalize(mat3(uCam) * v), n)); vec3 rv = normalize((vec4(r, 0.0) * uCam).xyz); if (r.y < 0.01) return base;
     float t = 0.12, dt = 0.16, hit = 0.0, was = 0.0; vec2 uv = vUv; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t += dt * j * 0.6; vec2 pj = 0.5 * vec2(uProj[0][0], uProj[1][1]);
     for (int i = 0; i < STEPS; i++){
@@ -128,7 +128,7 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
     float o = texture2D(tO, uv).r; c *= mix(mix(vec3(0.80, 0.86, 1.0) * o, vec3(1.0), o), vec3(1.0), smoothstep(0.85, 1.4, max(c.r, max(c.g, c.b))));
     #endif
     #ifdef MIRROR
-    float k = (1.0 - s.a) * 1.25; if (k > 0.02) c = mirror(c, min(k, 0.92));
+    float k = (1.0 - s.a) * 1.25; if (k > 0.02) c = mirror(c, min(k, 0.92), 0.0); else if (s.a > 1.05) c = mirror(c, min((s.a - 1.0) * 0.5, 1.0) * smoothstep(1.5, 2.4, c.r / max(max(c.g, c.b), 0.004)), 1.0);
     #else
     c = mix(c, vec3(0.36, 0.31, 0.32), clamp((1.0 - s.a) * 0.42, 0.0, 0.5));      // простой вид: лужа просто светлее от неба
     #endif

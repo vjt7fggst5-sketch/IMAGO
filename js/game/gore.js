@@ -13,7 +13,7 @@ class Ring {                                                    // кольце�
 }
 
 // Пятна не копятся слоями: на одном месте их не больше LAY, новое встаёт вместо самого старого, которое оно закрывает. Раньше в гуще боя их ложилось по триста одно на другое:
-// видно только верхние, а видеокарта рисует все. Больших луж на месте — три. Клетка — 0,45 м на полу или стене; каждое пятно помнит, в каких клетках лежит его середина.
+// видно только верхние, а видеокарта рисует все. Больших луж на месте — две. Клетка — 0,45 м на полу или стене; каждое пятно помнит, в каких клетках лежит его середина.
 const LAY = 5, BIG = 0.42, CELL = 0.45;
 class Marks extends Ring {
   constructor(max){ super(max, 12); this.at = Array.from({length: max}, () => ({on: [], x: 0, y: 0, z: 0, size: 0, t: 0})); this.map = new Map(); }
@@ -23,7 +23,7 @@ class Marks extends Ring {
   room(p, n, size, now, keep){
     const ax = Math.abs(n[1]) > 0.7 ? 0 : Math.abs(n[0]) > Math.abs(n[2]) ? 1 : 2, [u, v, w] = ax === 0 ? [p[0], p[2], p[1]] : ax === 1 ? [p[1], p[2], p[0]] : [p[0], p[1], p[2]], a = this.map.get(this.key(ax, u, v, w)); this.ax = ax; this.u = u; this.v = v; this.w = w; if (!a) return -1;
     let old = -1, n0 = 0, n1 = 0, o1 = -1; for (let j = a.length - 1; j >= 0; j--){ const i = a[j], m = this.at[i]; if (now - m.t > keep * 1.1){ this.drop(i); continue; } const l = Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]); if (m.size < size * 0.5 && l < size * 0.4){ this.drop(i); this.wipe(i); continue; } n0++; if (m.size >= BIG){ n1++; if (o1 < 0 || m.t < this.at[o1].t) o1 = i; } if (m.size <= size * 1.5 && l < (size + m.size) * 0.5 && (old < 0 || m.t < this.at[old].t)) old = i; }
-    return size >= BIG && n1 >= 3 ? o1 : n0 < LAY ? -1 : old < 0 ? -2 : old;
+    return size >= BIG && n1 >= 2 ? o1 : n0 < LAY ? -1 : old < 0 ? -2 : old;
   }
   wipe(i){ this.data[i * 12 + 7] = 0; if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i; }
   set(i, now, p, size, v){                                       // i из room()
@@ -37,7 +37,7 @@ export function makeGore(rays, big = true){
   let K = big ? 1 : 0.6, KEEP = 9;                              // сколько крови и сколько секунд лежат куски (настройки графики)
   // капли: p0.xyz, t0 · v0.xyz, tEnd · размер, зерно, вид (0 кровь, 1 мраморная крошка), g
   const drops = new Ring(4500, 12);
-  // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез)
+  // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез, 3 потёк по стене; дробь — насколько закрыто небо)
   const marks = new Marks(4500);
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
   const puffs = new Ring(700, 16);
@@ -46,7 +46,8 @@ export function makeGore(rays, big = true){
     /** Настройка: доля крови, сколько кусков и пятен держать, сколько секунд куски лежат. */
     set(blood, pieces, keep){ K = blood; MAXG = pieces; KEEP = keep; drops.limit(1200 + 2400 * blood); marks.limit(1400 + 1400 * blood); puffs.limit(220 + 240 * blood); while (gibs.length > MAXG * 1.2) gibs.shift(); },
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
-    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ const i = kind === 2 ? -1 : marks.room(p, n, size, g.time, KEEP); if (kind === 2) marks.room(p, n, 0.01, g.time, KEEP); if (i === -2) return; if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.set(i, at, p, kind === 2 ? 0.01 : size, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind]); },
+    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ const i = kind === 2 ? -1 : marks.room(p, n, size, g.time, KEEP); if (kind === 2) marks.room(p, n, 0.01, g.time, KEEP); if (i === -2) return; if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.set(i, at, p, kind === 2 ? 0.01 : size, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind ? kind : shut(p, n)]);
+      if (kind === 0 && size > 0.15 && Math.abs(n[1]) < 0.6) for (let k = 1 + Math.floor(rnd() * 1.4 + Math.min(4, size * 5.5)); k > 0; k--) drip(p, n, size, at); },
     /** Одна капля: летит, шлёпается пятном. */
     drop(p, v, size, spot = 1, kind = 0){
       const h = arc(p, v, G, 2.4); drops.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], g.time + (h ? h.t : 2.4), size, rnd() * 90, kind, G);
@@ -110,6 +111,15 @@ export function makeGore(rays, big = true){
     const ux = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0], x = norm([ux[1] * n[2] - ux[2] * n[1], ux[2] * n[0] - ux[0] * n[2], ux[0] * n[1] - ux[1] * n[0]]), y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]], m = [-n[0], -n[1], -n[2]];
     for (let i = 0; i < 3; i++){ let ok = true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const r = s * 0.85, q = [0, 1, 2].map(k => p[k] + n[k] * 0.12 + (x[k] * a + y[k] * b) * r), h = rays.ray(q, m, 0.34); if (!h || h.n[0] * n[0] + h.n[1] * n[1] + h.n[2] * n[2] < 0.8){ ok = false; break; } } if (ok) return s; s *= 0.62; }
     return s;
+  }
+  // насколько закрыто небо над этим местом: 0 — открыто, 0,45 — под крышей. Спрашиваем один раз на клетку 1,5 м
+  const roof = new Map();
+  function shut(p, n){ const k = Math.round(p[0] / 1.5) + 512 + (Math.round(p[2] / 1.5) + 512) * 1024 + (Math.round(p[1] / 2) + 64) * 1048576; let v = roof.get(k); if (v === undefined){ const h = rays.ray([p[0] + n[0] * 0.15, p[1] + n[1] * 0.15 + 0.05, p[2] + n[2] * 0.15], [0, 1, 0], 40); v = h ? 0.45 - 0.28 * Math.min(1, h.t / 25) : 0; if (roof.size > 4000) roof.clear(); roof.set(k, v); } return v; }
+  // потёк по стене из-под пятна: ниже стены не свисает
+  function drip(p, n, size, at){
+    const l = Math.hypot(n[0], n[2]) || 1, x = [n[2] / l, 0, -n[0] / l], y = norm([n[0] * n[1], n[1] * n[1] - 1, n[2] * n[1]]), a = (rnd() + rnd() - 1) * 0.52 * size, b = (0.05 + 0.25 * rnd()) * size, w = 0.020 + 0.022 * rnd() + 0.018 * Math.min(1, size), o = [0, 1, 2].map(i => p[i] + x[i] * a + y[i] * b); let L = (0.22 + 0.45 * rnd() + 0.9 * rnd() ** 3) * Math.min(1.5, 0.45 + size * 1.3), ok = false;
+    for (let i = 0; i < 4 && !ok; i++){ const e = [0, 1, 2].map(j => o[j] + y[j] * (L + 0.04) + n[j] * 0.12), h = rays.ray(e, [-n[0], -n[1], -n[2]], 0.3); ok = !!h && h.n[0] * n[0] + h.n[1] * n[1] + h.n[2] * n[2] > 0.8; if (!ok) L *= 0.55; } if (!ok) return;
+    if (marks.room(o, n, 0.01, g.time, KEEP) === -2) return; marks.set(-1, at + 0.15, o, 0.01, [o[0] + n[0] * 0.013, o[1] + n[1] * 0.013, o[2] + n[2] * 0.013, at + 0.15 + 0.5 * rnd(), n[0], n[1], n[2], w, rnd() * 90, L, 0, 3]);
   }
   function next(q){ q.hit = arc(q.p0, q.v0, G, 3); }
   function bounce(q){

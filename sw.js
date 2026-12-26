@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.7.1';
+const VERSION = '3.8.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -45,7 +45,9 @@ const REVS = {
  "audio/sfx.bin": "aa42c45ebc56",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
- "models/blood.webp": "dd383f69a57c",
+ "models/blood-body.webp": "17000dab17bb",
+ "models/blood-n.webp": "269d30c4ce5e",
+ "models/blood.webp": "7fe19f2979f5",
  "models/crack-1.webp": "f4f72044cfe8",
  "models/crack-2.webp": "1685bc9667b9",
  "models/crack-3.webp": "2e709b996f26",
@@ -155,7 +157,7 @@ const SHELL_FILES = [
   'js/game/limbs.js',
   'js/game/ragdoll.js',
   'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/frac.js', 'js/map/tv.js', 'js/map/tvdata.js', 'js/game/shatter.js', 'js/map/gloss.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
-  'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/gore-view.js',
+  'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/blood.js', 'js/game/gore-view.js',
   'js/game/anatomy.js', 'js/game/gfx.js', 'js/game/icon-map.js', 'js/game/organ-view.js', 'js/map/pads.js', 'js/map/sunshade.js', 'img/icons.webp', 'img/guns.webp', 'js/game/cockpit.js', 'js/game/cockpit-data.js', 'js/game/dials.js', 'js/game/dials-font.js', 'js/game/hive.js', 'js/game/hud.js', 'js/game/kinds.js', 'js/game/nav.js', 'js/game/play.js', 'js/game/skel.js', 'js/game/visor.js', 'js/game/waves.js', 'js/game/weapon-view.js', 'js/game/weapons.js', 'js/game/world.js',
   'js/map/shield.js', 'js/map/flame.js', 'js/map/beam.js', 'js/map/ash.js',
   'js/map/phys.js',

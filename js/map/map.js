@@ -590,7 +590,7 @@ export async function createMap(root, onProgress){
     started = true;
   }
   // ---- бой: враги, оружие, волны (js/game). Отдельная загрузка: кто пришёл просто посмотреть карту, лишнего не качает
-  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog, ...live.U, ...sunMap.U, uAmb: live.uAmb};
+  const uGame = {uSun: worldMat.uniforms.uSun, uSunC: worldMat.uniforms.uSunC, uFogC: worldMat.uniforms.uFogC, uDens: worldMat.uniforms.uDens, uSnap, uTime, uSmog, uGrain, ...live.U, ...sunMap.U, uAmb: live.uAmb};
   let fightP = null;
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;

@@ -5,7 +5,8 @@ import * as E from '../fx/energy.js';
 import {makeEnergy, makeSoft, noiseTex, SOFT} from '../fx/layer.js';
 import {add, sub, dot, len, norm, WALL} from './combat.js';
 import {imgTex} from './enemy-view.js';
-import {LIVE_GLSL} from '../map/glow.js';
+import {LIVE_GLSL, LAMPS} from '../map/glow.js';
+import {bloodTex, markVert, markFrag, dropVert, dropFrag} from './blood.js';
 import {SHADOW_GLSL, DEPTH_FRAG} from '../map/sunshade.js';
 import {slabGeo, marbleTex, slabFrag, SLAB_VERT, STONE} from '../map/marble.js';
 import {fetchBuffer} from '../shared.js';
@@ -51,29 +52,10 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
   // эффекты и клубы — отдельные сцены: их рисует glow.js поверх кадра, зная его глубину
   const B = new E.Batch(G.coarse ? 48000 : 90000, G.coarse ? 60 : 120), EN = makeEnergy(B, uT, soft, U.uSun.value, U.uSunC.value); fx.scene.add(EN.mesh); fx.bends.add(EN.warp);
   // ---- капли: штрих вдоль полёта
-  const drops = ringMesh(G.gore.drops, ['a', 'b', 'c'], `attribute vec4 a, b, c; uniform float uT; varying vec2 vP; varying float vD; varying float vK;
-    void main(){ float t = uT - a.w; vP = position.xy; vK = c.z; if (t < 0.0 || uT > b.w || c.x <= 0.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-      vec3 p = a.xyz + b.xyz * t - vec3(0.0, c.w * 0.5 * t * t, 0.0), v = b.xyz - vec3(0.0, c.w * t, 0.0); p.z = -p.z; v.z = -v.z; vec3 e = p - cameraPosition; float l = length(e), s = c.x * (1.0 + l * 0.018); vec3 d = normalize(v), x = normalize(cross(d, e));
-      float st = 1.0 + min(length(v) * 0.24, 4.2); p += x * position.x * s * 0.62 + d * (position.y - 0.4) * s * st; vD = l; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    `varying vec2 vP; varying float vD; varying float vK; ${FOG} void main(){ float w = vP.y > 0.55 ? sqrt(max(0.0, 1.0 - pow((vP.y - 0.55) / 0.45, 2.0))) : pow(max(0.0, (vP.y + 1.0) / 1.55), 0.8); float m = smoothstep(w, w - 0.35, abs(vP.x)); if (m < 0.03) discard; vec3 c = vK > 0.5 ? vec3(0.8, 0.77, 0.72) : mix(vec3(0.50, 0.018, 0.014), vec3(0.24, 0.006, 0.006), smoothstep(0.1, 0.9, abs(vP.x))); c += vec3(0.75, 0.55, 0.5) * smoothstep(0.32, 0.05, length(vP - vec2(-0.15, 0.45))) * 0.55; gl_FragColor = vec4(haze(c, vD) * m, m); }`, UU, 3);
-  // ---- пятна: растекаются, на стенах текут вниз, сохнут и под конец впитываются от краёв к середине. Рисунок — готовая картинка (models/blood.webp, собирает /home/claude/gore/atlas.py): считать его в каждой точке каждого слоя было дороже всего кадра
-  const bt = await imgTex('models/blood.webp'); bt.colorSpace = THREE.NoColorSpace; bt.wrapS = bt.wrapT = THREE.ClampToEdgeWrapping; bt.magFilter = THREE.LinearFilter; bt.minFilter = THREE.LinearMipmapLinearFilter; bt.generateMipmaps = true; bt.anisotropy = 4; bt.needsUpdate = true; const uKeep = {value: 30};
-  const marks = ringMesh(G.gore.marks, ['a', 'b', 'c'], `attribute vec4 a, b, c; uniform float uT; uniform float uKeep; varying vec2 vP; varying vec4 vC; varying float vD; varying float vT; varying vec2 vDn; varying vec2 vUV; flat varying vec2 vWall;
-    void main(){ float t = uT - a.w, life = uKeep * (0.92 + 0.16 * fract(c.x * 7.31)); vC = c; vT = t; if (t < 0.0 || b.w <= 0.0 || t > life){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 n = b.xyz, u = abs(n.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), x = normalize(cross(u, n)), y = cross(n, x); float an = c.z, cs = cos(an), sn = sin(an);
-      vec3 X = x * cs + y * sn, Y = y * cs - x * sn; float s = b.w * (0.45 + 0.55 * smoothstep(0.0, 0.16, t)), st = c.w > 1.5 ? 1.0 : c.y; vP = position.xy * 1.30; vec3 p = a.xyz + (X * vP.x * st + Y * vP.y) * s; vWall = vec2(c.w < 0.5 && abs(n.y) < 0.6 ? 1.0 : 0.0, smoothstep(life - min(5.0, uKeep * 0.3), life, t)); vDn = vec2(-X.y / st, -Y.y);
-      float k = fract(c.x * 0.7313), id = b.w > 0.42 ? floor(k * 24.0) : b.w > 0.13 ? 24.0 + floor(k * 24.0) : 48.0 + floor(k * 16.0); vec2 q = vec2(fract(c.x * 3.17) > 0.5 ? -position.x : position.x, position.y) * 0.4921875 + 0.5; vUV = (vec2(mod(id, 8.0), floor(id / 8.0)) + q) / 8.0;
-      p.z = -p.z; vD = length(p - cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); gl_Position.z -= 0.00035 * gl_Position.w; }`,
-    `uniform sampler2D uBl; varying vec2 vP; varying vec4 vC; varying float vD; varying float vT; varying vec2 vDn; varying vec2 vUV; flat varying vec2 vWall; ${FOG} ${NOISE}
-    void main(){ float sd = vC.x * 7.0; vec3 c, B = texture2D(uBl, vUV).rgb; float m;
-      if (vC.w > 1.5){                                          // разрез от диска
-        float w = 0.10 * sqrt(max(0.0, 1.0 - vP.x * vP.x)), d = abs(vP.y + 0.05 * sin(vP.x * 9.0 + sd)); m = smoothstep(w, w * 0.4, d) * step(abs(vP.x), 1.0); float hot = exp(-vT * 1.6); c = mix(vec3(0.03), vec3(1.0, 0.45, 0.12), hot); m *= 0.9 * (1.0 - vWall.y); }
-      else if (vC.w > 0.5){ float r = length(vP); m = smoothstep(1.0, 0.15, r + (gn(vP * 3.0 + sd) - 0.5) * 0.6) * 0.72 * (1.0 - vWall.y); c = vec3(0.025, 0.02, 0.02) + vec3(0.9, 0.30, 0.06) * exp(-vT * 3.0) * smoothstep(0.6, 0.0, r); }
-      else {
-        float f = B.r - vWall.y * 0.52, w = clamp(fwidth(f) * 0.8, 0.035, 0.30), d = (f - 0.5) * 0.4; m = smoothstep(0.5 - w * 0.5, 0.5 + w, f);
-        if (vWall.x > 0.5){ vec2 dn = normalize(vDn + 1e-5); float al = dot(vP, dn), ac = dot(vP, vec2(-dn.y, dn.x)), k = gh(vec2(floor(ac * 9.0), sd)), L = (0.3 + 1.0 * k) * (1.0 - exp(-vT * (0.25 + 0.9 * k))), v = abs(fract(ac * 9.0) - 0.5); if (k > 0.45 && abs(ac) < 0.52) m = max(m, smoothstep(0.34, 0.20, v + 0.18 * smoothstep(L - 0.25, L, al)) * step(0.0, al) * smoothstep(L + 0.30, L + 0.22, al) * smoothstep(1.30, 1.15, al) * (1.0 - vWall.y)); }
-        if (m < 0.02) discard; float dry = 1.0 - exp(-vT * 0.05), th = smoothstep(0.0, 0.05, d) * (0.6 + 0.4 * B.g), lip = smoothstep(0.0, 0.03, d) * (1.0 - smoothstep(0.03, 0.09, d));
-        c = mix(mix(vec3(0.27, 0.007, 0.006), vec3(0.15, 0.004, 0.004), smoothstep(0.3, 0.75, B.g)), vec3(0.075, 0.008, 0.007), dry); c *= 0.82 + 0.35 * th - 0.25 * lip; c += vec3(0.50, 0.30, 0.25) * B.b * (1.0 - 0.9 * dry) * 0.42 * m; m *= 0.94; }
-      if (m < 0.02) discard; gl_FragColor = vec4(haze(c, vD) * m, m); }`, {...UU, uBl: {value: bt}, uKeep}, 1, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
+  const bt = await bloodTex(), uKeep = {value: 30}, uBl = {value: bt}, drops = ringMesh(G.gore.drops, ['a', 'b', 'c'], dropVert(LIVE_GLSL), dropFrag(FOG), {...UU, uBl}, 3);
+  // ---- пятна: растекаются, на стенах текут вниз, сохнут и под конец впитываются от краёв к середине (blood.js)
+  // в прозрачность кадра кровь пишет 3: по этому числу последний проход узнаёт мокрую кровь и отражает в ней город (glow.js); кто не умеет больше единицы — просто не отражает
+  const marks = ringMesh(G.gore.marks, ['a', 'b', 'c'], markVert(LIVE_GLSL, SHADOW_GLSL), markFrag(FOG, LAMPS), {...UU, uBl, uKeep}, 1, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, blendAlpha: 3});
   // ---- клубы
   const puffs = ringMesh(G.gore.puffs, ['a', 'b', 'c', 'd'], `attribute vec4 a, b, c, d; uniform float uT; varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD; varying float vR;
     void main(){ float t = uT - a.w, k = t / max(b.w, 0.001); vP = position.xy; vC = c; vK = k; vS = d.z; if (t < 0.0 || k > 1.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = a.xyz + b.xyz * t * (1.0 - 0.4 * k); p.z = -p.z; float s = mix(d.x, d.y, 1.0 - pow(1.0 - k, 2.0)) * 0.5, an = d.z + t * 0.4; vec4 v = viewMatrix * vec4(p, 1.0); vec2 q = vec2(position.x * cos(an) - position.y * sin(an), position.x * sin(an) + position.y * cos(an)); v.xy += q * s; vD = -v.z; vR = min(s, 1.2); gl_Position = projectionMatrix * v; }`,
@@ -108,7 +90,7 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
   }
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), one = [1, 0, 0], two = [0, 1, 0];
   return {
-    group, batch: B, uT, fx, warm: false, show(on){ group.visible = on; }, stone, meat, organs,
+    group, batch: B, uT, fx, uBl, warm: false, show(on){ group.visible = on; }, stone, meat, organs,
     /** extra(b, T) — оружие и всё, что рисует своё свечение. */
     update(cam, dt, extra){
       const T = uT.value = G.gore.time, gore = G.gore, warm = this.warm; uKeep.value = gore.keep; if (warm){ gore.puff([0, -99, 0], 0.01, 0.01, [0, 0, 0], 0.01, 9); gore.mark([0, -99, 0], UP, 0.01, 1); gore.drops.put(0, -99, 0, T, 0, 0, 0, T + 9, 0.001, 1, 0, 0); } drops.sync(); marks.sync(); puffs.sync(); meat.begin(); stone.begin(); bone.begin(); organs.begin();

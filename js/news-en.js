@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.8.0', date: '26 December 2026', items: [
+    'Blood is remade from scratch. Pools and splashes behave like real liquid: you see how thick it is, with a rounded rim, bright where thin and dark where deep.',
+    'Blood is wet: it reflects the city, the sunset and muzzle flashes, and asphalt shows through thin layers.',
+    'On walls it runs down in real drips, each with a heavy drop at the end.',
+    'On enemies wounds open one after another, and blood runs lower as they lose health.',
+    'Drops in the air and on the helmet glass are new too.',
+  ]},
   {v: '3.7.1', date: '26 December 2026', items: [
     'Sniper rifle: a headshot now deals 350 damage instead of 500. Agnec and Mage survive it, but drop to one knee for a second and a half, and their attack or spell is broken.',
     'In slow time nothing changed: 500 to the head, Agnec dies in one shot.',
