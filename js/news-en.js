@@ -1,5 +1,10 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.7.1', date: '26 December 2026', items: [
+    'Sniper rifle: a headshot now deals 350 damage instead of 500. Agnec and Mage survive it, but drop to one knee for a second and a half, and their attack or spell is broken.',
+    'In slow time nothing changed: 500 to the head, Agnec dies in one shot.',
+    'The ability Silence is now called Slow time.',
+  ]},
   {v: '3.7.0', date: '26 December 2026', items: [
     'New weapon: the Verdict sniper rifle, slot 6. Hold fire for one shot every three seconds. Headshots do massive damage, and the bullet flies on through everyone it kills.',
     'Its ability is Silence: time almost stops for about six seconds, the scope zooms in, and you get three shots in a row. After the third, time comes back.',

@@ -385,7 +385,7 @@ export async function createMap(root, onProgress){
     roll += (wantRoll - roll) * Math.min(1, dt * 9);
     const wantFov = fovK + Math.min(14, Math.max(0, (Math.hypot(S.v[0], S.v[2]) - K.WALK) * 0.5)) + kick * 8;
     fov += (wantFov - fov) * Math.min(1, dt * 10);
-    const zf = gun && gun.zoom > 0.002 ? 360 / Math.PI * Math.atan(Math.tan(fov * Math.PI / 360) * (1 - 0.42 * gun.zoom)) : fov;      // винтовка в тишине приближает
+    const zf = gun && gun.zoom > 0.002 ? 360 / Math.PI * Math.atan(Math.tan(fov * Math.PI / 360) * (1 - 0.42 * gun.zoom)) : fov;      // винтовка в замедлении приближает
     if (Math.abs(camera.fov - zf) > 0.05){ camera.fov = zf; camera.updateProjectionMatrix(); }
     camera.position.set(S.p[0], S.p[1] + eyeOff + stepLag - dip - fall * 1.15, -S.p[2]);
     const q = Math.max(shake, more), sk = q * q * 0.035 * shakeK, jr = () => (Math.random() - 0.5) * sk;

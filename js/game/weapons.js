@@ -30,7 +30,7 @@ export const GUNS = tr([
     {n: 'КОПЬЁ', t: 'Пробивной луч', w: 'ЛУЧ', a: 'ПРИЦЕЛ', d: 'Луч сквозь всех на любую дальность.', p: 'Прицел: время замедляется.', b: [5, 5, 1]},
     {n: 'СВЕРХНОВАЯ', t: 'Плазма с зарядкой', w: 'ПЛАЗМА', a: 'КОЛОДЕЦ', d: 'Держи огонь: чем дольше, тем больше взрыв.', p: 'Дыра стягивает врагов и взрывается.', b: [5, 3, 1]}]},
   {id: 'rifle', name: 'СНАЙПЕРКА', r: 'Один точный выстрел раз в три секунды. Бей в голову.', v: [
-    {n: 'ПРИГОВОР', t: 'Снайперская винтовка', w: 'СНАЙПЕРКА', a: 'ТИШИНА', d: 'Пуля летит дальше сквозь каждого, кого убила. В голову урон огромный.', p: 'Шесть секунд время почти стоит, и у тебя три выстрела подряд.', b: [5, 5, 1]}]},
+    {n: 'ПРИГОВОР', t: 'Снайперская винтовка', w: 'СНАЙПЕРКА', a: 'ЗАМЕДЛЕНИЕ', d: 'В голову — враг на колене. Сквозь убитых летит дальше.', p: 'Шесть секунд время почти стоит: три выстрела подряд, в голову ещё сильнее.', b: [5, 5, 1]}]},
 ]);
 export const N = {                                              // все числа в одном месте
   FALCON: {d: 20, cd: 0.45, fan: 0.55, fanCd: 8, fanD: 40, fanR: 32}, NEEDLE: {d: 9, cd: 0.19, max: 8, boom: 17, r: 2.2, cdB: 4}, SPARK: {d: 15, cd: 0.38, arc: 9, r: 5.5, ch: 0.7, stD: 55, st: 1.6, stCd: 8},
@@ -38,8 +38,8 @@ export const N = {                                              // все чис
   SQUALL: {d: 3.35, rate: 25, hot: 12.5, heat: 8, cool: 3.2, over: 2.5, spin: 0.35, ventR: 6, ventD: 80, ventCd: 8, min: 0.25}, MILL: {d: 8.5, rate: 10, hot: 6, heat: 8, cool: 3.4, over: 2.5, spin: 0.55, brace: 3, cdA: 12}, SWARM: {d: 7, sp: 3, r: 1.3, rate: 8, hot: 5, heat: 7, cool: 3, over: 2.5, spin: 0.4, turn: 24, v: 46, lock: 8, lockD: 30, cdA: 10},
   DISC: {cd: 0.5, d: 20, saw: 5, sawT: 4, max: 6, v: 46, back: 28, cdA: 6}, RICO: {cd: 0.5, d: 22, b: 4, k: 0.25, v: 52, saw: 4, sawT: 2.5, cdA: 7}, GRIND: {cd: 1.0, d: 38, v: 30, dps: 36, r: 2.4, T: 5.5, max: 2, cdA: 9, pull: 7, pullT: 2.2},
   SUN: {d: 200, b: 150, r: 6, v: 36, cd: 9}, LANCE: {d: 250, cd: 10, slow: 2.2}, NOVA: {min: 120, max: 400, r0: 3, r1: 8, full: 2.2, cd: 10, wellT: 2.8, well: 200, wellR: 9},
-  // винтовка: head — во сколько раз сильнее в голову, boss — то же для Пастыря; T — сколько настоящих секунд длится тишина, slow — во сколько раз медленнее время, gap — пауза между тремя выстрелами
-  SNIPE: {d: 200, cd: 3, head: 2.5, boss: 1.0, T: 6, slow: 0.25, n: 3, gap: 0.45, cdA: 18},
+  // винтовка: head — во сколько раз сильнее в голову, headQ — то же в замедлении, boss — для Пастыря; knee — сколько секунд на колене тот, кто выжил; T — сколько настоящих секунд длится замедление, slow — во сколько раз медленнее время, gap — пауза между тремя выстрелами
+  SNIPE: {d: 200, cd: 3, head: 1.75, headQ: 2.5, boss: 1.0, knee: 1.5, T: 6, slow: 0.25, n: 3, gap: 0.45, cdA: 18},
 };
 const hz = (d, s) => { const x = norm(cross(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : UP)), y = cross(x, d), a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * Math.tan(s * Math.PI / 180); return norm(add(add(d, x, Math.cos(a) * r), y, Math.sin(a) * r)); };
 
@@ -58,7 +58,7 @@ export function makeWeapons(G){
     reset(){ w.focus = null; w.cds.forEach(a => a.fill(0)); w.alt.forEach(a => a.fill(0)); w.charge = 0; w.heat.fill(0); w.over = 0; w.spinV = 0; w.discs.length = 0; w.bolts.length = 0; w.needles.clear(); w.mark = null; w.locks = []; w.burst = 0; w.brace = 0; w.wells.length = 0; w.slow = 0; w.swap = 0; },
     onGone(e){ w.needles.delete(e); if (w.mark && w.mark.e === e){ w.mark = null; w.alt[1][1] = Math.min(w.alt[1][1], 5); } for (const d of w.discs) if (d.e === e) loose(d); },
   };
-  /** Тишина кончилась: третий выстрел, время вышло, сменил оружие или погиб. */
+  /** Замедление кончилось: третий выстрел, время вышло, сменил оружие или погиб. */
   function unfocus(){ if (!w.focus) return; const f = w.focus; w.focus = null; w.slow = 0; w.alt[5][0] = N.SNIPE.cdA; w.cds[5][0] = f.n < N.SNIPE.n ? N.SNIPE.cd : 0; G.sfx.play('focusout', null, 0.8, 1); }
   const muz = (i = 0) => G.view.muzzle(i), aim = () => h.fwd, eye = () => h.eye, mulNow = () => G.chain && G.chain.boost > 0 ? 1.5 : 1;
   const kick = (k, sh = 0.1) => { w.kick = Math.max(w.kick, k); w.flash = 1; w.animT = 0; h.addShake(sh); G.view.kick(k); };
@@ -169,7 +169,7 @@ export function makeWeapons(G){
     const o = eye(), d = aim(), C = TINT[3], c = N.SNIPE, W = G.rays.ray(o, d, RNG), wl = W && W.idx >= G.rays.W.n ? G.wallAt(W.idx - G.rays.W.n) : null, n = W ? W.n.slice() : UP, a = from(0), s = Math.random() * 90, wp = W ? W.p.slice() : null; let end = wp || add(o, d, 260), stop = false, best = 0;
     for (const H of castEnemies(G, o, d, W ? W.t : RNG, w.assist * (w.focus ? 1 : 0.6))){
       if (H.shot){ H.shot.hit({amount: 999}); continue; } const e = H.e, head = H.vol.weak, p = H.p.slice(), sz = Math.min(1.25, 0.45 + e.height * 0.16);
-      e.hit({amount: c.d * mulNow(), point: H.p, dir: d, kind: 'heavy', precise: true, heal: 0.08, vol: H.vol}, head ? e.boss ? c.boss : c.head : 1, head);
+      e.hit({amount: c.d * mulNow(), point: H.p, dir: d, kind: 'heavy', precise: true, heal: 0.08, vol: H.vol}, head ? e.boss ? c.boss : w.focus ? c.headQ : c.head : 1, head); if (head && !e.dead && !e.gone) e.knee(c.knee);
       if (head){ best = 2; G.fx.play(E.PIERCE_T, (b, t) => E.pierce(b, p, d, t, sz, C, s)); } else best = Math.max(best, 1); if (!e.dead && !e.gone){ end = p; stop = true; break; }
     }
     if (G.city) G.city.pass(end, d, Math.min(len(sub(end, o)), 160), 200);
@@ -178,7 +178,7 @@ export function makeWeapons(G){
     G.fx.play(0.26, (b, t) => { const p = add(muz(0), aim(), -0.06); for (const q of [-1, 1]) E.sparks(b, p, norm(add(aim(), r, q * 1.6)), t, 0.24, s + q * 7, 9, 13, C, 0.30, 4, 0.014); });      // струи из прорезей дула
     G.fx.play(E.RAIL_T, (b, t) => E.rail(b, a, end, t, s, C)); if (!h.S.grounded) h.S.v = add(h.S.v, d, -2.2);
   }
-  // тишина: у крупных врагов на виду подсвечена голова
+  // замедление: у крупных врагов на виду подсвечена голова
   function heads(b, time){ const f = w.focus, o = eye(), k = smooth(f.t / 0.35), C = TINT[3]; if (!f.at || (f.look -= G.rdt) <= 0){ f.look = 0.12; f.at = G.enemies.filter(e => !e.dead && !e.gone && !e.rising && e.kind !== 'pawn' && dot(norm(sub(e.center, o)), aim()) > 0.6 && len(sub(e.center, o)) < 140 && G.rays.clear(o, headOf(e))); }
     for (const e of f.at) if (!e.dead && !e.gone){ const p = headOf(e), l = len(sub(p, o)), z = Math.max(e.scale * 0.62, l * 0.030); b.dark = true; b.sprite(p, z * (1.9 - 0.7 * k), E.K.RING, 0.42, 0.2, 1.1 * k, C[0], C[1], 0.5, time * 0.6); b.sprite(p, z * 0.22, E.K.GLOW, 0, 0, 1.2 * k, C[0], C[1]); b.dark = false; } }
   const rayWall = (o, d, q) => { const c = q.p, t = dot(sub(c, o), d); return t > 0 && len(sub(add(o, d, t), c)) < 2.4; };
@@ -221,7 +221,7 @@ export function makeWeapons(G){
       else if (v === 1){ if (held && cd <= 0 && (w.charge > 0 || I.altPress)){ if (w.charge <= 0){ w.charge = 1e-3; sfx('slowmo', 0.9); } w.charge = Math.min(1, w.charge + G.rdt / N.LANCE.slow); w.slow = 1; if (I.firePress || w.charge >= 1){ w.charge = 0; w.want = 0; w.cds[4][1] = N.LANCE.cd; lance(); } } else { if (w.charge > 0.02 && can && cd <= 0 && !I.alt && I.rel){ w.cds[4][1] = N.LANCE.cd; lance(); } w.charge = 0; held = false; shoot(lance, N.LANCE.cd); } }
       else { held = false; if (can && cd <= 0 && I.altPress){ w.cds[4][2] = N.NOVA.cd; w.alt[4][2] = N.NOVA.cd; w.charge = 0; well(); } else if (can && cd <= 0 && I.fire){ if (w.charge <= 0) sfx('novacharge', 0.9); w.charge = Math.min(1, w.charge + dt / N.NOVA.full); w.want = 0; h.addShake(0.02 * w.charge); } else if (w.charge > 0){ const k = w.charge; w.charge = 0; if (can){ w.cds[4][2] = N.NOVA.cd; nova(k); } } }
     }
-    else if (s === 5){                                             // винтовка: зажал — выстрел раз в три секунды; тишина — три выстрела подряд, счёт времени настоящий
+    else if (s === 5){                                             // винтовка: зажал — выстрел раз в три секунды; замедление — три выстрела подряд, счёт времени настоящий
       held = false; const f = w.focus, c = N.SNIPE;
       if (!f){ if (I.altPress && can){ if (w.alt[5][0] <= 0){ w.focus = {t: 0, n: c.n, gap: 0.12, held: 0}; w.want = 0; w.slow = 1; sfx('focusin', 1); } else sfx('dry', 0.5); } else shoot(snipe, c.cd); }
       else { f.t += G.rdt; f.gap -= G.rdt; f.held = I.fire ? f.held + G.rdt : 0; w.slow = 1; if (can && f.gap <= 0 && (w.want > 0 || f.held > 0.9)){ f.gap = c.gap; f.held = 0; f.n--; w.want = 0; snipe(); if (f.n <= 0) w.quiet = 0.22; } if (f.n <= 0 ? (w.quiet -= G.rdt) <= 0 : f.t >= c.T || I.altPress && f.t > 0.3) unfocus(); }

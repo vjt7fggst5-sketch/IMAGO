@@ -84,6 +84,8 @@ export class Enemy {
   emerge(depth, dur){ const r = this.K.clips && this.K.clips.rise; if (r) this.poser.play(r, 0, 0.56 / dur, true); this.bornAt = this.G.t; this.riseTo = this.p.slice(); this.depth = depth; this.riseDur = Math.max(0.05, dur); this.riseT = 0; this.p = add(this.p, UP, -depth); }
   alert(){ if (this.alerted) return; this.alerted = true; this.alertIn = -1; this.onAlert(); for (const e of this.G.enemies){ if (e === this || e.alerted || e.dead) continue; const d = len(sub(e.p, this.p)); if (d < 18 && (e.alertIn < 0 || e.alertIn > 0.25 + d * 0.03)) e.alertIn = 0.25 + d * 0.03; } }
   onAlert(){}
+  /** Пуля винтовки в голову, но не насмерть: удар срывается, крупный падает на колено. T — сколько не дерётся. */
+  knee(){}
   onClip(){}
   sees(max){ const h = this.G.hero; if (!h.alive) return false; const a = this.eye, b = h.chest; return len(sub(b, a)) < max && this.G.rays.clear(a, b); }
   base(dt){
@@ -207,6 +209,12 @@ export class Agnec extends Enemy {
     if (id > 1){ if (this.low) return; this.low = true; this.height *= 0.42; this.st = 'fall'; this.stT = 0; this.cur = C['fall' + s]; this.poser.play(this.cur, 0.07, this.giant ? 0.82 : 1, true); G.sfx.play('agnecroar', this.eye, 0.8, (this.giant ? 0.8 : 1.15) * range(0.95, 1.05)); return; }
     if (this.st === 'fall') return; this.st = 'engage'; this.hurtT = 0.72; this.cur = null; this.poser.play(this.low ? this.crawlClip() : C.idle, 0.12, this.low ? 0.12 : 1); this.poser.play(C['tear' + s], 0.05, 1, true); this.slamCd = Math.max(this.slamCd, 0.4); this.throwCd = Math.max(this.throwCd, 0.8); this.chargeCd = Math.max(this.chargeCd, 0.8); if (!this.has(0) && !this.has(1)) this.chargeCd = Math.min(this.chargeCd, 1); G.sfx.play('agnecroar', this.eye, 0.75, (this.giant ? 0.8 : 1.2) * range(0.95, 1.05));
   }
+  knee(T){
+    if (this.dead || this.gone || this.rising || this.st === 'fall') return; const C = this.K.clips, G = this.G, r = this.poser.track(C.roar); if (r){ r.goal = 0; r.rate = 10; }
+    if (this.held){ const q = this.fist; for (let i = 0; i < 5; i++) G.gore.gib(q, [range(-1.5, 1.5), range(0, 2), range(-1.5, 1.5)], range(0.10, 0.20) * this.k, 1); G.sfx.play('rockhit', q, 0.5, 1.2); }
+    this.held = null; this.glide = false; this.wWalk = 0; this.stT = 0; this.kneeT = T; this.slamCd = Math.max(this.slamCd, T + 0.3); this.throwCd = Math.max(this.throwCd, T + 0.6); this.chargeCd = Math.max(this.chargeCd, T + 0.6); G.sfx.play('agnecroar', this.eye, 0.7, (this.giant ? 0.8 : 1.25) * range(0.96, 1.04));
+    if (this.low){ this.st = 'engage'; this.hurtT = T; this.cur = null; this.poser.play(this.crawlClip(), 0.12, 0.12); return; } this.st = 'knee'; this.cur = C.knee; this.poser.play(this.cur, 0.06, 1, true);
+  }
   crawlClip(){ const C = this.K.clips, l = this.has(0), r = this.has(1); return l && r ? C.crawl : r ? C.crawl1R : l ? C.crawl1L : C.crawl0; }
   /** Лёжа: ползёт к герою, вблизи бьёт кулаком в пол, издали бросает камень. */
   engageLow(dt, to, dy, dist){
@@ -234,6 +242,7 @@ export class Agnec extends Enemy {
       case 'slam': this.lunge(dist); if (this.poser.time(this.cur) < 0.55) this.turn(to[0], to[2], this.low ? 70 : 160, dt); if (this.done(this.cur)){ this.st = 'engage'; this.slamCd = range(2.4, 3.2) * this.cdK * (this.has(0) && this.has(1) ? 1 : 1.3); } break;
       case 'throw': this.lunge(dist); if (this.poser.time(this.cur) < 1) this.turn(to[0], to[2], this.low ? 80 : 150, dt); if (this.done(this.cur)){ this.st = 'engage'; this.throwCd = range(2, 2.8) * this.cdK; this.held = null; } break;
       case 'charge': this.charging(dt, to, dist); break;
+      case 'knee': if (this.stT >= this.kneeT || this.done(this.cur)) this.st = 'engage'; break;
     }
     if (!this.fixed) this.snap(dt, 10); this.animate(dt);
   }
@@ -288,6 +297,12 @@ export class Mage extends Enemy {
     if (id > 1){ if (this.low) return; this.low = true; this.height *= 0.55; this.sit = C['kneel' + s]; this.st = 'fall'; this.poser.stop(0.1); this.cur = C['kfall' + s]; this.poser.play(this.cur, 0.08, 1, true); return; }
     if (this.st === 'fall') return; this.st = 'engage'; this.rest(0.15); this.poser.play(C['tear' + s], 0.05, 1, true);
   }
+  /** Заклинание сорвано, падает на колено; без ноги и так на колене — просто не колдует. */
+  knee(T){
+    if (this.dead || this.gone || this.rising || this.st === 'fall') return; const C = this.K.clips, c = this.center; if (this.healing) this.healCd = 6; if (this.cast){ this.G.fx.play(0.55, (b, t) => E.burst(b, c, UP, t, 0.9, PAL.storm, 7)); if (this.cast.mask){ const t = this.poser.track(this.cast); if (t){ t.goal = 0; t.rate = 9; } } }
+    this.healing = false; this.cast = null; this.kneeT = T; this.lightCd = Math.max(this.lightCd, T + 0.5); this.fistCd = Math.max(this.fistCd, T + 0.5); this.wallCd = Math.max(this.wallCd, T + 0.4); this.G.sfx.play('magebreak', c, 0.9, 0.9);
+    if (this.low){ this.st = 'engage'; this.hurtT = T; this.rest(0.15); return; } this.st = 'knee'; this.cur = C.knee; this.poser.play(this.cur, 0.06, 1, true);
+  }
   onAlert(){ if (this.st === 'idle') this.st = 'engage'; this.G.sfx.play('magehum', this.p, 0.6, 1, 0.5); }
   onHurt(H, dmg){
     if (this.healing) this.healHurt += dmg; const c = this.center;
@@ -299,6 +314,7 @@ export class Mage extends Enemy {
     const C = this.K.clips; if (!this.base(dt)){ this.animate(dt); return; } const G = this.G, h = G.hero, to = sub(h.feet, this.p), dist = flat(to); this.lightCd -= dt; this.wallCd -= dt; this.healCd -= dt; this.fistCd -= dt; this.healK = toward(this.healK, this.healing ? 1 : 0, dt * 3.5);
     if (!this.alerted && h.alive){ this.seen = this.sees(50) ? this.seen + dt : 0; if (this.seen > 0.3 || dist < 10) this.alert(); } if (this.healing) this.doHeal(dt);
     if (this.hurtT > 0) this.hurtT -= dt; if (this.st === 'idle') this.rest(0.3); else if (this.st === 'engage'){ if (this.hurtT > 0) this.turn(to[0], to[2], 50, dt); else this.engage(dt, to, dist); if (this.gone) return; } else if (this.st === 'fall'){ const u = this.poser.time(this.cur); if (u < 0 || u >= this.cur.T - 0.02){ this.st = 'engage'; this.rest(0.2); } }
+    else if (this.st === 'knee'){ const u = this.poser.time(this.cur); this.kneeT -= dt; if (this.kneeT <= 0 || u < 0 || u >= this.cur.T - 0.02){ this.st = 'engage'; this.rest(0.3); } }
     else if (this.st === 'cast'){ const u = this.poser.time(this.cast), until = this.is('lightning') ? 0.6 : this.is('fist') ? 0.8 : 0.5; if (u < until) this.turn(to[0], to[2], this.low ? 90 : 160, dt); if (u < 0 || u >= this.cast.T - 0.02){ this.st = 'engage'; this.cast = null; this.healing = false; this.rest(0.25); } }
     this.snap(dt, 10); this.animate(dt);
   }

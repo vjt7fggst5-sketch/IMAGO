@@ -114,6 +114,19 @@ let KF = null; export function kneelFall(u){
   return flow(KF, u);
 }
 
+// ======================= пуля в голову не убила: голова рвётся назад, ноги подламываются, правое колено бьёт в пол; одна рука держит голову, другая висит на колене, потом встаёт. B — с какой стойки и в какую
+export const KNEE_T = 1.75, KNEE_HIT = 0.32;
+export const kneeKeys = (B, k = 1) => {
+  const m = (torso, L, R, lt, lk, rt, rk, lf, rf) => { const P = {...B, ...torso}; arm(P, 'L', ...L); arm(P, 'R', ...R); leg(P, 'L', lt[0], lk, lt[1], lf); leg(P, 'R', rt[0], rk, rt[1], rf); return P; };
+  const snap = m({Hips: [-7, 5, -3], Spine: [-13 * k, 4, 3], Chest: [-17 * k, 5, 4], Neck: [-22, 4, 4], Head: [-36, 10, 10]}, [[-34, 0, 46], -34, [16, 0, 0], [0, -4, 10]], [[-22, 0, -52], -30, [16, 0, 0], [0, 6, -12]], [-16, 7], 20, [8, -7], 24, -6, 4);
+  const drop = m({Hips: [3, 2, 0], Spine: [2, 0, 2], Chest: [-2, 0, 2], Neck: [-14, 2, 2], Head: [-22, 6, 6]}, [[-26, 0, 38], -44, [10, 0, 0], [0, -4, 8]], [[-34, 0, -38], -70, [10, 0, 0], [0, 6, -8]], [-56, 8], 66, [-14, -8], 72, -8, 24);
+  const hit = m({Hips: [17, 4, 3], Spine: [22 * k, 0, -2], Chest: [22 * k, -4, -2], Neck: [10, -4, 0], Head: [24, -8, 0]}, [[-4, 0, 22], -30, [0, 0, 0], [0, -4, 0]], [[-48, 36, 4], -104, [-8, 0, 0], [0, 10, 4]], [-88, 10], 90, [2, -8], 92, -2, 44);
+  const hold = m({Hips: [13, 5, 3], Spine: [20 * k, 2, -2], Chest: [21 * k, -2, -2], Neck: [12, -6, 0], Head: [22, -12, -4]}, [[-14, -4, 14], -38, [18, 0, 0], [0, -4, -2]], [[-62, 52, 14], -112, [-24, 0, 0], [0, 14, 6]], [-88, 11], 90, [2, -8], 92, -2, 44);
+  const hold2 = {...hold, Head: [15, 6, -3], Neck: [8, 0, 0], Spine: [18 * k, 0, -1]};
+  const up = m({Hips: [24, 4, 2], Spine: [16 * k, 0, 0], Chest: [12 * k, 0, 0], Neck: [-12, 0, 0], Head: [-18, 0, 0]}, [[-16, 0, 20], -46, [4, 0, 0], [0, -2, 2]], [[-24, 0, -22], -58, [4, 0, 0], [0, 4, -2]], [-62, 9], 74, [-8, -8], 58, -10, 14);
+  return near([[0, B], [0.07, snap], [0.19, drop], [KNEE_HIT, hit, 'hit'], [0.52, hold], [0.92, hold2, 'stay'], [1.22, hold, 'stay'], [1.46, up], [KNEE_T, B]]); };
+export function knee(K, u){ return flow(K, u); }
+
 // ======================= Лучник без крыла
 const wingRest = (P, t, k = 0) => LA.wings(P, 0.5, t, {amp: 0, bias: -36 + 3 * Math.sin(TAU * t / 4.2) + 8 * k, twist: 50, fold: 58, sweep: 30, spread: -4, flutter: 1.2 + 5 * k}), hands = P => { for (const [s, g] of SIDES){ P['Fingers_' + s] = [0, 0, -g * 22]; P['Fingers2_' + s] = [0, 0, -g * 30]; P['Index_' + s] = [0, 0, -g * 14]; P['Thumb_' + s] = [0, -g * 3, -g * 10]; } return P; };
 export function groundIdle(t){ const [P, sx] = AA.idlePose(t); return [wingRest(hands(P), t), sx]; }

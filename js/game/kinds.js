@@ -26,6 +26,11 @@ function crawls(c, S, k = 1, slow = 1){
   c.crawl = C('crawl', 'two', V.two, false); c.crawl0 = C('crawl0', 'none', V.none, false); both(c, S, 'crawl1', {T, loop: true, fps: 36, fn: t => ({P: HU.crawl(t / T, 'one'), root: HU.crawlRoot(t, T, V.one * k, true)})});
 }
 const tears = (c, S, soft) => both(c, S, 'tear', {T: HU.TEAR_T, mask: {Spine: 1, ...(S.idx.WingRoot_L !== undefined ? {WingRoot_L: 0, WingRoot_R: 0} : {})}, fn: u => HU.tear(u, soft)});
+// на одно колено: пола касаются стопы или колено, левая стопа стоит на месте — тело опускается позади неё
+function knee(c, S, B, sole, r, k){
+  const K = HU.kneeKeys(B, k), all = {L: sole.L, R: [...sole.R, ['Shin_R', [0, 0, r]]]}, ft = sole.L.map(([b, p]) => S.pt(b, p)), M = new Float32Array(S.nb * 12); let z0 = null, x0 = 0;
+  c.knee = bakeClip(S, {name: 'knee', T: HU.KNEE_T, sole: all, events: [[HU.KNEE_HIT, 'thud']], fn: u => { const P = HU.knee(K, u); S.solve(P, [0, 0, 0], M); let x = 0, z = 0; for (const q of ft){ const o = q.b * 12, p = q.p; x += M[o] * p[0] + M[o + 1] * p[1] + M[o + 2] * p[2] + M[o + 3]; z += M[o + 8] * p[0] + M[o + 9] * p[1] + M[o + 10] * p[2] + M[o + 11]; } x /= ft.length; z /= ft.length; if (z0 === null){ z0 = z; x0 = x; } return {P, off: [x0 - x, 0, z0 - z]}; }}, 40);
+}
 // атака поверх другой опоры: ноги чужие, наклон таза переходит в спину
 const over = (c, S, name, def, hips, mask) => { const b = c[name], m = c[name + 'K'] = bakeClip(S, {...def, name: name + 'K', T: b.T, events: b.events, mask, fn: u => { const P = {...def.fn(u)}, h = P.Hips || [0, 0, 0], s = P.Spine || [0, 0, 0]; P.Spine = [s[0] + h[0] - hips[0], s[1] + h[1] - hips[1], s[2] + h[2] - hips[2]]; return {P}; }}, 30); m.base = b; };
 
@@ -50,6 +55,7 @@ c.swipeR = strike('swipeR', MV.pawnSwipeR); c.swipeL = strike('swipeL', MV.pawnS
     c.throw = bakeClip(S, {name: 'throw', T: MV.AG_THROW_T, sole, events: [[MV.AG_THROW_GRAB, 'grab'], [MV.AG_THROW_HIT, 'throw']], walk: true, fn: u => ({P: MV.agnecThrow(u)})}, 40);
     c.charge = bakeClip(S, {name: 'charge', T: MV.AG_CHARGE_T, sole, events: [[MV.AG_CHARGE_GO, 'go'], [MV.AG_CHARGE_STOP, 'stop']], fn: u => ({P: MV.agnecCharge(u), root: MV.agnecChargePath(u)})}, 50);
     c.rise = bakeClip(S, {name: 'rise', T: MV.PAWN_RISE_T, sole, fn: u => ({P: MV.agnecRise(u)})}, 40);
+    knee(c, S, AA.idlePose(0)[0], sole, 0.07, 1);
     crawls(c, S); tears(c, S); both(c, S, 'fall', {T: HU.FALL_T, events: [[HU.FALL_HIT, 'thud']], fn: u => HU.fall(u)}); both(c, S, 'one', {T: HU.ONE_T, sole, walk: true, events: [[HU.ONE_HIT, 'hit']], fn: u => HU.oneSlam(u)});
     both(c, S, 'cslam', {T: HU.CSLAM_T, events: [[HU.CSLAM_HIT, 'hit']], fn: u => HU.crawlSlam(u)}); both(c, S, 'cthrow', {T: HU.CTHROW_T, events: [[HU.CTHROW_GRAB, 'grab'], [HU.CTHROW_HIT, 'throw']], fn: u => HU.crawlThrow(u)});
     c.throwL = bakeClip(S, {name: 'throwL', T: MV.AG_THROW_T, sole, events: [[MV.AG_THROW_GRAB, 'grab'], [MV.AG_THROW_HIT, 'throw']], walk: true, fn: u => ({P: MV.mirrorPose(MV.agnecThrow(u))})}, 40);
@@ -63,7 +69,7 @@ c.swipeR = strike('swipeR', MV.pawnSwipeR); c.swipeL = strike('swipeL', MV.pawnS
     const act = (name, fn, T, events) => { let ref = null; c[name] = bakeClip(S, {name, T, sole, events, fn: u => { const P = fn(u, u), f = footAt(P); ref = ref || f; return {P, off: [ref[0] - f[0], 0, ref[1] - f[1]]}; }}); };
     act('lightning', MA.lightning, A.LIGHTNING_T, [[A.LIGHTNING_HIT, 'hit']]); act('wall', MA.wall, A.WALL_T, [[A.WALL_HIT, 'hit']]); act('heal', MA.heal, A.HEAL_T, [[0.55, 'on'], [2.6, 'off']]); act('fist', MA.fist, A.FIST_T, [[A.FIST_HIT, 'hit']]);
     { const u0 = A.WALL_HIT - 0.1; act('rise', u => MA.wall(Math.min(A.WALL_T, u0 + u), u), A.WALL_T - u0, []); }      // встаёт из провала, поднимая себя руками
-    tears(c, S, true); both(c, S, 'kfall', {T: HU.KFALL_T, events: [[HU.KFALL_HIT, 'thud']], fn: u => HU.kneelFall(u)}); both(c, S, 'kneel', {T: 28, loop: true, fps: 12, fn: t => HU.kneel(t * 28 / 28)});
+    knee(c, S, MA.stance(0)[0], sole, 0.07, 0.8); tears(c, S, true); both(c, S, 'kfall', {T: HU.KFALL_T, events: [[HU.KFALL_HIT, 'thud']], fn: u => HU.kneelFall(u)}); both(c, S, 'kneel', {T: 28, loop: true, fps: 12, fn: t => HU.kneel(t * 28 / 28)});
     for (const [n, fn] of [['lightning', MA.lightning], ['wall', MA.wall], ['heal', MA.heal], ['fist', MA.fist]]) over(c, S, n, {fn: u => fn(u, u)}, [8, 0, 0], {Spine: 1, ...(n === 'lightning' ? {Clavicle_R: 0} : n === 'fist' ? {Clavicle_L: 0} : {})});      // свободная рука остаётся на колене
     K.mage = {S, clips: c, mid: S.pt('Chest'), vols: human(S, 0.3, 0.22, 0.1, 2), bound: 2.6, tipL: S.pt('Index_L', A.TIPS.Index_L), handL: S.pt('Hand_L'), handR: S.pt('Hand_R'), head: S.pt('Head', [0, 0.1, 0]), bend: ['Spine', 'Chest', 'Head']};
   }
