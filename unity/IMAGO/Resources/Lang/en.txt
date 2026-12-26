@@ -619,11 +619,17 @@ IMAGO · Что нового	IMAGO · What's new
 Кровь	Blood
 Сколько крови	Amount of blood
 Органов и кусков разом	Organs and chunks at once
-Сколько лежат	How long they stay
-10 с	10 s
+Кровь и органы лежат	Blood and organs stay
+Потом впитываются	Then it soaks in
+Тела лежат	Bodies stay
+Потом истлевают и исчезают	Then they crumble away
+3 с	3 s
+6 с	6 s
+12 с	12 s
+15 с	15 s
 30 с	30 s
+1 мин	1 min
 2 мин	2 min
-Весь бой	Whole fight
 Кровь на стекле	Blood on the glass
 Кровь и стекло	Blood and glass
 Трещины на стекле	Cracks in the glass

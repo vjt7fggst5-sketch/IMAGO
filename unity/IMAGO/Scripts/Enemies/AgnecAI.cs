@@ -63,7 +63,7 @@ namespace Imago
             AddTint(anim.Mat);
             var cap = GetComponent<CapsuleCollider>();
             if (cap != null) cap.enabled = false;                                  // вместо одной капсулы — корпус, голова, руки и ноги отдельно
-            HumanHitboxes(rig, 0.5f, 0.25f, 0.14f, 2f);
+            HumanHitboxes(rig, 0.5f, 0.25f, 0.14f, 2f, 1f);                        // в упор дробь по рукам не должна валить его быстрее, чем раньше
             pose = gameObject.AddComponent<PosePlayer>();
             pose.Init(bones, anim.HipsRest, Life.Agnec);
             lively = pose.life;

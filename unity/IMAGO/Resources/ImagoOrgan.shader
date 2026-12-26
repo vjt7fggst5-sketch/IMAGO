@@ -5,6 +5,7 @@ Shader "IMAGO/Organ"
     Properties
     {
         _MainTex ("Marble", 2D) = "white" {}
+        [HideInInspector] _Copy ("Copies", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -22,7 +23,6 @@ Shader "IMAGO/Organ"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #define IMAGO_RECEIVE 1
@@ -34,9 +34,7 @@ Shader "IMAGO/Organ"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
 
-            UNITY_INSTANCING_BUFFER_START(Props)
-                UNITY_DEFINE_INSTANCED_PROP(float4, _Org)      // зерно, сколько крови
-            UNITY_INSTANCING_BUFFER_END(Props)
+            #include "ImagoCopies.hlsl"          // свои числа фигуры: зерно, сколько крови
 
             struct Attributes
             {
@@ -44,7 +42,7 @@ Shader "IMAGO/Organ"
                 float3 normalOS   : NORMAL;
                 float4 color      : COLOR;
                 float4 uv         : TEXCOORD0;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
+                uint id : SV_InstanceID;
             };
 
             struct Varyings
@@ -131,15 +129,15 @@ Shader "IMAGO/Organ"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                CopyAt k = CopyOf(v.id);
+                float3 p = CopyPoint(k, v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(p);
                 o.viewWS = p - GetCameraPositionWS();
-                o.n = TransformObjectToWorldNormal(v.normalOS);
+                o.n = CopyTurn(k, v.normalOS);
                 o.o = v.positionOS.xyz;
                 o.c = v.color;
                 o.u = v.uv.xyz;
-                o.s = UNITY_ACCESS_INSTANCED_PROP(Props, _Org).xy;
+                o.s = k.own.xy;
                 return o;
             }
 
@@ -185,19 +183,19 @@ Shader "IMAGO/Organ"
             #pragma vertex svert
             #pragma fragment sfrag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ImagoCopies.hlsl"
 
             float3 _LightDirection;
 
-            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; uint id : SV_InstanceID; };
             struct SV { float4 positionCS : SV_POSITION; };
 
             SV svert(SA v)
             {
                 SV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                float3 p = TransformObjectToWorld(v.positionOS.xyz), n = TransformObjectToWorldNormal(v.normalOS);
+                CopyAt k = CopyOf(v.id);
+                float3 p = CopyPoint(k, v.positionOS.xyz), n = CopyTurn(k, v.normalOS);
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(p, n, _LightDirection));
             #if UNITY_REVERSED_Z
                 o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
@@ -223,17 +221,17 @@ Shader "IMAGO/Organ"
             #pragma vertex dvert
             #pragma fragment dfrag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ImagoCopies.hlsl"
 
-            struct DA { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct DA { float4 positionOS : POSITION; uint id : SV_InstanceID; };
             struct DV { float4 positionCS : SV_POSITION; };
 
             DV dvert(DA v)
             {
                 DV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                CopyAt k = CopyOf(v.id);
+                o.positionCS = TransformWorldToHClip(CopyPoint(k, v.positionOS.xyz));
                 return o;
             }
 
@@ -252,18 +250,18 @@ Shader "IMAGO/Organ"
             #pragma vertex nvert
             #pragma fragment nfrag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ImagoCopies.hlsl"
 
-            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; uint id : SV_InstanceID; };
             struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
 
             NV nvert(NA v)
             {
                 NV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                CopyAt k = CopyOf(v.id);
+                o.positionCS = TransformWorldToHClip(CopyPoint(k, v.positionOS.xyz));
+                o.normalWS = CopyTurn(k, v.normalOS);
                 return o;
             }
 

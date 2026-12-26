@@ -14,7 +14,7 @@ namespace Imago
     public class Gore : MonoBehaviour
     {
         public const float G = 14f;                                 // капли падают медленнее героя — их успеваешь разглядеть
-        const int MaxDrops = 6000, MaxMarks = 4500, MaxPuffs = 700, MaxGibs = 600, PerShape = 128;
+        const int MaxDrops = 6000, MaxMarks = 4500, MaxPuffs = 700, MaxGibs = 720, PerShape = 160;
         public enum Bit { Meat, Stone, Bone, Slab }      // Slab — осколок стены мага: плоский, без крови
         public enum Spot { Blood = 0, Soot = 1, Cut = 2 }
 
@@ -35,23 +35,26 @@ namespace Imago
         struct Vtx { public Vector3 corner; public Vector4 a, b, c, d; }
 
         // настройки графики (Gfx.cs): доля крови, сколько кусков держать, сколько секунд они лежат
-        static float blood = 1f, keep = 9f;
+        static float blood = 1f, keep = 30f;
         static int pieces = 260;
 
         public static void Set(float amount, int count, float seconds)
         {
-            blood = amount; pieces = Mathf.Clamp(count, 20, MaxGibs); keep = seconds;
+            blood = amount; pieces = Mathf.Clamp(count, 20, 600); keep = seconds;
             if (inst != null) inst.Limits();
         }
 
         void Limits()
         {
-            drops.Limit(Mathf.RoundToInt(1200f + 2400f * blood)); marks.Limit(keep > 60f ? MaxMarks : Mathf.RoundToInt(700f + 1300f * blood)); puffs.Limit(Mathf.RoundToInt(220f + 240f * blood));
-            while (gibs.Count > pieces) gibs.RemoveAt(0);
+            drops.Limit(Mathf.RoundToInt(1200f + 2400f * blood)); marks.Limit(Mathf.RoundToInt(1400f + 1400f * blood)); places.Clear(); Shader.SetGlobalFloat(KeepId, keep); puffs.Limit(Mathf.RoundToInt(220f + 240f * blood));
+            while (gibs.Count > pieces * 1.2f) gibs.RemoveAt(0);
         }
 
         class Ring
         {
+            /// <summary>Сколько мест в круге и куда ляжет следующая запись.</summary>
+            public int Max { get { return max; } }
+            public int Next { get { return i; } }
             readonly int cap;
             int max;
             readonly Vtx[] v;
@@ -87,11 +90,18 @@ namespace Imago
                 mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
             }
 
+            /// <summary>Переписать запись на её месте.</summary>
+            public void Set(int k, Vector4 a, Vector4 b, Vector4 c, Vector4 d)
+            {
+                for (int q = 0; q < 4; q++) { int o = k * 4 + q; v[o].a = a; v[o].b = b; v[o].c = c; v[o].d = d; }
+                if (k < lo) lo = k;
+                if (k > hi) hi = k;
+            }
+            public void Wipe(int k) { Set(k, Vector4.zero, Vector4.zero, Vector4.zero, Vector4.zero); }
+
             public void Put(Vector4 a, Vector4 b, Vector4 c, Vector4 d)
             {
-                for (int q = 0; q < 4; q++) { int o = i * 4 + q; v[o].a = a; v[o].b = b; v[o].c = c; v[o].d = d; }
-                if (i < lo) lo = i;
-                if (i > hi) hi = i;
+                Set(i, a, b, c, d);
                 i = (i + 1) % max;
                 if (used < max) { used++; mesh.SetSubMesh(0, new SubMeshDescriptor(0, used * 6), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices); }
             }
@@ -120,6 +130,81 @@ namespace Imago
             }
         }
 
+        // Пятна не копятся слоями: на одном месте их не больше Lay, новое встаёт вместо самого старого, которое оно закрывает; больших луж на месте — три. Раньше в гуще боя их ложилось до трёхсот пятидесяти одно на другое:
+        // видно только верхние, а видеокарта рисует все. Клетка — 0,45 м на полу или стене; каждое пятно помнит, в каких клетках лежит его середина. То же — js/game/gore.js.
+        class Places
+        {
+            const int Lay = 5;
+            const float Big = 0.42f, Cell = 0.45f;
+            class One { public readonly List<long> on = new List<long>(); public Vector3 p; public float size, t; }
+            readonly One[] at = new One[MaxMarks];
+            readonly Dictionary<long, List<int>> map = new Dictionary<long, List<int>>();
+            readonly Stack<List<int>> spare = new Stack<List<int>>();
+            int ax; float u, v, w;
+
+            public Places() { for (int i = 0; i < at.Length; i++) at[i] = new One(); }
+            static long Key(int ax, float u, float v, float w) { return ax + ((long)Mathf.RoundToInt(u / Cell) + 2048L) * 4L + ((long)Mathf.RoundToInt(v / Cell) + 2048L) * 16384L + ((long)Mathf.RoundToInt(w / 0.6f) + 512L) * 67108864L; }
+
+            void Drop(int i)
+            {
+                One m = at[i];
+                for (int k = 0; k < m.on.Count; k++)
+                {
+                    List<int> a;
+                    if (!map.TryGetValue(m.on[k], out a)) continue;
+                    int j = a.IndexOf(i);
+                    if (j >= 0) { a[j] = a[a.Count - 1]; a.RemoveAt(a.Count - 1); }
+                    if (a.Count == 0) { map.Remove(m.on[k]); spare.Push(a); }
+                }
+                m.on.Clear(); m.size = 0f;
+            }
+
+            /// <summary>Есть ли место пятну: номер записи, −1 — новая, −2 — там и так всё в крови.</summary>
+            public int Room(Vector3 p, Vector3 n, float size, float now, float keep, Ring ring)
+            {
+                ax = Mathf.Abs(n.y) > 0.7f ? 0 : Mathf.Abs(n.x) > Mathf.Abs(n.z) ? 1 : 2;
+                u = ax == 1 ? p.y : p.x; v = ax == 2 ? p.y : p.z; w = ax == 0 ? p.y : ax == 1 ? p.x : p.z;
+                List<int> a;
+                if (!map.TryGetValue(Key(ax, u, v, w), out a)) return -1;
+                int old = -1, n0 = 0, n1 = 0, o1 = -1;
+                for (int j = a.Count - 1; j >= 0; j--)
+                {
+                    if (j >= a.Count) continue;
+                    int i = a[j];
+                    One m = at[i];
+                    if (now - m.t > keep * 1.1f) { Drop(i); continue; }
+                    float l = (m.p - p).magnitude;
+                    if (m.size < size * 0.5f && l < size * 0.4f) { Drop(i); ring.Wipe(i); continue; }
+                    n0++;
+                    if (m.size >= Big) { n1++; if (o1 < 0 || m.t < at[o1].t) o1 = i; }
+                    if (m.size <= size * 1.5f && l < (size + m.size) * 0.5f && (old < 0 || m.t < at[old].t)) old = i;
+                }
+                return size >= Big && n1 >= 3 ? o1 : n0 < Lay ? -1 : old < 0 ? -2 : old;
+            }
+
+            /// <summary>Записать пятно i на место, которое только что смотрел Room.</summary>
+            public void Set(int i, Vector3 p, float size, float now)
+            {
+                Drop(i);
+                One m = at[i];
+                float R = size * 0.75f;
+                int c = Mathf.Min(4, Mathf.FloorToInt(R / Cell));
+                m.p = p; m.size = size; m.t = now;
+                for (int a = -c; a <= c; a++)
+                    for (int b = -c; b <= c; b++)
+                    {
+                        if ((a * a + b * b) * Cell * Cell > R * R) continue;
+                        long k = Key(ax, u + a * Cell, v + b * Cell, w);
+                        List<int> q;
+                        if (!map.TryGetValue(k, out q)) map[k] = q = spare.Count > 0 ? spare.Pop() : new List<int>(8);
+                        q.Add(i); m.on.Add(k);
+                    }
+            }
+
+            public void Clear() { foreach (var q in map) { q.Value.Clear(); spare.Push(q.Value); } map.Clear(); for (int i = 0; i < at.Length; i++) { at[i].on.Clear(); at[i].size = 0f; } }
+        }
+        readonly Places places = new Places();
+
         class Gib
         {
             public Bit kind; public int shape, n; public float size, t0, end, w, a0, a, trail; public Vector3 p0, v0, ax, p;
@@ -132,7 +217,7 @@ namespace Imago
         Ring drops, marks, puffs;
         readonly List<Gib> gibs = new List<Gib>();
         float time;
-        static readonly int TimeId = Shader.PropertyToID("_ImagoGoreT");
+        static readonly int TimeId = Shader.PropertyToID("_ImagoGoreT"), KeepId = Shader.PropertyToID("_ImagoGoreKeep");
         const int Shapes = 6, Kinds = 4;
         Mesh[][] lumps;
         Material[] lumpMats;
@@ -142,11 +227,18 @@ namespace Imago
         Matrix4x4[][] organM;
         Vector4[][] organK;
         int[] organN;
-        static readonly int OrganId = Shader.PropertyToID("_Org");
 
         void Setup()
         {
             Shader.SetGlobalTexture("_ImagoNoise", EnergyNoise.Get());
+            var bl = Resources.Load<TextAsset>("Hero/blood");              // готовые пятна: считать их в каждой точке каждого слоя было дороже всего кадра
+            if (bl == null) Debug.LogError("IMAGO: нет картинки крови (Hero/blood)");
+            else
+            {
+                var tb = new Texture2D(2, 2, TextureFormat.RGB24, true, true) { name = "IMAGO_Blood", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+                tb.LoadImage(bl.bytes, true);
+                Shader.SetGlobalTexture("_ImagoBlood", tb);
+            }
             Shader sh = Shader.Find("IMAGO/Gore"), cs = Shader.Find("IMAGO/Chunk");
             if (sh == null || cs == null) { Debug.LogError("IMAGO: не найдены шейдеры крови (IMAGO/Gore, IMAGO/Chunk)"); sh = sh != null ? sh : Shader.Find("Universal Render Pipeline/Unlit"); cs = cs != null ? cs : Shader.Find("Universal Render Pipeline/Unlit"); }
             marks = new Ring("Gore marks", MaxMarks, Layer(sh, 1f, 2990), transform);
@@ -258,9 +350,24 @@ namespace Imago
         /// <summary>Пятно на поверхности: кровь, копоть или разрез от диска. later — через сколько секунд проступит.</summary>
         public static void Mark(Vector3 p, Vector3 n, float size, Spot kind = Spot.Blood, float later = 0f, float stretch = 1f, float angle = -1f)
         {
+            Gore g = I;
+            float now = g.time + later;
+            int at = kind == Spot.Cut ? -1 : g.places.Room(p, n, size, g.time, keep, g.marks);
+            if (at == -2) return;
             if (kind != Spot.Cut && size > 0.22f) size = Fit(p, n, size);
-            p += n * 0.012f;
-            I.marks.Put(new Vector4(p.x, p.y, p.z, I.time + later), new Vector4(n.x, n.y, n.z, size), new Vector4(Random.value * 90f, stretch, angle < 0f ? Random.value * 6.28f : angle, (float)kind), Vector4.zero);
+            Vector3 q = p + n * 0.012f;
+            Vector4 a = new Vector4(q.x, q.y, q.z, now), b = new Vector4(n.x, n.y, n.z, size), c = new Vector4(Random.value * 90f, stretch, angle < 0f ? Random.value * 6.28f : angle, (float)kind);
+            if (at < 0) { at = g.marks.Next; g.marks.Put(a, b, c, Vector4.zero); } else g.marks.Set(at, a, b, c, Vector4.zero);
+            if (kind == Spot.Cut) g.places.Room(p, n, 0.01f, g.time, keep, g.marks);
+            g.places.Set(at, p, kind == Spot.Cut ? 0.01f : size, now);
+        }
+
+        /// <summary>Каменная крошка: падает и пропадает, следа не оставляет.</summary>
+        public static void Crumb(Vector3 p, Vector3 v, float size)
+        {
+            ArcHit h;
+            bool hit = Arc(p, v, 1.2f, out h);
+            I.drops.Put(new Vector4(p.x, p.y, p.z, I.time), new Vector4(v.x, v.y, v.z, I.time + (hit ? h.t : 1.2f)), new Vector4(size, Random.value * 90f, 1f, G), Vector4.zero);
         }
 
         /// <summary>Одна капля: летит и шлёпается пятном.</summary>
@@ -295,14 +402,22 @@ namespace Imago
                 Mark(h.point, h.normal, size * (0.7f + 0.6f * Random.value) * (1f - h.distance / max * 0.4f), Spot.Blood, h.distance / 30f, 1.15f);
         }
 
+        // места больше нет: самый старый кусок не пропадает разом, а съёживается
+        void Spare()
+        {
+            if (gibs.Count < pieces) return;
+            for (int i = 0; i < gibs.Count; i++) if (gibs[i].end > time + 1.2f) { gibs[i].end = time + 1.2f; break; }
+            while (gibs.Count > pieces * 1.2f) gibs.RemoveAt(0);
+        }
+
         /// <summary>Кусок: мясо, мрамор или кость. Летит по дугам, отскакивает; мясо пачкает всё, чего коснётся.</summary>
         public static void Throw(Vector3 p, Vector3 v, float size, Bit kind)
         {
             Gore g = I;
-            if (g.gibs.Count >= pieces) g.gibs.RemoveAt(0);
+            g.Spare();
             var q = new Gib
             {
-                kind = kind, size = size, shape = Random.Range(0, Shapes), p0 = p, p = p, v0 = v, t0 = g.time, end = g.time + (kind == Bit.Stone || kind == Bit.Slab ? 5f : 9f) + Random.value * 4f,
+                kind = kind, size = size, shape = Random.Range(0, Shapes), p0 = p, p = p, v0 = v, t0 = g.time, end = g.time + (kind == Bit.Stone || kind == Bit.Slab ? 5f + Random.value * 4f : keep * (0.92f + 0.16f * Random.value)),
                 ax = Random.onUnitSphere, w = 5f + Random.value * 12f, a0 = Random.value * 6f, trail = kind == Bit.Meat ? g.time + 0.05f : float.MaxValue, turn = Random.rotation
             };
             q.hasHit = Arc(q.p0, q.v0, 3f, out q.hit);
@@ -319,12 +434,12 @@ namespace Imago
             int id = Anatomy.Find(name);
             if (id < 0) { Throw(p, v, 0.22f * scale, soft ? Bit.Meat : Bit.Stone); return; }
             Gore g = I;
-            if (g.gibs.Count >= pieces) g.gibs.RemoveAt(0);
+            g.Spare();
             Anatomy.Shape sh = Anatomy.At(id);
             var q = new Gib
             {
                 kind = soft ? Bit.Meat : Bit.Stone, organ = id, soft = soft, half = sh.half, size = sh.size * scale * (0.88f + 0.24f * Random.value), seed = Random.value * 60f, p0 = p, p = p, v0 = v, t0 = g.time,
-                end = g.time + keep * (0.8f + 0.5f * Random.value), ax = Random.onUnitSphere, w = 3f + Random.value * 9f, a0 = Random.value * 6f, trail = g.time + (soft ? 0.05f : 0.1f), turn = Random.rotation
+                end = g.time + keep * (0.92f + 0.16f * Random.value), ax = Random.onUnitSphere, w = 3f + Random.value * 9f, a0 = Random.value * 6f, trail = g.time + (soft ? 0.05f : 0.1f), turn = Random.rotation
             };
             q.a = q.a0;
             q.hasHit = Arc(q.p0, q.v0, 3f, out q.hit);
@@ -354,7 +469,7 @@ namespace Imago
         public static void Clear()
         {
             if (inst == null) return;
-            inst.drops.Clear(); inst.marks.Clear(); inst.puffs.Clear(); inst.gibs.Clear();
+            inst.drops.Clear(); inst.marks.Clear(); inst.puffs.Clear(); inst.gibs.Clear(); inst.places.Clear();
         }
 
         // ---------------------------------------------------------------- расчёт дуг
@@ -472,8 +587,8 @@ namespace Imago
                 {
                     int o = q.organ, m = organN[o];
                     if (m >= PerShape) continue;
-                    float w = q.size * Mathf.Min(1f, (q.end - time) * 2f), xz = w * (1f + (1f - q.sq) * 0.45f);
-                    organM[o][m] = Matrix4x4.TRS(q.p, q.Q, new Vector3(xz, w * q.sq, xz));
+                    float left = Mathf.Clamp01((q.end - time) / 1.2f), w = q.size * Mathf.Sqrt(left), sq = q.sq * (0.4f + 0.6f * left), xz = w * (1f + (1f - q.sq) * 0.45f);      // под конец съёживается и впитывается
+                    organM[o][m] = Matrix4x4.TRS(q.p, q.Q, new Vector3(xz, w * sq, xz));
                     organK[o][m] = new Vector4(q.seed, q.soft ? 1f : 0.85f, 0f, 0f);
                     organN[o] = m + 1;
                     continue;
@@ -483,12 +598,10 @@ namespace Imago
                 batch[b][batchN[b]++] = Matrix4x4.TRS(q.p, Quaternion.AngleAxis(q.a * Mathf.Rad2Deg, q.ax) * q.turn, new Vector3(s, s, s));
             }
             for (int b = 0; b < batch.Length; b++)
-                if (batchN[b] > 0) Copies.Show(lumps[b / Shapes][b % Shapes], lumpMats[b / Shapes], batch[b], batchN[b], 0, null, ShadowCastingMode.Off, 0f, Vector3.zero, false);
-            ShadowCastingMode cast = Gfx.RealShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
-            Vector3 eye = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+                if (batchN[b] > 0) Copies.Show(lumps[b / Shapes][b % Shapes], lumpMats[b / Shapes], batch[b], batchN[b], null, false, 0f, false);
             for (int o = 0; o < organN.Length; o++)
             {
-                if (organN[o] > 0) Copies.Show(Anatomy.At(o).mesh, organMat, organM[o], organN[o], OrganId, organK[o], cast, 22f, eye, true);
+                if (organN[o] > 0) Copies.Show(Anatomy.At(o).mesh, organMat, organM[o], organN[o], organK[o], Gfx.RealShadows, 22f, true);
             }
             drops.Flush(); marks.Flush(); puffs.Flush();
         }

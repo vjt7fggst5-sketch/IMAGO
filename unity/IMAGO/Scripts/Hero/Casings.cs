@@ -231,7 +231,7 @@ namespace Imago
             {
                 if (num[k] == 0) continue;
                 mat[k].SetFloat(TimeId, Time.time);
-                Copies.Show(model[k].mesh, mat[k], at[k], num[k], HeatId, heat[k], ShadowCastingMode.Off, 0f, Vector3.zero, false);
+                Copies.Show(model[k].mesh, mat[k], at[k], num[k], heat[k], false, 0f, false);
             }
         }
     }

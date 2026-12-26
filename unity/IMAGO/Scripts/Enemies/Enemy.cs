@@ -570,8 +570,8 @@ namespace Imago
             return hb;
         }
 
-        /// <summary>Типовые попадания человекоподобного: таз-грудь, голова (слабое место), плечи и бёдра.</summary>
-        protected void HumanHitboxes(ImagoRigLite r, float torsoR, float headR, float limbR, float headMult)
+        /// <summary>Типовые попадания человекоподобного: таз-грудь, голова (слабое место), плечи и бёдра. limbMult — во сколько раз сильнее пуля по руке и ноге бьёт самого врага.</summary>
+        protected void HumanHitboxes(ImagoRigLite r, float torsoR, float headR, float limbR, float headMult, float limbMult = 1.5f)
         {
             if (r.Chest != null && r.Hips != null)
             {
@@ -580,10 +580,10 @@ namespace Imago
             }
             if (r.Head != null && headR > 0f) Sphere(r.Head, new Vector3(0f, headR * 0.6f, 0.02f), headR, headMult, true);
             float s;
-            s = Limb(r.UpperArmL, r.ForeArmL, limbR, 1.5f, 0, 0, 0f); Limb(r.ForeArmL, r.HandL, limbR * 0.85f, 1.5f, 0, 1, s);
-            s = Limb(r.UpperArmR, r.ForeArmR, limbR, 1.5f, 1, 0, 0f); Limb(r.ForeArmR, r.HandR, limbR * 0.85f, 1.5f, 1, 1, s);
-            s = Limb(r.ThighL, r.ShinL, limbR * 1.2f, 1.5f, 2, 0, 0f); Limb(r.ShinL, r.FootL, limbR, 1.5f, 2, 1, s);
-            s = Limb(r.ThighR, r.ShinR, limbR * 1.2f, 1.5f, 3, 0, 0f); Limb(r.ShinR, r.FootR, limbR, 1.5f, 3, 1, s);
+            s = Limb(r.UpperArmL, r.ForeArmL, limbR, limbMult, 0, 0, 0f); Limb(r.ForeArmL, r.HandL, limbR * 0.85f, limbMult, 0, 1, s);
+            s = Limb(r.UpperArmR, r.ForeArmR, limbR, limbMult, 1, 0, 0f); Limb(r.ForeArmR, r.HandR, limbR * 0.85f, limbMult, 1, 1, s);
+            s = Limb(r.ThighL, r.ShinL, limbR * 1.2f, limbMult, 2, 0, 0f); Limb(r.ShinL, r.FootL, limbR, limbMult, 2, 1, s);
+            s = Limb(r.ThighR, r.ShinR, limbR * 1.2f, limbMult, 3, 0, 0f); Limb(r.ShinR, r.FootR, limbR, limbMult, 3, 1, s);
         }
 
         /// <summary>Звено от кости a до кости b: limb, seg — какая это часть и какое звено, s0 — где оно начинается. Возвращает, где кончается.</summary>

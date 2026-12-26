@@ -6,21 +6,7 @@ Shader "IMAGO/Stump"
     Properties
     {
         _Tab ("Limb Sections", 2D) = "black" {}
-        [HideInInspector] _At ("Row, Place, Side, Rim", Vector) = (0,0,1,0.03)
-        [HideInInspector] _Sd ("Seed, Step, Flash, Sky", Vector) = (0,0.03,0,1)
-        [HideInInspector] _Id ("Bone Numbers", Vector) = (0,-1,-1,-1)
-        [HideInInspector] _B0x ("B", Vector) = (1,0,0,0)
-        [HideInInspector] _B0y ("B", Vector) = (0,1,0,0)
-        [HideInInspector] _B0z ("B", Vector) = (0,0,1,0)
-        [HideInInspector] _B1x ("B", Vector) = (1,0,0,0)
-        [HideInInspector] _B1y ("B", Vector) = (0,1,0,0)
-        [HideInInspector] _B1z ("B", Vector) = (0,0,1,0)
-        [HideInInspector] _B2x ("B", Vector) = (1,0,0,0)
-        [HideInInspector] _B2y ("B", Vector) = (0,1,0,0)
-        [HideInInspector] _B2z ("B", Vector) = (0,0,1,0)
-        [HideInInspector] _B3x ("B", Vector) = (1,0,0,0)
-        [HideInInspector] _B3y ("B", Vector) = (0,1,0,0)
-        [HideInInspector] _B3z ("B", Vector) = (0,0,1,0)
+        [HideInInspector] _Copy ("Copies", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -33,10 +19,10 @@ Shader "IMAGO/Stump"
 
         TEXTURE2D(_Tab);
 
-        CBUFFER_START(UnityPerMaterial)
-            float4 _At, _Sd, _Id;
-            float4 _B0x, _B0y, _B0z, _B1x, _B1y, _B1z, _B2x, _B2y, _B2z, _B3x, _B3y, _B3z;
-        CBUFFER_END
+        // Все срезы одной формы — одной командой. Три точки на срез: ряд таблицы, место, сторона, высота зубцов · зерно, шаг таблицы, вспышка, небо · ряд костей в _ImagoRows. Пишет LimbRows.cs.
+        #include "ImagoCopies.hlsl"
+        TEXTURE2D(_ImagoRows);
+        float4 RowTexel(int x, int y) { return LOAD_TEXTURE2D(_ImagoRows, int2(x, y)); }
 
         // ряд таблицы: 0 — середина и средний радиус, 1 — ось и первая кость, 2 — u и вторая кость, 3 — v и её вес, 4…11 — радиусы по кругу
         float4 Tab(int x, int y) { return LOAD_TEXTURE2D(_Tab, int2(x, y)); }
@@ -49,17 +35,13 @@ Shader "IMAGO/Stump"
             float u = m == 0 ? p.x : m == 1 ? p.y : m == 2 ? p.z : p.w, w = n == 0 ? q.x : n == 1 ? q.y : n == 2 ? q.z : q.w;
             return lerp(u, w, frac(a));
         }
-        void Bone(float id, out float4 x, out float4 y, out float4 z)
-        {
-            x = _B0x; y = _B0y; z = _B0z;
-            if (abs(id - _Id.y) < 0.5) { x = _B1x; y = _B1y; z = _B1z; }
-            else if (abs(id - _Id.z) < 0.5) { x = _B2x; y = _B2y; z = _B2z; }
-            else if (abs(id - _Id.w) < 0.5) { x = _B3x; y = _B3y; z = _B3z; }
-        }
+        void Bone(float id, int row, out float4 x, out float4 y, out float4 z) { int k = 25 + int(id + 0.5) * 3; x = RowTexel(k, row); y = RowTexel(k + 1, row); z = RowTexel(k + 2, row); }
 
         // p — точка формы (поперёк в долях радиуса, вдоль — в долях среднего радиуса), m — что это за ткань (21…25 — кольцо мрамора) → место в мире, нормаль, точка для рисунка
-        void Place(float3 p, float3 n, float m, out float3 W, out float3 N, out float3 o)
+        void Place(float3 p, float3 n, float m, uint id, out float3 W, out float3 N, out float3 o, out float4 look, out float rad)
         {
+            float4 _At = CopyTexel(id, 0), _Sd = CopyTexel(id, 1);
+            int row = int(CopyTexel(id, 2).x + 0.5);
             int y = int(_At.x + 0.5);
             float side = _At.z, amp = _At.w, sd = _Sd.x, st = _Sd.y;
             float2 dir = length(p.xy) > 1e-4 ? normalize(p.xy) : float2(1.0, 0.0);
@@ -80,12 +62,16 @@ Shader "IMAGO/Stump"
             float w = abs(u0.w - Tab(2, y0 + 1).w) < 0.5 ? lerp(v0.w, v1.w, f) : v0.w;
             float3 n0 = normalize(u0.xyz * n.x + v0.xyz * n.y + d0.xyz * n.z * side);
             float4 q4 = float4(q0, 1.0), ax, ay, az, bx, by, bz;
-            Bone(d0.w, ax, ay, az);
-            Bone(u0.w, bx, by, bz);
+            Bone(d0.w, row, ax, ay, az);
+            Bone(u0.w, row, bx, by, bz);
             W = float3(dot(ax, q4), dot(ay, q4), dot(az, q4)) * (1.0 - w) + float3(dot(bx, q4), dot(by, q4), dot(bz, q4)) * w;
             N = normalize(float3(dot(ax.xyz, n0), dot(ay.xyz, n0), dot(az.xyz, n0)) * (1.0 - w) + float3(dot(bx.xyz, n0), dot(by.xyz, n0), dot(bz.xyz, n0)) * w);
             o = float3(p.xy, z / rs);
+            look = float4(sd, _Sd.z, _Sd.w, RowTexel(0, row).x);      // зерно, вспышка, небо, насколько истлел
+            if (look.w > 0.0) W += ashCurl(o * rs, look.w);
+            rad = rs;
         }
+        float Ash(float4 at) { return at.w > 0.0 ? ashLeft(at.xyz, at.w) : 1.0; }
         ENDHLSL
 
         Pass
@@ -113,6 +99,7 @@ Shader "IMAGO/Stump"
                 float3 normalOS   : NORMAL;
                 float4 color      : COLOR;
                 float4 uv         : TEXCOORD0;       // волокна, вид ткани
+                uint   id         : SV_InstanceID;
             };
 
             struct Varyings
@@ -124,7 +111,8 @@ Shader "IMAGO/Stump"
                 float4 c          : TEXCOORD3;
                 float2 u          : TEXCOORD4;
                 float  top        : TEXCOORD5;       // насколько ткань смотрит с торца
-                nointerpolation float2 m : TEXCOORD6;
+                nointerpolation float2 m : TEXCOORD6;       // вид ткани, радиус в метрах
+                nointerpolation float4 look : TEXCOORD7;
             };
 
         float gh(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }
@@ -202,20 +190,22 @@ Shader "IMAGO/Stump"
                 Varyings o;
                 float m = floor(v.uv.z + 0.5);
                 float3 W, N, q;
-                Place(v.positionOS.xyz, v.normalOS, m, W, N, q);
+                float rad;
+                Place(v.positionOS.xyz, v.normalOS, m, v.id, W, N, q, o.look, rad);
                 o.positionCS = TransformWorldToHClip(W);
                 o.viewWS = W - GetCameraPositionWS();
                 o.n = N; o.o = q; o.top = v.normalOS.z;
                 o.c = float4(v.color.rgb, m > 20.0 ? (m > 24.5 ? 0.25 : 1.0) : v.color.a);
                 o.u = v.uv.xy;
-                o.m = float2(m > 20.0 ? 30.0 : m, 0.0);
+                o.m = float2(m > 20.0 ? 30.0 : m, rad);
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.viewWS + GetCameraPositionWS(), n = normalize(i.n), v = normalize(-i.viewWS), w, c, o = i.o;
-                float s = _Sd.x, m = floor(i.m.x + 0.5), va = i.c.a, bm = 0.0;
+                float s = i.look.x, m = floor(i.m.x + 0.5), va = i.c.a, bm = 0.0, left = 9.0;
+                if (i.look.w > 0.0) { left = ashLeft(o * i.m.y + s, i.look.w); if (left < 0.0) discard; }
                 if (m > 29.0)                              // свежий скол мрамора: белый, зернистый, как сахар; к мясу — напитан кровью
                 {
                     n = normalize(cross(ddx(i.viewWS), ddy(i.viewWS)));
@@ -262,14 +252,15 @@ Shader "IMAGO/Stump"
                 float nl = dot(n, _ImagoSun), sh = ImagoCity(p + n * 0.05);
                 if (sh > 0.0) sh = min(sh, ImagoLiveSun(p + n * 0.03));      // в тени дома живую тень не считаем
                 float sun = max((nl + 0.30) / 1.30, 0.0) * sh, ao = 0.22 + 0.78 * va;
-                float3 lv = ImagoLive(p, n), lit = lv + lerp(float3(0.42, 0.34, 0.31), float3(0.88, 0.88, 0.95), n.y * 0.5 + 0.5) * ao * lerp(0.6, 1.0, _Sd.w) + _ImagoSunC * sun * (0.35 + 0.65 * va);
+                float3 lv = ImagoLive(p, n), lit = lv + lerp(float3(0.42, 0.34, 0.31), float3(0.88, 0.88, 0.95), n.y * 0.5 + 0.5) * ao * lerp(0.6, 1.0, i.look.z) + _ImagoSunC * sun * (0.35 + 0.65 * va);
                 float bk = pow(max(dot(v, -_ImagoSun), 0.0), 3.0) * (1.0 - abs(dot(n, v))) * sh;
                 c = c * lit + float3(0.85, 0.12, 0.05) * w.z * bk * 0.9 * _ImagoSunC;
                 float3 h = normalize(_ImagoSun + v);
                 float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0), up = max(reflect(-v, n).y, 0.0);
                 c += _ImagoSunC * pow(max(dot(n, h), 0.0), w.y) * w.x * sh * va * 0.9;
                 c += (float3(0.50, 0.54, 0.64) * (0.05 + 0.75 * fr + 0.62 * smoothstep(0.78, 0.98, up)) * smoothstep(0.1, 0.6, up) + lv * 0.10) * w.x * ao;
-                c = lerp(c, float3(1.0, 0.86, 0.80), _Sd.z * 0.35);
+                c = lerp(c, float3(1.0, 0.86, 0.80), i.look.y * 0.35);
+                if (left < 0.2) c = ashLook(c, left, lit * 0.7, o * i.m.y);
                 return half4(ImagoThroughAir(ImagoToLinear(c), i.viewWS), 1.0);
             }
             ENDHLSL
@@ -292,14 +283,17 @@ Shader "IMAGO/Stump"
 
             float3 _LightDirection;
 
-            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; };
-            struct SV { float4 positionCS : SV_POSITION; };
+            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; uint id : SV_InstanceID; };
+            struct SV { float4 positionCS : SV_POSITION; float4 at : TEXCOORD0; };
 
             SV svert(SA v)
             {
                 SV o;
                 float3 W, N, q;
-                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), W, N, q);
+                float rad;
+                float4 look;
+                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), v.id, W, N, q, look, rad);
+                o.at = float4(q * rad + look.x, look.w);
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(W, N, _LightDirection));
             #if UNITY_REVERSED_Z
                 o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
@@ -309,7 +303,7 @@ Shader "IMAGO/Stump"
                 return o;
             }
 
-            half4 sfrag(SV i) : SV_Target { return 0; }
+            half4 sfrag(SV i) : SV_Target { clip(Ash(i.at)); return 0; }
             ENDHLSL
         }
 
@@ -326,19 +320,22 @@ Shader "IMAGO/Stump"
             #pragma fragment dfrag
             #pragma target 3.5
 
-            struct DA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; };
-            struct DV { float4 positionCS : SV_POSITION; };
+            struct DA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; uint id : SV_InstanceID; };
+            struct DV { float4 positionCS : SV_POSITION; float4 at : TEXCOORD0; };
 
             DV dvert(DA v)
             {
                 DV o;
                 float3 W, N, q;
-                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), W, N, q);
+                float rad;
+                float4 look;
+                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), v.id, W, N, q, look, rad);
+                o.at = float4(q * rad + look.x, look.w);
                 o.positionCS = TransformWorldToHClip(W);
                 return o;
             }
 
-            half4 dfrag(DV i) : SV_Target { return half4(i.positionCS.z, 0.0, 0.0, 0.0); }
+            half4 dfrag(DV i) : SV_Target { clip(Ash(i.at)); return half4(i.positionCS.z, 0.0, 0.0, 0.0); }
             ENDHLSL
         }
 
@@ -354,20 +351,23 @@ Shader "IMAGO/Stump"
             #pragma fragment nfrag
             #pragma target 3.5
 
-            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; };
-            struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 uv : TEXCOORD0; uint id : SV_InstanceID; };
+            struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float4 at : TEXCOORD1; };
 
             NV nvert(NA v)
             {
                 NV o;
                 float3 W, N, q;
-                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), W, N, q);
+                float rad;
+                float4 look;
+                Place(v.positionOS.xyz, v.normalOS, floor(v.uv.z + 0.5), v.id, W, N, q, look, rad);
+                o.at = float4(q * rad + look.x, look.w);
                 o.positionCS = TransformWorldToHClip(W);
                 o.normalWS = N;
                 return o;
             }
 
-            half4 nfrag(NV i) : SV_Target { return half4(normalize(i.normalWS), 0.0); }
+            half4 nfrag(NV i) : SV_Target { clip(Ash(i.at)); return half4(normalize(i.normalWS), 0.0); }
             ENDHLSL
         }
     }

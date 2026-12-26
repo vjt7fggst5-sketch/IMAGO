@@ -70,7 +70,8 @@ namespace Imago
             {
                 S("blood", "Сколько крови", "Капли, пятна, клубы", 0.2f, 2f, 0.1f, Pct),
                 B("gibs", "Органов и кусков разом", "Старые пропадают, когда мест не хватает", new[] { "60", "150", "300", "600" }, 60f, 150f, 300f, 600f),
-                B("keep", "Сколько лежат", "Потом исчезают", new[] { "10 с", "30 с", "2 мин", "Весь бой" }, 10f, 30f, 120f, 3600f),
+                B("keep", "Кровь и органы лежат", "Потом впитываются", new[] { "15 с", "30 с", "1 мин", "2 мин" }, 15f, 30f, 60f, 120f),
+                B("bodies", "Тела лежат", "Потом истлевают и исчезают", new[] { "3 с", "6 с", "12 с", "30 с" }, 3f, 6f, 12f, 30f),
             } },
             new Group { name = "Камера", list = new[]
             {
@@ -90,17 +91,17 @@ namespace Imago
             public Look(Look o) { foreach (var p in o) this[p.Key] = p.Value; }
         }
 
-        static Look Make(float scale, float hold, float sharp, float shfar, float mirror, float far, float ash, float blood, float gibs, float keep)
+        static Look Make(float scale, float hold, float sharp, float shfar, float mirror, float far, float ash, float blood, float gibs, float keep, float bodies)
         {
             return new Look
             {
                 { "scale", scale }, { "hold", hold }, { "fps", 0f }, { "aa", 4f }, { "sharp", sharp }, { "aniso", 16f }, { "retro", 0f }, { "shadow", 2f }, { "shq", 4096f }, { "shdark", 1f }, { "shsoft", 2f }, { "shfar", shfar }, { "lamps", 16f }, { "ao", 2f },
-                { "rays", 2f }, { "mirror", mirror }, { "bloom", 1f }, { "warp", 1f }, { "lens", 1f }, { "crack", 1f }, { "far", far }, { "grain", 1f }, { "ash", ash }, { "blood", blood }, { "gibs", gibs }, { "keep", keep }, { "fov", 88f }, { "shake", 1f }, { "bright", 1f }, { "contrast", 1f }, { "color", 1f }
+                { "rays", 2f }, { "mirror", mirror }, { "bloom", 1f }, { "warp", 1f }, { "lens", 1f }, { "crack", 1f }, { "far", far }, { "grain", 1f }, { "ash", ash }, { "blood", blood }, { "gibs", gibs }, { "keep", keep }, { "bodies", bodies }, { "fov", 88f }, { "shake", 1f }, { "bright", 1f }, { "contrast", 1f }, { "color", 1f }
             };
         }
         public static readonly string[] ModeNames = { "Своя", "M5 Max · Идеал", "M5 Max · Предел" };
         public static readonly string[] ModeTips = { "Каждую мелочь крутишь сам", "MacBook Pro 14: красиво и ровно", "MacBook Pro 14: вообще всё на максимум" };
-        static readonly Look[] Presets = { Make(1f, 1f, 0.25f, 60f, 2f, 96f, 1.3f, 1.3f, 300f, 120f), Make(1.4f, 0f, 0.15f, 90f, 3f, 240f, 2f, 2f, 600f, 3600f) };
+        static readonly Look[] Presets = { Make(1f, 1f, 0.25f, 60f, 2f, 96f, 1.3f, 1.3f, 300f, 30f, 6f), Make(1.4f, 0f, 0.15f, 90f, 3f, 240f, 2f, 2f, 600f, 60f, 6f) };
 
         /// <summary>0 — своя, 1 и 2 — готовые.</summary>
         public static int Mode { get; private set; }
@@ -125,12 +126,16 @@ namespace Imago
         {
             Mode = Mathf.Clamp(PlayerPrefs.GetInt("imago_gfx", 1), 0, 2); Meter = PlayerPrefs.GetInt("imago_meter", 0) == 1;
             own = new Look(Presets[0]);
-            foreach (string p in PlayerPrefs.GetString("imago_gfx_own", "").Split(';'))
+            string was = PlayerPrefs.GetString("imago_gfx_own", "");
+            foreach (string p in was.Split(';'))
             {
                 string[] q = p.Split('=');
                 float v;
                 if (q.Length == 2 && own.ContainsKey(q[0]) && float.TryParse(q[1], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) own[q[0]] = v;
             }
+            if (!was.Contains("bodies=")) own["keep"] = Mathf.Min(own["keep"], 60f);      // до 3.6.0 кровь и куски могли лежать весь бой
+            float k = own["keep"];
+            own["keep"] = k < 22f ? 15f : k < 45f ? 30f : k < 90f ? 60f : 120f;
             Restart();
         }
 
@@ -187,8 +192,8 @@ namespace Imago
             Shader.SetGlobalFloat(GrainId, q["grain"] > 0.5f ? 0f : 1f);
             FxBuilder.AshAmount(q["ash"] * 0.5f);
             Gore.Set(q["blood"], Mathf.RoundToInt(q["gibs"]), q["keep"]);
-            Limbs.Set(Mathf.RoundToInt(Mathf.Min(60f, 5f + q["gibs"] * 0.11f)), Mathf.Min(q["keep"], 240f));
-            if (Casings.I != null) Casings.I.Set(Mathf.RoundToInt(q["gibs"] * 0.6f), Mathf.Min(q["keep"] * 0.7f, 90f));
+            Limbs.Set(Mathf.RoundToInt(Mathf.Min(60f, 5f + q["gibs"] * 0.11f)), q["bodies"]);
+            if (Casings.I != null) Casings.I.Set(Mathf.RoundToInt(q["gibs"] * 0.6f), q["keep"]);
             HeroVisor.BloodOn = q["lens"] > 0.5f;
             HeroGlass.On = q["crack"] > 0.5f;
             GameMenu.ShakeK = q["shake"];

@@ -74,6 +74,7 @@ namespace Imago
             SkyBuilder.Build(transform, camT);
             FxBuilder.Build(transform, camT);
             gameObject.AddComponent<Shade>();                      // тени под врагами и героем
+            CopiesSend.Make();
             gameObject.AddComponent<Casters>();                    // где вообще может лежать настоящая тень
             director = gameObject.AddComponent<EnemyDirector>();
             director.agnecs = spawnAgnecs; director.pawns = spawnPawns; director.hive = spawnHive;

@@ -70,9 +70,9 @@ namespace Imago
             bool arm = id < 2, leg = id == 2 || id == 3;
             switch (kind)
             {
-                case "agnec": return arm ? new[] { 105f, 70f } : leg ? new[] { 125f, 90f } : null;
-                case "mage": return arm ? new[] { 95f, 65f } : leg ? new[] { 120f, 90f } : null;
-                case "archer": return arm ? new[] { 60f, 42f } : leg ? new[] { 66f, 50f } : new[] { 50f, 40f };
+                case "agnec": return arm ? new[] { 138f, 104f } : leg ? new[] { 155f, 120f } : null;
+                case "mage": return arm ? new[] { 125f, 92f } : leg ? new[] { 152f, 118f } : null;
+                case "archer": return arm ? new[] { 78f, 57f } : leg ? new[] { 86f, 67f } : new[] { 65f, 53f };
                 default: return null;
             }
         }
@@ -80,9 +80,9 @@ namespace Imago
         static readonly float[] WinA = { 0.30f, 0.16f }, WinB = { 0.80f, 0.78f };
 
         static Limbs inst;
-        static Transform root;
         static int max = 60;
-        static float keep = 25f;
+        static float keep = 6f;
+        const float Ash = 1.7f;                                       // секунд истлевает тело
         readonly List<Chunk> parts = new List<Chunk>();
         int burstFrame = -1, burstN;
 
@@ -90,16 +90,15 @@ namespace Imago
         {
             get
             {
-                if (inst == null) { var go = new GameObject("IMAGO_Limbs"); inst = go.AddComponent<Limbs>(); root = go.transform; }
+                if (inst == null) inst = new GameObject("IMAGO_Limbs").AddComponent<Limbs>();
                 return inst;
             }
         }
-        public static Transform Root { get { return I != null ? root : null; } }
         public static int Lying { get { return inst != null ? inst.parts.Count : 0; } }
         /// <summary>Настройки графики (Gfx.cs): сколько кусков держать и сколько секунд они лежат.</summary>
         public static void Set(int count, float seconds) { max = count; keep = seconds; }
         public static void Clear() { if (inst != null) for (int i = inst.parts.Count - 1; i >= 0; i--) inst.Remove(i); }
-        void OnDestroy() { if (inst == this) { inst = null; root = null; } }
+        void OnDestroy() { if (inst == this) { inst = null; LimbRows.Clear(); } }
 
         static float R(float a, float b) { return Random.Range(a, b); }
         static float S1 { get { return Random.value * 2f - 1f; } }
@@ -181,8 +180,8 @@ namespace Imago
                 {
                     Hitbox a = null, b = null;
                     for (int i = 0; i < near.Count && b == null; i++) if (near[i].limb >= 0) { if (a == null) a = near[i]; else b = near[i]; }
-                    if (a != null) got.Add(new LimbHit { box = a, d = d * 0.65f, p = from });
-                    if (b != null && b.limb != a.limb && b.Gap(from) < a.Gap(from) + 0.7f * s.scale) got.Add(new LimbHit { box = b, d = d * 0.35f, p = from });
+                    if (a != null) got.Add(new LimbHit { box = a, d = d * 0.45f, p = from });
+                    if (b != null && b.limb != a.limb && b.Gap(from) < a.Gap(from) + 0.7f * s.scale) got.Add(new LimbHit { box = b, d = d * 0.24f, p = from });
                 }
                 else if (near.Count > 0 && near[0].limb >= 0 && near[0].Gap(from) < 0.22f) got.Add(new LimbHit { box = near[0], d = d, p = from });
             }
@@ -192,9 +191,9 @@ namespace Imago
             {
                 int b = 0;
                 for (int i = 1; i < got.Count; i++) if (got[i].d > got[b].d) b = i;
-                LimbHit q = got[b]; q.d += d * 0.32f; got[b] = q;
+                LimbHit q = got[b]; q.d += d * 0.19f; got[b] = q;
             }
-            float weak = e.hp < e.maxHp * 0.5f ? 1.6f : 1f;
+            float weak = e.hp < e.maxHp * 0.5f ? 1.5f : 1f;
             bool torn = false;
             var list = got.ToArray();                          // отрыв может позвать новый урон
             for (int i = 0; i < list.Length; i++)
@@ -203,7 +202,7 @@ namespace Imago
                 LimbPart a = s.L[v.limb];
                 if (a == null || !s.boxes.Contains(v)) continue;
                 float at = v.Along(list[i].p), n = a.max[v.seg];
-                a.hp[v.seg] -= list[i].d * weak;
+                a.hp[v.seg] -= list[i].d * weak * (h.precise && v.mult <= 1f ? 1.5f : 1f);
                 float c = Mathf.Clamp01(1f - a.hp[v.seg] / n);
                 a.at = a.crack > 0.02f && a.seg == v.seg ? a.at + (at - a.at) * 0.35f : at;
                 a.seg = v.seg;
@@ -231,7 +230,7 @@ namespace Imago
                 float l = (v.A - p).magnitude - v.Radius;
                 if (l < m) { m = l; b = v; }
             }
-            if (b != null) got.Add(new LimbHit { box = b, d = d * 0.4f, p = p });
+            if (b != null) got.Add(new LimbHit { box = b, d = d * 0.32f, p = p });
         }
 
         /// <summary>Срез на месте s: середина, наружу, радиус — в мире.</summary>
@@ -317,14 +316,16 @@ namespace Imago
 
         class Chunk
         {
-            public GameObject go;
-            public Transform[] on;
-            public LimbLook look;
-            public List<Material> mats;
+            public int row = -1;                                      // ряд в LimbRows: границы частей и кости
+            public readonly List<Mesh> skin = new List<Mesh>(); public readonly List<Material> mats = new List<Material>();
+            public readonly List<LimbLook.Cap> caps = new List<LimbLook.Cap>();
+            public int[] bone, on; public Matrix4x4[] from;           // кость, на каком теле едет, как стоит относительно него
+            public Vector3[] capAt; public int[] capOn;               // срез: место относительно своего тела
+            public float reach = 0.5f, ash, dust;
             public readonly List<Ragdoll.Body> B = new List<Ragdoll.Body>();
             public readonly List<Ragdoll.Joint> J = new List<Ragdoll.Joint>();
             public readonly List<Tail> tails = new List<Tail>();
-            public float t, still, sink, drip, check = 0.6f, last, life, mass;
+            public float t, still, drip, check = 0.6f, last, life, mass;
             public bool rest, had;
             public Vector3 c, was;
             public int n, pool, slide;
@@ -360,7 +361,7 @@ namespace Imago
                 float a = Mathf.Max(G[i].s0, q.lo), b = Mathf.Min(Reach(G[i]), q.hi), n = Reach(G[i]) - G[i].s0;
                 live[i] = !q.Empty && b - a > Mathf.Max(0.02f, n * 0.36f); of[i] = -1;
             }
-            var P = new Chunk { life = keep * R(0.85f, 1.3f) };
+            var P = new Chunk { life = keep * R(0.94f, 1.08f) };
             var pts = new List<Vector3>(); var rad = new List<float>();
             for (int i = 0; i < ng; i++)
             {
@@ -408,7 +409,8 @@ namespace Imago
             Dress(P, s, lim, live, of);
             Pose(P);
             parts.Add(P);
-            while (parts.Count > max)
+            for (int i = 0, more = parts.Count - max; i < parts.Count && more > 0; i++, more--) if (parts[i].ash <= 0f) parts[i].life = Mathf.Min(parts[i].life, parts[i].t);      // тесно — самые старые истлевают раньше срока
+            while (parts.Count > max * 1.4f)
             {
                 int k = 0;
                 for (int i = 0; i < parts.Count; i++) if (parts[i].rest && !Seen(parts[i])) { k = i; break; }
@@ -429,91 +431,63 @@ namespace Imago
             return 0;
         }
 
-        /// <summary>Кости и кожа куска: своих костей — только сколько нужно его граням.</summary>
+        static readonly List<int> need = new List<int>();
+
+        /// <summary>Кожа, срезы и кости куска. Ни предметов сцены, ни своих материалов: всё это — ряд чисел в LimbRows.</summary>
         void Dress(Chunk P, LimbState s, LimbSpan[] lim, bool[] live, int[] of)
         {
             LimbData.Kind K = s.K;
-            int mask = 0, nb = s.bones.Length;
+            P.row = LimbRows.Take(s.bones.Length);
+            if (P.row < 0) return;                                    // рядов нет — кусок невидим, но их всегда больше, чем кусков
+            int mask = 0;
             for (int i = 0; i < LimbData.Count; i++) if (!lim[i].Empty && K.Has(i)) mask |= 1 << i;
-            P.go = new GameObject("Piece");
-            P.go.transform.SetParent(Root, false);
-            P.on = new Transform[P.B.Count];
-            for (int i = 0; i < P.on.Length; i++) { P.on[i] = new GameObject("body").transform; P.on[i].SetParent(P.go.transform, false); P.on[i].position = P.B[i].x; }
-            var bones = new Transform[nb];
-            var slices = new LimbLook.Piece[s.skins.Length];
-            var need = new List<int>();
+            need.Clear();
             for (int i = 0; i < s.skins.Length; i++)
             {
                 short[] cut;
                 K.cut.TryGetValue(s.skins[i].name, out cut);
-                slices[i] = LimbLook.Slice(s.skins[i].sharedMesh, cut, mask);
-                for (int j = 0; j < slices[i].used.Length; j++) if (!need.Contains(slices[i].used[j])) need.Add(slices[i].used[j]);
+                Put(P, LimbLook.Slice(s.skins[i].sharedMesh, cut, mask), s.skins[i].sharedMaterial);
             }
-            var hold = new List<int>();
-            for (int id = 0; id < LimbData.Count; id++)
-            {
-                if (lim[id].Empty || K.limbs[id] == null) continue;
-                if (lim[id].hi < LimbData.Far) { hold.Clear(); LimbLook.Holds(K.limbs[id], lim[id].hi, hold); for (int j = 0; j < hold.Count; j++) if (!need.Contains(hold[j])) need.Add(hold[j]); }
-                if (lim[id].lo > -1f) { hold.Clear(); LimbLook.Holds(K.limbs[id], lim[id].lo, hold); for (int j = 0; j < hold.Count; j++) if (!need.Contains(hold[j])) need.Add(hold[j]); }
-            }
-            bool head = lim[LimbData.Spine].hi >= LimbData.Far && !lim[LimbData.Spine].Empty;
-            var stone = new List<MeshRenderer>(); var stoneOn = new List<int>();
-            if (head) foreach (MeshRenderer r in s.rigid)          // ветки мага — на голове
+            if (lim[LimbData.Spine].hi >= LimbData.Far && !lim[LimbData.Spine].Empty) foreach (MeshRenderer r in s.rigid)          // ветки мага — на голове
             {
                 int b = System.Array.IndexOf(s.bones, r.transform.parent);
-                if (b < 0) continue;
-                stone.Add(r); stoneOn.Add(b);
-                if (!need.Contains(b)) need.Add(b);
+                MeshFilter f = r.GetComponent<MeshFilter>();
+                short[] cut;
+                if (b < 0 || f == null || !K.cut.TryGetValue(r.name, out cut)) continue;
+                Put(P, LimbLook.Slice(f.sharedMesh, cut, mask, b, Matrix4x4.Translate(K.rest[b]) * Matrix4x4.TRS(r.transform.localPosition, r.transform.localRotation, r.transform.localScale)), r.sharedMaterial);
             }
-            for (int b = 0; b < nb; b++) bones[b] = P.on[0];
-            for (int i = 0; i < need.Count; i++)
+            for (int id = 0; id < LimbData.Count; id++)
             {
-                int b = need[i];
-                Transform t = new GameObject("bone").transform, from = s.bones[b];
-                t.SetParent(P.on[Rides(K.groups, live, of, K.groupOf[b])], false);
-                t.SetPositionAndRotation(from.position, from.rotation);
-                t.localScale = from.lossyScale;
-                bones[b] = t;
+                Vector4 a, b, c;
+                LimbLook.Bounds(K, id, lim[id], s.scale, out a, out b, out c, P.caps, need);
+                LimbRows.Limit(P.row, id, a, b, c);
             }
-            float reach = 0f;
-            for (int i = 0; i < P.B.Count; i++) reach = Mathf.Max(reach, (P.B[i].x - P.B[0].x).magnitude + P.B[i].size);
-            var box = new Bounds(Vector3.zero, Vector3.one * (reach * 2.4f + 0.4f));
-            var was = new List<Material>(); P.mats = new List<Material>();
-            for (int i = 0; i < s.skins.Length; i++)
+            int n = need.Count;
+            P.bone = need.ToArray(); P.on = new int[n]; P.from = new Matrix4x4[n];
+            for (int i = 0; i < n; i++)
             {
-                if (slices[i].mesh == null || s.skins[i].sharedMaterial == null) continue;
-                var go = new GameObject("skin");
-                go.transform.SetParent(P.go.transform, false);
-                var r = go.AddComponent<SkinnedMeshRenderer>();
-                r.sharedMesh = slices[i].mesh; r.bones = bones; r.rootBone = P.on[0]; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.localBounds = box;
-                r.sharedMaterial = Swap(s.skins[i].sharedMaterial, was, P.mats);
-                r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true;
-                Casters.Add(r);
+                int b = P.bone[i];
+                P.on[i] = Rides(K.groups, live, of, K.groupOf[b]);
+                P.from[i] = Matrix4x4.Translate(-P.B[P.on[i]].x) * s.bones[b].localToWorldMatrix * Matrix4x4.Translate(-K.rest[b]);      // в начале поворот тела единичный
             }
-            for (int i = 0; i < stone.Count; i++)
+            P.capAt = new Vector3[P.caps.Count]; P.capOn = new int[P.caps.Count];
+            for (int i = 0; i < P.caps.Count; i++)
             {
-                var go = new GameObject("part");
-                go.transform.SetParent(bones[stoneOn[i]], false);
-                go.transform.localPosition = stone[i].transform.localPosition; go.transform.localRotation = stone[i].transform.localRotation;
-                go.AddComponent<MeshFilter>().sharedMesh = stone[i].GetComponent<MeshFilter>().sharedMesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = Swap(stone[i].sharedMaterial, was, P.mats);
-                r.shadowCastingMode = ShadowCastingMode.On;
-                Casters.Add(r);
+                LimbLook.Cap q = P.caps[i];
+                q.sd.w = s.e.Sky; P.caps[i] = q;
+                P.capOn[i] = Rides(K.groups, live, of, K.groupOf[q.bone]);
+                P.capAt[i] = s.World(q.bone, q.mid) - P.B[P.capOn[i]].x;
             }
-            for (int i = 0; i < P.mats.Count; i++) { P.mats[i].SetVector("_Fx", Vector4.zero); P.mats[i].SetFloat("_Born", 0f); P.mats[i].SetFloat("_Hurt", 0.4f); }
-            P.look = new LimbLook(K, bones, s.scale, P.mats);
-            P.look.Set(lim);
+            for (int i = 0; i < P.B.Count; i++) P.reach = Mathf.Max(P.reach, (P.B[i].x - P.B[0].x).magnitude + P.B[i].size);
+        }
+        static void Put(Chunk P, LimbLook.Piece q, Material m)
+        {
+            if (q.mesh == null || m == null) return;
+            P.skin.Add(q.mesh); P.mats.Add(LimbLook.Shared(m));
+            for (int j = 0; j < q.used.Length; j++) if (!need.Contains(q.used[j])) need.Add(q.used[j]);
         }
 
-        void Remove(int i)
-        {
-            Chunk P = parts[i];
-            parts.RemoveAt(i);
-            P.look.Free();
-            for (int k = 0; k < P.mats.Count; k++) if (P.mats[k] != null) Destroy(P.mats[k]);
-            if (P.go != null) Destroy(P.go);
-        }
+        void Remove(int i) { Chunk P = parts[i]; parts.RemoveAt(i); LimbRows.Free(ref P.row); }
 
         static bool Seen(Chunk P)
         {
@@ -526,10 +500,43 @@ namespace Imago
 
         static void Pose(Chunk P)
         {
-            Vector3 c = Vector3.zero, down = Vector3.down * P.sink;
-            for (int i = 0; i < P.B.Count; i++) { P.on[i].SetPositionAndRotation(P.B[i].x + down, P.B[i].q); c += P.B[i].x; }
+            Vector3 c = Vector3.zero;
+            for (int i = 0; i < P.B.Count; i++) c += P.B[i].x;
             P.c = c / P.B.Count;
-            P.look.Follow();
+            if (P.row < 0) return;
+            for (int i = 0; i < P.bone.Length; i++)
+            {
+                Ragdoll.Body b = P.B[P.on[i]];
+                Quaternion q = b.q;
+                Matrix4x4 f = P.from[i];
+                float x2 = q.x + q.x, y2 = q.y + q.y, z2 = q.z + q.z, xx = q.x * x2, yy = q.y * y2, zz = q.z * z2, xy = q.x * y2, xz = q.x * z2, yz = q.y * z2, wx = q.w * x2, wy = q.w * y2, wz = q.w * z2;
+                Vector4 r0 = f.GetRow(0), r1 = f.GetRow(1), r2 = f.GetRow(2);
+                Vector4 x = r0 * (1f - yy - zz) + r1 * (xy - wz) + r2 * (xz + wy), y = r0 * (xy + wz) + r1 * (1f - xx - zz) + r2 * (yz - wx), z = r0 * (xz - wy) + r1 * (yz + wx) + r2 * (1f - xx - yy);
+                x.w += b.x.x; y.w += b.x.y; z.w += b.x.z;
+                LimbRows.Bone(P.row, P.bone[i], x, y, z);
+            }
+        }
+
+        // куски встают в очередь на рисование: каждый кадр, и на паузе тоже
+        void Draw()
+        {
+            float far = Gfx.RealShadows ? Mathf.Min(Gfx.ShadowFar, 45f) : 0f;
+            Vector3 eye = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                Chunk P = parts[i];
+                if (P.row < 0) continue;
+                bool cast = (P.c - eye).sqrMagnitude < far * far;
+                if (!Copies.Seen(P.c, P.reach, cast ? Mathf.Min(far, 24f) : 0f)) continue;
+                if (cast) Casters.Mark(P.c, P.reach);
+                for (int k = 0; k < P.skin.Count; k++) LimbRows.Skin(P.skin[k], P.mats[k], P.row, P.c, P.reach, cast);
+                for (int k = 0; k < P.caps.Count; k++)
+                {
+                    LimbLook.Cap q = P.caps[k];
+                    LimbRows.Stump(q.mesh, q.at, q.sd, P.row, P.B[P.capOn[k]].World(P.capAt[k]), q.r, cast);
+                }
+            }
+            LimbRows.Flush();
         }
 
         /// <summary>Взрыв рядом: лежащие куски подбрасывает.</summary>
@@ -538,7 +545,7 @@ namespace Imago
             if (inst == null) return;
             foreach (Chunk P in inst.parts)
             {
-                if (P.sink > 0f) continue;
+                if (P.ash > 0f) continue;
                 bool on = false;
                 foreach (Ragdoll.Body b in P.B)
                 {
@@ -560,19 +567,19 @@ namespace Imago
         {
             float dt = Time.deltaTime;
             for (int i = 0; i < Enemy.All.Count; i++) { Enemy e = Enemy.All[i]; if (e != null && e.limb != null && e.limb.lim != null) Wounds(e.limb, dt); }
-            if (dt <= 0f) return;
-            for (int i = parts.Count - 1; i >= 0; i--) if (!Tick(parts[i], dt, i)) Remove(i);
+            if (dt > 0f) for (int i = parts.Count - 1; i >= 0; i--) if (!Tick(parts[i], dt, i)) Remove(i);
+            Draw();
         }
 
         bool Tick(Chunk P, float dt, int num)
         {
             P.t += dt;
-            if (P.t > P.life && (P.sink > 0f || P.rest))              // отлежал своё: если не видно — пропал, видно — уходит в пол
+            if (P.t > P.life && (P.ash > 0f || P.rest || P.t > P.life + 4f))      // отлежал своё: истлевает весь сразу и пропадает
             {
-                if (!Seen(P)) return false;
-                P.sink += dt * 0.32f;
-                if (P.sink > 0.55f) return false;
-                Pose(P);
+                P.ash += dt / Ash;
+                if (P.ash >= 1f || !Seen(P)) return false;
+                if (P.row >= 0) LimbRows.Head(P.row, P.ash);
+                Dust(P, dt);
                 return true;
             }
             if (P.rest) { if (P.pool < 3 && P.t > P.pools[P.pool]) Puddle(P); return true; }
@@ -618,6 +625,17 @@ namespace Imago
             if ((P.check -= dt) <= 0f) { if (P.had && (P.c - P.was).magnitude < 0.10f && P.t > 1.4f) P.still = 1f; P.was = P.c; P.had = true; P.check = 0.6f; }
             if (P.still > 0.30f || (P.t > 7f && mv < 1.5f)) { P.rest = true; P.pool = 0; P.pools = new[] { P.t + 0.1f, P.t + 0.7f, P.t + 1.7f }; }
             return true;
+        }
+
+        // над истлевающим — лёгкая пыль и последние крошки
+        static void Dust(Chunk P, float dt)
+        {
+            if ((P.dust -= dt) > 0f || FarFromEye(P.c) > 26f) return;
+            P.dust = 0.30f / Mathf.Sqrt(P.B.Count);
+            Ragdoll.Body b = P.B[Random.Range(0, P.B.Count)];
+            Vector3 p = b.x + new Vector3(S1 * 0.6f, S1 * 0.3f, S1 * 0.6f) * b.size;
+            Gore.Puff(p, 0.06f, R(0.30f, 0.55f), new Color(0.74f, 0.70f, 0.66f, 0.15f * Mathf.Sin(P.ash * 3.1f)), R(0.7f, 1.1f), new Vector3(S1 * 0.18f, R(0.25f, 0.55f), S1 * 0.18f));
+            if (Random.value < 0.6f) Gore.Crumb(p, new Vector3(S1 * 0.5f, R(0.2f, 0.9f), S1 * 0.5f), R(0.006f, 0.013f));
         }
 
         // лужа натекает под срезом

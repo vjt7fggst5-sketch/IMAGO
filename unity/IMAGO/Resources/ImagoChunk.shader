@@ -6,6 +6,7 @@ Shader "IMAGO/Chunk"
     {
         _MainTex ("Marble", 2D) = "white" {}
         _Kind ("Kind", Float) = 0
+        [HideInInspector] _Copy ("Copies", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -21,9 +22,9 @@ Shader "IMAGO/Chunk"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 3.0
-            #pragma multi_compile_instancing
+            #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ImagoCopies.hlsl"
             #include "ImagoSkyCommon.hlsl"
             #include "ImagoLive.hlsl"
 
@@ -39,7 +40,7 @@ Shader "IMAGO/Chunk"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float4 at : TEXCOORD0;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
+                uint id : SV_InstanceID;
             };
 
             struct Varyings
@@ -61,10 +62,10 @@ Shader "IMAGO/Chunk"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                CopyAt k = CopyOf(v.id);
+                float3 p = CopyPoint(k, v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(p);
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.normalWS = CopyTurn(k, v.normalOS);
                 o.viewWS = p - GetCameraPositionWS();
                 o.at = v.at;
                 return o;
@@ -111,17 +112,17 @@ Shader "IMAGO/Chunk"
             #pragma vertex dvert
             #pragma fragment dfrag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ImagoCopies.hlsl"
 
-            struct DA { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct DA { float4 positionOS : POSITION; uint id : SV_InstanceID; };
             struct DV { float4 positionCS : SV_POSITION; };
 
             DV dvert(DA v)
             {
                 DV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                CopyAt k = CopyOf(v.id);
+                o.positionCS = TransformWorldToHClip(CopyPoint(k, v.positionOS.xyz));
                 return o;
             }
 
@@ -140,18 +141,18 @@ Shader "IMAGO/Chunk"
             #pragma vertex nvert
             #pragma fragment nfrag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ImagoCopies.hlsl"
 
-            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; uint id : SV_InstanceID; };
             struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
 
             NV nvert(NA v)
             {
                 NV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                CopyAt k = CopyOf(v.id);
+                o.positionCS = TransformWorldToHClip(CopyPoint(k, v.positionOS.xyz));
+                o.normalWS = CopyTurn(k, v.normalOS);
                 return o;
             }
 

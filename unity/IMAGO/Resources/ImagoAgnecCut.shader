@@ -24,6 +24,7 @@ Shader "IMAGO/AgnecCut"
         _Fx ("Hit Flash, Rage, Stun", Vector) = (0,0,0,0)
         _Stone ("Plain Stone (0/1)", Float) = 0
         _Born ("Fresh From The Rift (0..1)", Float) = 0
+        [HideInInspector] _Copy ("Copies", Vector) = (0,0,0,0)
         [HideInInspector] _La0 ("Limb", Vector) = (-9,9,0,0)
         [HideInInspector] _Lb0 ("Limb", Vector) = (0,0,0,0)
         [HideInInspector] _Lc0 ("Limb", Vector) = (0.1,1,0,0)
@@ -72,8 +73,11 @@ Shader "IMAGO/AgnecCut"
             float4 _Fx;
             float _Born;
             float _Stone;
+            float4 _Copy;
             float4 _La0, _Lb0, _Lc0, _La1, _Lb1, _Lc1, _La2, _Lb2, _Lc2, _La3, _Lb3, _Lc3, _La4, _Lb4, _Lc4, _La5, _Lb5, _Lc5, _La6, _Lb6, _Lc6;
         CBUFFER_END
+        #define IMAGO_COPY_IN_BUFFER 1
+        #include "ImagoCopies.hlsl"
 
         // Глобальные значения выставляются из скриптов (RetroCamera, Palette).
         float _ImagoSnap;
@@ -86,6 +90,40 @@ Shader "IMAGO/AgnecCut"
         float4 LimbB(float id) { int i = int(id + 0.5); return i == 0 ? _Lb0 : i == 1 ? _Lb1 : i == 2 ? _Lb2 : i == 3 ? _Lb3 : i == 4 ? _Lb4 : i == 5 ? _Lb5 : _Lb6; }
         float4 LimbC(float id) { int i = int(id + 0.5); return i == 0 ? _Lc0 : i == 1 ? _Lc1 : i == 2 ? _Lc2 : i == 3 ? _Lc3 : i == 4 ? _Lc4 : i == 5 ? _Lc5 : _Lc6; }
         static const float4 Nowhere = float4(2.0, 2.0, 2.0, 1.0);      // этой части у куска нет
+
+        // Отлетевший кусок: таких в кадре десятки, поэтому рисуются пачкой. У каждого свой ряд в _ImagoRows: истлел ли, границы частей (по три точки) и кости (по три строки матрицы). Пишет LimbRows.cs.
+        TEXTURE2D(_ImagoRows);
+        float4 RowTexel(int x, int y) { return LOAD_TEXTURE2D(_ImagoRows, int2(x, y)); }
+        struct CutAt { float3 p, n; float4 a, b, c; float ash; };
+        void CutBone(float b, float w, int y, inout float4 x0, inout float4 x1, inout float4 x2)
+        {
+            if (w < 0.004) return;
+            int k = 25 + int(b + 0.5) * 3;
+            x0 += RowTexel(k, y) * w; x1 += RowTexel(k + 1, y) * w; x2 += RowTexel(k + 2, y) * w;
+        }
+        CutAt CutPoint(float3 p, float3 n, float4 cut, float4 bi, float4 bw, uint id)
+        {
+            CutAt o;
+            if (_Copy.z > 0.5)
+            {
+                int y = int(CopyTexel(id, 0).x + 0.5), l = 4 + int(cut.w + 0.5) * 3;
+                float4 x0 = float4(0.0, 0.0, 0.0, 0.0), x1 = x0, x2 = x0;
+                o.a = RowTexel(l, y); o.b = RowTexel(l + 1, y); o.c = RowTexel(l + 2, y); o.ash = RowTexel(0, y).x;
+                CutBone(bi.x, bw.x, y, x0, x1, x2); CutBone(bi.y, bw.y, y, x0, x1, x2); CutBone(bi.z, bw.z, y, x0, x1, x2); CutBone(bi.w, bw.w, y, x0, x1, x2);
+                float4 q = float4(o.ash > 0.0 ? p + ashCurl(p, o.ash) : p, 1.0);
+                o.p = float3(dot(x0, q), dot(x1, q), dot(x2, q)); o.n = normalize(float3(dot(x0.xyz, n), dot(x1.xyz, n), dot(x2.xyz, n)));
+            }
+            else { o.p = TransformObjectToWorld(p); o.n = TransformObjectToWorldNormal(n); o.a = LimbA(cut.w); o.b = LimbB(cut.w); o.c = LimbC(cut.w); o.ash = 0.0; }
+            return o;
+        }
+        // всё, чего здесь нет: за краем среза и там, где уже истлело. left — сколько осталось до дыры
+        bool CutGone(float4 cs, float4 ca, float4 cb, float3 rest, out float away, out float left)
+        {
+            left = 9.0;
+            if (!LimbCut(cs.xyz, ca, cb, away)) return true;
+            if (cs.w > 0.0) { left = ashLeft(rest, cs.w); if (left < 0.0) return true; }
+            return false;
+        }
 
         // Дрожание вершин в духе PS1: позиция привязывается к сетке пикселей экрана.
         float4 ImagoSnap(float4 cs)
@@ -126,6 +164,9 @@ Shader "IMAGO/AgnecCut"
                 float2 uv2        : TEXCOORD1;
                 float3 rest       : TEXCOORD2;
                 float4 cut        : TEXCOORD3;       // место вдоль части, точка сечения, номер части
+                float4 bi         : TEXCOORD4;       // у кусков: кости и их веса
+                float4 bw         : TEXCOORD5;
+                uint   id         : SV_InstanceID;
                 half4  color      : COLOR;
             };
 
@@ -140,7 +181,7 @@ Shader "IMAGO/AgnecCut"
                 float3 normalWS   : TEXCOORD6;
                 float  sun        : TEXCOORD7;
                 float3 tint       : TEXCOORD8;
-                float3 cs         : TEXCOORD2;
+                float4 cs         : TEXCOORD2;       // w — насколько истлел
                 nointerpolation float4 ca : TEXCOORD9;
                 nointerpolation float4 cb : TEXCOORD10;
                 nointerpolation float4 cc : TEXCOORD11;
@@ -158,7 +199,8 @@ Shader "IMAGO/AgnecCut"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                float3 posWS = TransformObjectToWorld(v.positionOS.xyz);
+                CutAt k = CutPoint(v.positionOS.xyz, v.normalOS, v.cut, v.bi, v.bw, v.id);
+                float3 posWS = k.p;
                 float4 cs = TransformWorldToHClip(posWS);
                 o.viewWS = posWS - GetCameraPositionWS();
                 o.positionCS = ImagoSnap(cs);
@@ -167,7 +209,7 @@ Shader "IMAGO/AgnecCut"
                 o.sun = ImagoCity(posWS + _ImagoSun * 0.4);      // дома закрывают закат — в их тени статуя темнее
                 if (_RealtimeLight > 0.5)
                 {
-                    float3 nWS = TransformObjectToWorldNormal(v.normalOS);
+                    float3 nWS = k.n;
                     float ndl = saturate(dot(nWS, _ImagoSun)) * o.sun, up = nWS.y * 0.5 + 0.5;
                     if (_Stone > 0.5) L *= lerp(float3(0.42, 0.36, 0.33), float3(0.62, 0.64, 0.72), up) + _ImagoSunC * 0.9 * ndl;      // стена мага, камни
                     else
@@ -182,8 +224,8 @@ Shader "IMAGO/AgnecCut"
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.seam = v.uv2;
                 o.rest = v.rest;
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
-                o.cs = v.cut.xyz; o.ca = LimbA(v.cut.w); o.cb = LimbB(v.cut.w); o.cc = LimbC(v.cut.w);
+                o.normalWS = k.n;
+                o.cs = float4(v.cut.xyz, k.ash); o.ca = k.a; o.cb = k.b; o.cc = k.c;
                 if (o.ca.x >= o.ca.y) o.positionCS = Nowhere;
                 return o;
             }
@@ -211,8 +253,8 @@ Shader "IMAGO/AgnecCut"
 
             half4 frag(Varyings i) : SV_Target
             {
-                float away;
-                if (!LimbCut(i.cs, i.ca, i.cb, away)) discard;
+                float away, left;
+                if (CutGone(i.cs, i.ca, i.cb, i.rest, away, left)) discard;
                 float3 posWS = i.viewWS + GetCameraPositionWS(), n = normalize(i.normalWS), e = normalize(-i.viewWS);
                 float3 gn = cross(ddx(i.viewWS), ddy(i.viewWS));
                 bool back = dot(gn, n) * dot(gn, e) < 0.0;       // видна изнанка
@@ -241,7 +283,8 @@ Shader "IMAGO/AgnecCut"
                     c = lerp(c, float3(0.30, 0.014, 0.012) * L * (0.85 + 0.5 * st), m * 0.9);
                     c += m * pow(max(dot(normalize(e + _ImagoSun), n), 0.0), 24.0) * float3(0.50, 0.42, 0.40);
                 }
-                c = CutLook(c, away, i.cs, i.ca, i.cc, i.rest, L, i.viewWS, n, float4(0.0, 0.0, 0.0, i.sun), back);
+                c = CutLook(c, away, i.cs.xyz, i.ca, i.cc, i.rest, L, i.viewWS, n, float4(0.0, 0.0, 0.0, i.sun), back);
+                if (left < 0.2) c = ashLook(c, left, L, i.rest);
                 float rm = 1.0 - abs(dot(n, e)), rim = rm * rm;
                 c = lerp(c, float3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, float3(0.33, 0.33, 0.33))), _Fx.y * 0.42) + float3(1.0, 0.08, 0.03) * rim * _Fx.y * 0.7;      // ярость
                 c = lerp(c, float3(1.0, 0.86, 0.80), _Fx.x * 0.55) + float3(0.62, 0.20, 0.95) * rim * _Fx.z;      // попадание; оглушение
@@ -277,25 +320,26 @@ Shader "IMAGO/AgnecCut"
 
             float3 _LightDirection;
 
-            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 cut : TEXCOORD3; };
-            struct SV { float4 positionCS : SV_POSITION; float3 cs : TEXCOORD0; nointerpolation float4 ca : TEXCOORD1; nointerpolation float4 cb : TEXCOORD2; };
+            struct SA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 cut : TEXCOORD3; float4 bi : TEXCOORD4; float4 bw : TEXCOORD5; uint id : SV_InstanceID; };
+            struct SV { float4 positionCS : SV_POSITION; float4 cs : TEXCOORD0; nointerpolation float4 ca : TEXCOORD1; nointerpolation float4 cb : TEXCOORD2; float3 rest : TEXCOORD3; };
 
             SV svert(SA v)
             {
                 SV o;
-                float3 p = TransformObjectToWorld(v.positionOS.xyz), n = TransformObjectToWorldNormal(v.normalOS);
+                CutAt k = CutPoint(v.positionOS.xyz, v.normalOS, v.cut, v.bi, v.bw, v.id);
+                float3 p = k.p, n = k.n;
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(p, n, _LightDirection));
             #if UNITY_REVERSED_Z
                 o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
             #else
                 o.positionCS.z = max(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
             #endif
-                o.cs = v.cut.xyz; o.ca = LimbA(v.cut.w); o.cb = LimbB(v.cut.w);
+                o.cs = float4(v.cut.xyz, k.ash); o.ca = k.a; o.cb = k.b; o.rest = v.positionOS.xyz;
                 if (o.ca.x >= o.ca.y) o.positionCS = Nowhere;
                 return o;
             }
 
-            half4 sfrag(SV i) : SV_Target { float away; if (!LimbCut(i.cs, i.ca, i.cb, away)) discard; return 0; }
+            half4 sfrag(SV i) : SV_Target { float away, left; if (CutGone(i.cs, i.ca, i.cb, i.rest, away, left)) discard; return 0; }
             ENDHLSL
         }
 
@@ -313,19 +357,20 @@ Shader "IMAGO/AgnecCut"
             #pragma fragment dfrag
             #pragma target 3.5
 
-            struct DA { float4 positionOS : POSITION; float4 cut : TEXCOORD3; };
-            struct DV { float4 positionCS : SV_POSITION; float3 cs : TEXCOORD0; nointerpolation float4 ca : TEXCOORD1; nointerpolation float4 cb : TEXCOORD2; };
+            struct DA { float4 positionOS : POSITION; float4 cut : TEXCOORD3; float4 bi : TEXCOORD4; float4 bw : TEXCOORD5; uint id : SV_InstanceID; };
+            struct DV { float4 positionCS : SV_POSITION; float4 cs : TEXCOORD0; nointerpolation float4 ca : TEXCOORD1; nointerpolation float4 cb : TEXCOORD2; float3 rest : TEXCOORD3; };
 
             DV dvert(DA v)
             {
                 DV o;
-                o.positionCS = ImagoSnap(TransformObjectToHClip(v.positionOS.xyz));
-                o.cs = v.cut.xyz; o.ca = LimbA(v.cut.w); o.cb = LimbB(v.cut.w);
+                CutAt k = CutPoint(v.positionOS.xyz, float3(0.0, 1.0, 0.0), v.cut, v.bi, v.bw, v.id);
+                o.positionCS = ImagoSnap(TransformWorldToHClip(k.p));
+                o.cs = float4(v.cut.xyz, k.ash); o.ca = k.a; o.cb = k.b; o.rest = v.positionOS.xyz;
                 if (o.ca.x >= o.ca.y) o.positionCS = Nowhere;
                 return o;
             }
 
-            half4 dfrag(DV i) : SV_Target { float away; if (!LimbCut(i.cs, i.ca, i.cb, away)) discard; return half4(i.positionCS.z, 0.0, 0.0, 0.0); }
+            half4 dfrag(DV i) : SV_Target { float away, left; if (CutGone(i.cs, i.ca, i.cb, i.rest, away, left)) discard; return half4(i.positionCS.z, 0.0, 0.0, 0.0); }
             ENDHLSL
         }
 
@@ -341,20 +386,21 @@ Shader "IMAGO/AgnecCut"
             #pragma fragment nfrag
             #pragma target 3.5
 
-            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 cut : TEXCOORD3; };
-            struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float3 cs : TEXCOORD1; nointerpolation float4 ca : TEXCOORD2; nointerpolation float4 cb : TEXCOORD3; };
+            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 cut : TEXCOORD3; float4 bi : TEXCOORD4; float4 bw : TEXCOORD5; uint id : SV_InstanceID; };
+            struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float4 cs : TEXCOORD1; nointerpolation float4 ca : TEXCOORD2; nointerpolation float4 cb : TEXCOORD3; float3 rest : TEXCOORD4; };
 
             NV nvert(NA v)
             {
                 NV o;
-                o.positionCS = ImagoSnap(TransformObjectToHClip(v.positionOS.xyz));
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
-                o.cs = v.cut.xyz; o.ca = LimbA(v.cut.w); o.cb = LimbB(v.cut.w);
+                CutAt k = CutPoint(v.positionOS.xyz, v.normalOS, v.cut, v.bi, v.bw, v.id);
+                o.positionCS = ImagoSnap(TransformWorldToHClip(k.p));
+                o.normalWS = k.n;
+                o.cs = float4(v.cut.xyz, k.ash); o.ca = k.a; o.cb = k.b; o.rest = v.positionOS.xyz;
                 if (o.ca.x >= o.ca.y) o.positionCS = Nowhere;
                 return o;
             }
 
-            half4 nfrag(NV i) : SV_Target { float away; if (!LimbCut(i.cs, i.ca, i.cb, away)) discard; return half4(normalize(i.normalWS), 0.0); }
+            half4 nfrag(NV i) : SV_Target { float away, left; if (CutGone(i.cs, i.ca, i.cb, i.rest, away, left)) discard; return half4(normalize(i.normalWS), 0.0); }
             ENDHLSL
         }
     }

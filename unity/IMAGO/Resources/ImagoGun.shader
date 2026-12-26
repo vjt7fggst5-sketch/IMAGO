@@ -34,6 +34,7 @@ Shader "IMAGO/Gun"
         _Kind ("0 Gun, 1 Case, 2 Hull, 3 Drum", Float) = 0
         _Mirror ("Mirror X (-1/1)", Float) = -1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        [HideInInspector] _Copy ("Copies", Vector) = (0,0,0,0)
         [HideInInspector] _Loose ("Array Material", Float) = 0
     }
 
@@ -82,9 +83,7 @@ Shader "IMAGO/Gun"
         float _Loose;                        // вне общего буфера нарочно: иначе быстрый путь URP не передал бы массив материала
         float _ImagoVmScale;
 
-        UNITY_INSTANCING_BUFFER_START(Props)
-            UNITY_DEFINE_INSTANCED_PROP(float4, _Heat)      // гильза: жар, доля «ещё цела»; бочка: вот-вот рванёт, стоит ли на солнце
-        UNITY_INSTANCING_BUFFER_END(Props)
+        #include "ImagoCopies.hlsl"              // свои числа: гильза — жар, доля «ещё цела»; бочка — вот-вот рванёт, стоит ли на солнце
 
         float4 GunClip(float4 cs)
         {
@@ -125,7 +124,6 @@ Shader "IMAGO/Gun"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
-            #pragma multi_compile_instancing
             #include "ImagoSkyCommon.hlsl"
             #include "ImagoLive.hlsl"
             #include "ImagoCity.hlsl"
@@ -137,7 +135,7 @@ Shader "IMAGO/Gun"
                 float4 color : COLOR;
                 float2 uv : TEXCOORD0;
                 float4 ext : TEXCOORD1;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
+                uint id : SV_InstanceID;
             };
 
             struct Varyings
@@ -165,13 +163,13 @@ Shader "IMAGO/Gun"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                float4 heat = UNITY_ACCESS_INSTANCED_PROP(Props, _Heat);
-                float3 p = TransformObjectToWorld(GunPoint(v.positionOS.xyz, v.ext.z));
+                CopyAt k = CopyOf(v.id);
+                float4 heat = k.own;
+                float3 p = CopyPoint(k, GunPoint(v.positionOS.xyz, v.ext.z));
                 o.positionCS = GunClip(TransformWorldToHClip(p));
-                o.m0 = TransformObjectToWorldDir(GunDir(float3(1.0, 0.0, 0.0), v.ext.z));
-                o.m1 = TransformObjectToWorldDir(GunDir(float3(0.0, 1.0, 0.0), v.ext.z));
-                o.m2 = TransformObjectToWorldDir(GunDir(float3(0.0, 0.0, 1.0), v.ext.z));
+                o.m0 = CopyDir(k, GunDir(float3(1.0, 0.0, 0.0), v.ext.z));
+                o.m1 = CopyDir(k, GunDir(float3(0.0, 1.0, 0.0), v.ext.z));
+                o.m2 = CopyDir(k, GunDir(float3(0.0, 0.0, 1.0), v.ext.z));
                 o.viewWS = p - GetCameraPositionWS();
                 o.at = v.positionOS.xyz;
                 o.nat = v.normalOS;
@@ -350,14 +348,13 @@ Shader "IMAGO/Gun"
 
             HLSLPROGRAM
             #pragma vertex dvert
-            #pragma multi_compile_instancing
             #pragma fragment dfrag
             #pragma target 3.5
 
-            struct DA { float4 positionOS : POSITION; float4 ext : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct DA { float4 positionOS : POSITION; float4 ext : TEXCOORD1; uint id : SV_InstanceID; };
             struct DV { float4 positionCS : SV_POSITION; };
 
-            DV dvert(DA v) { DV o; UNITY_SETUP_INSTANCE_ID(v); o.positionCS = GunClip(TransformObjectToHClip(GunPoint(v.positionOS.xyz, v.ext.z))); return o; }
+            DV dvert(DA v) { DV o; CopyAt k = CopyOf(v.id); o.positionCS = GunClip(TransformWorldToHClip(CopyPoint(k, GunPoint(v.positionOS.xyz, v.ext.z)))); return o; }
             half4 dfrag(DV i) : SV_Target { return half4(i.positionCS.z, 0.0, 0.0, 0.0); }
             ENDHLSL
         }
@@ -371,19 +368,18 @@ Shader "IMAGO/Gun"
 
             HLSLPROGRAM
             #pragma vertex nvert
-            #pragma multi_compile_instancing
             #pragma fragment nfrag
             #pragma target 3.5
 
-            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 ext : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct NA { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 ext : TEXCOORD1; uint id : SV_InstanceID; };
             struct NV { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
 
             NV nvert(NA v)
             {
                 NV o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = GunClip(TransformObjectToHClip(GunPoint(v.positionOS.xyz, v.ext.z)));
-                o.normalWS = TransformObjectToWorldNormal(GunDir(v.normalOS, v.ext.z));
+                CopyAt k = CopyOf(v.id);
+                o.positionCS = GunClip(TransformWorldToHClip(CopyPoint(k, GunPoint(v.positionOS.xyz, v.ext.z))));
+                o.normalWS = CopyTurn(k, GunDir(v.normalOS, v.ext.z));
                 return o;
             }
 

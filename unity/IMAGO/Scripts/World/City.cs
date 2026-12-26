@@ -722,7 +722,7 @@ namespace Imago
             }
             if (n == 0) return;
             drum.SetFloat(TimeId, time);
-            Copies.Show(model.mesh, drum, at, n, HeatId, heat, ShadowCastingMode.Off, 0f, Vector3.zero, false);
+            Copies.Show(model.mesh, drum, at, n, heat, false, 0f, false);
         }
 
         void OnDestroy() { if (I == this) I = null; }
