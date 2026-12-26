@@ -34,7 +34,8 @@ export const TUNE = tr([
   ['Кровь и стекло', [
     ['blood', 'Сколько крови', '', 'S', 0.2, 2, 0.1, pct],
     ['gibs', 'Органов и кусков разом', '', 'B', [['60', 60], ['150', 150], ['300', 300], ['600', 600]]],
-    ['keep', 'Сколько лежат', '', 'B', [['10 с', 10], ['30 с', 30], ['2 мин', 120], ['Весь бой', 3600]]],
+    ['keep', 'Кровь и органы лежат', 'Потом впитываются', 'B', [['15 с', 15], ['30 с', 30], ['1 мин', 60], ['2 мин', 120]]],
+    ['bodies', 'Тела лежат', 'Потом истлевают и исчезают', 'B', [['3 с', 3], ['6 с', 6], ['12 с', 12], ['30 с', 30]]],
     ['lens', 'Кровь на стекле', '', 'B', ON],
     ['crack', 'Трещины на стекле', 'От сильного урона. Сами исчезают за несколько секунд', 'B', ON]]],
   ['Камера', [
@@ -46,19 +47,19 @@ export const TUNE = tr([
 ]);
 const BASE = {fx: 1, warp: 1, hold: 1, fps: 0, sharp: 0.25, lens: 1, crack: 1, fov: 88, shake: 1, blur: 0, bright: 1, contrast: 1, color: 1, bloom: 1, grain: 1, shadow: 2, shq: 2048, shdark: 1, shsoft: 1, shfar: 40};
 export const PRESETS = PHONE ? [
-  {...BASE, fx: 0.7, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30},
-  {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shq: 4096, shfar: 56, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 120}] : [
-  {...BASE, scale: 1, aa: 4, aniso: 16, shq: 4096, shfar: 60, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 120},
-  {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shq: 4096, shfar: 90, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 3600}];
+  {...BASE, fx: 0.7, scale: 0.8, aa: 4, sharp: 0.35, aniso: 8, shfar: 36, lamps: 8, ao: 1, rays: 1, mirror: 2, far: 48, ash: 1, blood: 1, gibs: 150, keep: 30, bodies: 6},
+  {...BASE, scale: 1, hold: 0, aa: 4, aniso: 16, shq: 4096, shfar: 56, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 96, ash: 1.6, blood: 1.6, gibs: 300, keep: 60, bodies: 6}] : [
+  {...BASE, scale: 1, aa: 4, aniso: 16, shq: 4096, shfar: 60, lamps: 16, ao: 2, rays: 2, mirror: 2, far: 96, ash: 1.3, blood: 1.3, gibs: 300, keep: 30, bodies: 6},
+  {...BASE, scale: 1.4, hold: 0, aa: 4, sharp: 0.15, aniso: 16, shq: 4096, shfar: 90, lamps: 16, ao: 2, rays: 2, mirror: 3, far: 240, ash: 2, blood: 2, gibs: 600, keep: 60, bodies: 6}];
 export const MODES = tr(PHONE ? [['Своя', 'Каждую мелочь крутишь сам'], ['iPhone 17 Pro Max', 'Идеально: красиво и ровно'], ['iPhone 17 Pro Max Max', 'Всё, что потянет телефон']] :
   [['Своя', 'Каждую мелочь крутишь сам'], ['M5 Max · Идеал', 'MacBook Pro 14: красиво и ровно'], ['M5 Max · Предел', 'MacBook Pro 14: вообще всё на максимум']]);
 
 /** Сколько видеопамяти можно отдать самому кадру, байт. Больше — телефон закрывает страницу (24.12: сглаживание 8× при чёткости 150%). Сверх этого glow.js сам убавляет сглаживание. */
 export const FRAME_MEM = PHONE ? 340e6 : 1500e6;
-const LIGHT = {...BASE, scale: 0.6, aa: 2, aniso: 4, shq: 1024, shfar: 30, fx: 0.5, lamps: 5, ao: 0, rays: 0, mirror: 1, far: 30, ash: 0.6, blood: 0.8, gibs: 60, keep: 30};      // если игра упала даже на «Идеально»
+const LIGHT = {...BASE, scale: 0.6, aa: 2, aniso: 4, shq: 1024, shfar: 30, fx: 0.5, lamps: 5, ao: 0, rays: 0, mirror: 1, far: 30, ash: 0.6, blood: 0.8, gibs: 60, keep: 15, bodies: 3};      // если игра упала даже на «Идеально»
 const store = {get(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_){ return null; } }, set(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (_){} }};
 const KEY = 'imago-gfx', TRY = 'imago-gfx-try', saved = store.get(KEY) || {};
-const fit = o => { const q = {...PRESETS[0], ...o}; q.shadow = Math.min(q.shadow, 2); if (PHONE){ q.aa = Math.min(q.aa, 4); q.scale = Math.min(q.scale, 1.2); } return q; };
+const near = (v, a) => a.reduce((x, y) => Math.abs(y - v) < Math.abs(x - v) ? y : x), fit = o => { const q = {...PRESETS[0], ...o}; q.shadow = Math.min(q.shadow, 2); q.keep = near(q.keep, [15, 30, 60, 120]); q.bodies = near(q.bodies, [3, 6, 12, 30]); if (PHONE){ q.aa = Math.min(q.aa, 4); q.scale = Math.min(q.scale, 1.2); } return q; };
 export const GFX = {
   mode: [0, 1, 2].includes(saved.mode) ? saved.mode : 1, own: fit(saved.own), good: saved.good ? fit(saved.good) : null, light: saved.light ? 1 : 0, meter: saved.meter ? 1 : 0,
   /** 1 — прошлый запуск упал на этой графике, вернули «Идеально»; 2 — упал и на ней, включили самую лёгкую. */

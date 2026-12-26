@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.5.1';
+const VERSION = '3.6.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -45,6 +45,7 @@ const REVS = {
  "audio/sfx.bin": "4e9cdbbbffff",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
+ "models/blood.webp": "dd383f69a57c",
  "models/crack-1.webp": "f4f72044cfe8",
  "models/crack-2.webp": "1685bc9667b9",
  "models/crack-3.webp": "2e709b996f26",

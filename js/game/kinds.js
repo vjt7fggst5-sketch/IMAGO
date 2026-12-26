@@ -9,9 +9,9 @@ import * as HU from '../anim/hurt.js';
 
 export const MODELS = ['pawn', 'agnec', 'mage', 'archer', 'hive'];
 
-// человекоподобное тело: таз–грудь, голова (слабое место), руки и ноги (×1,5 для точного оружия)
-function human(S, torso, head, limb, headMul){
-  const v = [], at = n => { const i = S.idx[n] * 3; return [S.at[i], S.at[i + 1], S.at[i + 2]]; }, far = (a, b) => { const p = at(a), q = at(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }, L = (a, b, r, limb, seg, s0) => { const s1 = s0 + far(a, b); v.push({a: S.pt(a), b: S.pt(b), r, mult: 1.5, weak: false, limb, seg, s0, s1}); return s1; };      // limb, seg, s0–s1 — какая это часть (limb-data.js)
+// человекоподобное тело: таз–грудь, голова (слабое место), руки и ноги (×1,5 для точного оружия; у Агнца здоровье от этого быстрее не уходит — только запас самой руки или ноги)
+function human(S, torso, head, limb, headMul, limbMul = 1.5){
+  const v = [], at = n => { const i = S.idx[n] * 3; return [S.at[i], S.at[i + 1], S.at[i + 2]]; }, far = (a, b) => { const p = at(a), q = at(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }, L = (a, b, r, limb, seg, s0) => { const s1 = s0 + far(a, b); v.push({a: S.pt(a), b: S.pt(b), r, mult: limbMul, weak: false, limb, seg, s0, s1}); return s1; };      // limb, seg, s0–s1 — какая это часть (limb-data.js)
   v.push({a: S.pt('Hips'), b: S.pt('Chest', [0, torso * 0.5, 0]), r: torso, mult: 1, weak: false});
   if (head > 0) v.push({a: S.pt('Head', [0, head * 0.6, 0.02]), b: null, r: head, mult: headMul, weak: true});
   for (const s of ['L', 'R']){ const i = s === 'L' ? 0 : 1; let q = L('UpperArm_' + s, 'ForeArm_' + s, limb, i, 0, 0); L('ForeArm_' + s, 'Hand_' + s, limb * 0.85, i, 1, q); q = L('Thigh_' + s, 'Shin_' + s, limb * 1.2, 2 + i, 0, 0); L('Shin_' + s, 'Foot_' + s, limb, 2 + i, 1, q); }
@@ -53,7 +53,7 @@ c.swipeR = strike('swipeR', MV.pawnSwipeR); c.swipeL = strike('swipeL', MV.pawnS
     crawls(c, S); tears(c, S); both(c, S, 'fall', {T: HU.FALL_T, events: [[HU.FALL_HIT, 'thud']], fn: u => HU.fall(u)}); both(c, S, 'one', {T: HU.ONE_T, sole, walk: true, events: [[HU.ONE_HIT, 'hit']], fn: u => HU.oneSlam(u)});
     both(c, S, 'cslam', {T: HU.CSLAM_T, events: [[HU.CSLAM_HIT, 'hit']], fn: u => HU.crawlSlam(u)}); both(c, S, 'cthrow', {T: HU.CTHROW_T, events: [[HU.CTHROW_GRAB, 'grab'], [HU.CTHROW_HIT, 'throw']], fn: u => HU.crawlThrow(u)});
     c.throwL = bakeClip(S, {name: 'throwL', T: MV.AG_THROW_T, sole, events: [[MV.AG_THROW_GRAB, 'grab'], [MV.AG_THROW_HIT, 'throw']], walk: true, fn: u => ({P: MV.mirrorPose(MV.agnecThrow(u))})}, 40);
-    K.agnec = {S, foot: [S.pt('Foot_L', [0, -0.25, 0.1]), S.pt('Foot_R', [0, -0.25, 0.1])], clips: c, mid: S.pt('Chest'), vols: human(S, 0.5, 0.25, 0.14, 2), bound: 2.2, handR: S.pt('Hand_R', [0, -0.2, 0.05]), handL: S.pt('Hand_L', [0, -0.2, 0.05]), bend: ['Spine', 'Chest', 'Head']};
+    K.agnec = {S, foot: [S.pt('Foot_L', [0, -0.25, 0.1]), S.pt('Foot_R', [0, -0.25, 0.1])], clips: c, mid: S.pt('Chest'), vols: human(S, 0.5, 0.25, 0.14, 2, 1), bound: 2.2, handR: S.pt('Hand_R', [0, -0.2, 0.05]), handL: S.pt('Hand_L', [0, -0.2, 0.05]), bend: ['Spine', 'Chest', 'Head']};
   }
   { // ---- Маг
     const S = sk('mage'), A = MA.A, sole = A.SOLE, c = {}, foot = sole.L.map(([b, p]) => S.pt(b, p)), M = new Float32Array(S.nb * 12);

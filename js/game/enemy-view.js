@@ -5,19 +5,20 @@ import {FOG_GLSL} from '../map/sky.js';
 import {LIVE_GLSL} from '../map/glow.js';
 import {SHADOW_GLSL, DEPTH_FRAG} from '../map/sunshade.js';
 import {norm, clamp01, smooth} from './combat.js';
-import {LIMBS, ROW, RIM_GLSL, CRACK_GLSL} from './limb-glsl.js';
+import {LIMBS, ROW, RIM_GLSL, CRACK_GLSL, ASH_GLSL} from './limb-glsl.js';
 import {makeLimbView} from './limb-view.js';
 import {cutAttr} from './limb-data.js';
 const D2R = Math.PI / 180, MAX = {pawn: 72, agnec: 14, mage: 6, archer: 12, hive: 1}, X = 4;     // X — точек на врага сверх костей
 
 const VERT = (nb, skin, cut = false) => { const X0 = cut ? 0 : nb * 3, B0 = cut ? ROW : 0; return `
   ${skin ? 'attribute vec4 aBone; attribute vec4 aWeight;' : ''} attribute vec2 aSeam; attribute vec3 aTint; attribute float aI; uniform float uFrom; uniform highp sampler2D uPose; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uSunC;
-  varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN; ${cut ? 'attribute vec4 aCut; flat varying vec4 vCa; flat varying vec4 vCb; flat varying vec4 vCc; varying vec3 vCs;' : ''}
+  varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN; ${cut ? 'attribute vec4 aCut; flat varying vec4 vCa; flat varying vec4 vCb; flat varying vec4 vCc; varying vec3 vCs; flat varying float vAsh;' + ASH_GLSL : ''}
   ${LIVE_GLSL}
   vec4 px(int x, int y){ return texelFetch(uPose, ivec2(x, y), 0); }
   void main(){
     int y = int(aI + uFrom + 0.5); vec4 p = vec4(position, 1.0); vec3 q, n;
-    ${cut ? `int li = 4 + int(aCut.w + 0.5) * 3; vCa = px(li, y); vCb = px(li + 1, y); vCc = px(li + 2, y); vCs = aCut.xyz; if (vCa.x >= vCa.y){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }      // этой части у куска нет` : ''}
+    ${cut ? `int li = 4 + int(aCut.w + 0.5) * 3; vCa = px(li, y); vCb = px(li + 1, y); vCc = px(li + 2, y); vCs = aCut.xyz; if (vCa.x >= vCa.y){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }      // этой части у куска нет
+    vAsh = px(3, y).w; vAsh = vAsh < -1.5 ? -vAsh - 2.0 : 0.0; if (vAsh > 0.0) p.xyz += ashCurl(p.xyz, vAsh);` : ''}
     ${skin ? `vec4 r0 = vec4(0.0), r1 = r0, r2 = r0;
     for (int k = 0; k < 4; k++){ float w = aWeight[k]; if (w < 0.004) continue; int b = ${B0} + int(aBone[k] + 0.5) * 3; r0 += px(b, y) * w; r1 += px(b + 1, y) * w; r2 += px(b + 2, y) * w; }` : `int b = ${B0} + int(aSeam.x + 0.5) * 3; vec4 r0 = px(b, y), r1 = px(b + 1, y), r2 = px(b + 2, y);`}
     q = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); n = vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal));
@@ -26,10 +27,11 @@ const VERT = (nb, skin, cut = false) => { const X0 = cut ? 0 : nb * 3, B0 = cut 
     vW = w - cameraPosition; vec4 c = projectionMatrix * viewMatrix * vec4(w, 1.0); if (uSnap.x > 0.0 && c.w > 0.0) c.xy = floor(c.xy / c.w * uSnap + 0.5) / uSnap * c.w; gl_Position = c;
     vec3 lit = mix(vec3(0.22, 0.18, 0.16), vec3(0.36, 0.39, 0.48), n.y * 0.5 + 0.5) * 1.15 + uSunC * 1.25 * max(dot(n, uSun), 0.0) * l.x;
     vL = mix(vec3(1.0), lit, 0.42) * mix(0.55, 1.0, l.y) * aTint; vL += live(vW, n) * aTint * 0.9; vUv = uv; vP = position; vN = n;
-    ${skin ? 'float j = aSeam.y; vCrack = vec2(aSeam.x * (j < 0.5 ? o.x : j < 1.5 ? o.y : j < 2.5 ? o.z : o.w) * 0.3125, l.z);' : 'vCrack = vec2(0.0, l.z);'} vFx = vec4(e.z, e.w, l.w, l.x);
+    ${skin ? 'float j = aSeam.y; vCrack = vec2(aSeam.x * (j < 0.5 ? o.x : j < 1.5 ? o.y : j < 2.5 ? o.z : o.w) * 0.3125, l.z);' : 'vCrack = vec2(0.0, l.z);'} vFx = vec4(e.z, e.w, ${cut ? 'max(l.w, -1.0) * step(-1.5, l.w)' : 'l.w'}, l.x);
   }` };
 // срез: дальше края ничего нет; трещины, пока часть ещё держится; кровь у самого среза
 const CUT_OFF = `float cr = length(vCs.yz), away = 9.0; if (cr > 0.004){ vec2 cd = vCs.yz / cr; float h = vCa.y < 7.4 ? vCa.y + rimH(cd, vCb.z) * vCb.x - vCs.x : 9.0, g = vCa.x > -1.0 ? vCs.x - vCa.x - rimH(cd, vCb.w) * vCb.y : 9.0; if (min(h, g) < 0.0) discard; away = min(h, g); } else if (vCs.x > vCa.y || vCs.x < vCa.x) discard;`;
+const ASH_OFF = ` float left = 9.0; if (vAsh > 0.0){ left = ashLeft(vP, vAsh); if (left < 0.0) discard; }`;
 const CUT_LOOK = `{ float R = vCc.x, k = 0.0, wide = 0.0; vec3 wc = vP / (R * 1.25); wc += (vec3(n3(wc * 1.7), n3(wc * 1.7 + 5.0), n3(wc * 1.7 + 11.0)) - 0.5) * 0.9 + (vec3(n3(wc * 5.0), n3(wc * 5.0 + 5.0), n3(wc * 5.0 + 11.0)) - 0.5) * 0.22; vec3 bl3 = vec3(0.30, 0.012, 0.010) * vL;
     if (vCa.z > 0.0){ k = vCa.z * smoothstep(R * (1.2 + 3.4 * vCa.z), R * 0.3, abs(vCs.x - vCa.w)); } if (away < 1.0) k = max(k, 0.62 * smoothstep(R * 1.9, R * 0.1, away));      // у среза мрамор тоже потрескан
     if (k > 0.02){ vec2 s1 = shard(wc), s2 = shard(wc * 2.3 + 7.0); wide = mix(0.02, 0.15, k); float gone = step(s1.y, k * k * 0.42 - 0.04) * step(0.25, k), d1 = s1.x + (n3(vP / R * 9.0) - 0.5) * 0.05, l1 = 1.0 - smoothstep(wide * 0.45, wide, d1), l2 = (1.0 - smoothstep(0.02, 0.05 + 0.05 * k, s2.x)) * smoothstep(0.35, 0.8, k) * 0.8;
@@ -42,11 +44,11 @@ const CUT_LOOK = `{ float R = vCc.x, k = 0.0, wide = 0.0; vec3 wc = vP / (R * 1.
     if (!gl_FrontFacing) c = vec3(0.16, 0.012, 0.011) * (0.4 + vL * 0.6); }`;
 const FRAG = (tex, cut = false) => `
   uniform sampler2D map; uniform sampler2D uFlesh; uniform vec3 uFogC; uniform vec3 uSun; uniform vec3 uSunC; uniform float uDens; uniform float uTime; uniform sampler2D uSmog;
-  varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN; ${cut ? 'flat varying vec4 vCa; flat varying vec4 vCb; flat varying vec4 vCc; varying vec3 vCs;' : ''}
-  ${FOG_GLSL} ${SHADOW_GLSL} ${cut ? RIM_GLSL + CRACK_GLSL : ''}
+  varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying vec2 vCrack; varying vec4 vFx; varying vec3 vP; varying vec3 vN; ${cut ? 'flat varying vec4 vCa; flat varying vec4 vCb; flat varying vec4 vCc; varying vec3 vCs; flat varying float vAsh;' : ''}
+  ${FOG_GLSL} ${SHADOW_GLSL} ${cut ? RIM_GLSL + CRACK_GLSL + ASH_GLSL : ''}
   float h3(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-  void main(){ ${cut ? CUT_OFF : ''}
+  void main(){ ${cut ? CUT_OFF + ASH_OFF : ''}
     vec3 c = ${tex ? 'texture2D(map, vUv).rgb' : 'vec3(1.0)'} * vL; float hurt = vCrack.y; if (uShK.y > 0.5){ vec3 nn = normalize(vN); float nl = dot(nn, uSun); c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.76), (1.0 - shLive(vW + nn * 0.05, 0.16)) * smoothstep(0.0, 0.2, nl) * vFx.w); }
     ${tex === 2 ? `float cw = vCrack.x; if (hurt > 0.01) cw = max(cw, smoothstep(0.62 - 0.5 * hurt, 0.9 - 0.45 * hurt, n3(vP * 5.0 + 3.0)) * (0.05 + 0.20 * hurt));
     if (cw > 0.03){ vec4 fl = texture2D(uFlesh, vUv); float fade = clamp((cw - 0.03) / 0.05, 0.0, 1.0), rim = 1.0 - fade * 0.45 * (1.0 - clamp((fl.a - cw) / 0.08, 0.0, 1.0)); c = fl.a < cw ? fl.rgb * vL * 1.05 : c * rim; }` : ''}
@@ -54,7 +56,7 @@ const FRAG = (tex, cut = false) => `
       float k = n3(vP * 2.7 + 5.0) * 0.65 + n3(vP * 6.5) * 0.35, st = n3(vec3(vP.x * 26.0, vP.y * 2.4, vP.z * 26.0) + 11.0) * 0.7 + n3(vec3(vP.x * 60.0, vP.y * 5.0, vP.z * 60.0)) * 0.3, w = smoothstep(0.80 - 0.34 * hurt, 0.95 - 0.34 * hurt, k), m = smoothstep(0.66 - 0.34 * w, 0.72 - 0.30 * w, st) * smoothstep(0.02, 0.25, w);
       c = mix(c, vec3(0.30, 0.014, 0.012) * vL * (0.85 + 0.5 * st), m * 0.9); float sp = pow(max(dot(normalize(normalize(-vW) + uSun), normalize(vN)), 0.0), 24.0); c += m * sp * vec3(0.5, 0.42, 0.4);
     }
-    ${cut ? CUT_LOOK : ''}
+    ${cut ? CUT_LOOK + ' if (left < 0.2) c = ashLook(c, left, vL, vP);' : ''}
     float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vW)))), 2.0); c = mix(c, vec3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, vec3(0.33))), vFx.y * 0.42); c += vec3(1.0, 0.08, 0.03) * rim * vFx.y * 0.7;
     c = mix(c, vec3(1.0, 0.86, 0.80), vFx.x * 0.55); c += vec3(0.62, 0.20, 0.95) * rim * max(vFx.z, 0.0);
     if (vFx.z < -0.004){                                       // только что из провала: мрамор раскалён докрасна и остывает пятнами
@@ -63,7 +65,7 @@ const FRAG = (tex, cut = false) => `
     gl_FragColor = vec4(throughAir(c, vW, length(vW)), 1.0);
   }`;
 
-const CUT_DEPTH = `uniform float uShY; varying vec3 vW; flat varying vec4 vCa; flat varying vec4 vCb; varying vec3 vCs; ${RIM_GLSL} void main(){ ${CUT_OFF} gl_FragColor = vec4(vW.y + cameraPosition.y - uShY, 1.0, 0.0, 1.0); }`;
+const CUT_DEPTH = `uniform float uShY; varying vec3 vW; flat varying vec4 vCa; flat varying vec4 vCb; varying vec3 vCs; varying vec3 vP; flat varying float vAsh; ${RIM_GLSL} ${ASH_GLSL} void main(){ ${CUT_OFF + ASH_OFF} gl_FragColor = vec4(vW.y + cameraPosition.y - uShY, 1.0, 0.0, 1.0); }`;
 
 async function blobTex(blob){
   const url = URL.createObjectURL(blob), img = new Image(); await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('не открылась текстура врага')); img.src = url; }); URL.revokeObjectURL(url);

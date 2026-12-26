@@ -12,20 +12,41 @@ class Ring {                                                    // кольце�
   clear(){ this.data.fill(0); this.lo = 0; this.hi = this.cap - 1; this.i = 0; this.used = 0; }
 }
 
+// Пятна не копятся слоями: на одном месте их не больше LAY, новое встаёт вместо самого старого, которое оно закрывает. Раньше в гуще боя их ложилось по триста одно на другое:
+// видно только верхние, а видеокарта рисует все. Больших луж на месте — три. Клетка — 0,45 м на полу или стене; каждое пятно помнит, в каких клетках лежит его середина.
+const LAY = 5, BIG = 0.42, CELL = 0.45;
+class Marks extends Ring {
+  constructor(max){ super(max, 12); this.at = Array.from({length: max}, () => ({on: [], x: 0, y: 0, z: 0, size: 0, t: 0})); this.map = new Map(); }
+  drop(i){ const m = this.at[i]; for (const k of m.on){ const a = this.map.get(k); if (!a) continue; const j = a.indexOf(i); if (j >= 0){ a[j] = a[a.length - 1]; a.pop(); } if (!a.length) this.map.delete(k); } m.on.length = 0; m.size = 0; }
+  key(ax, u, v, w){ return ax + (Math.round(u / CELL) + 2048) * 4 + (Math.round(v / CELL) + 2048) * 16384 + (Math.round(w / 0.6) + 512) * 67108864; }
+  /** Есть ли место пятну: номер ячейки, −1 — новая, −2 — под ним и так всё в крови. */
+  room(p, n, size, now, keep){
+    const ax = Math.abs(n[1]) > 0.7 ? 0 : Math.abs(n[0]) > Math.abs(n[2]) ? 1 : 2, [u, v, w] = ax === 0 ? [p[0], p[2], p[1]] : ax === 1 ? [p[1], p[2], p[0]] : [p[0], p[1], p[2]], a = this.map.get(this.key(ax, u, v, w)); this.ax = ax; this.u = u; this.v = v; this.w = w; if (!a) return -1;
+    let old = -1, n0 = 0, n1 = 0, o1 = -1; for (let j = a.length - 1; j >= 0; j--){ const i = a[j], m = this.at[i]; if (now - m.t > keep * 1.1){ this.drop(i); continue; } const l = Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]); if (m.size < size * 0.5 && l < size * 0.4){ this.drop(i); this.wipe(i); continue; } n0++; if (m.size >= BIG){ n1++; if (o1 < 0 || m.t < this.at[o1].t) o1 = i; } if (m.size <= size * 1.5 && l < (size + m.size) * 0.5 && (old < 0 || m.t < this.at[old].t)) old = i; }
+    return size >= BIG && n1 >= 3 ? o1 : n0 < LAY ? -1 : old < 0 ? -2 : old;
+  }
+  wipe(i){ this.data[i * 12 + 7] = 0; if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i; }
+  set(i, now, p, size, v){                                       // i из room()
+    if (i < 0){ i = this.i; this.i = (i + 1) % this.max; this.used = Math.min(this.max, this.used + 1); } this.drop(i); const o = i * 12; for (let j = 0; j < 12; j++) this.data[o + j] = v[j]; if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i;
+    const m = this.at[i], R = size * 0.75, c = Math.min(4, Math.floor(R / CELL)); m.x = p[0]; m.y = p[1]; m.z = p[2]; m.size = size; m.t = now; for (let a = -c; a <= c; a++) for (let b = -c; b <= c; b++){ if ((a * a + b * b) * CELL * CELL > R * R) continue; const k = this.key(this.ax, this.u + a * CELL, this.v + b * CELL, this.w); let q = this.map.get(k); if (!q) this.map.set(k, q = []); q.push(i); m.on.push(k); }
+  }
+  clear(){ super.clear(); if (this.map) this.map.clear(); if (this.at) for (const m of this.at){ m.on.length = 0; m.size = 0; } }
+}
+
 export function makeGore(rays, big = true){
   let K = big ? 1 : 0.6, KEEP = 9;                              // сколько крови и сколько секунд лежат куски (настройки графики)
   // капли: p0.xyz, t0 · v0.xyz, tEnd · размер, зерно, вид (0 кровь, 1 мраморная крошка), g
   const drops = new Ring(4500, 12);
   // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез)
-  const marks = new Ring(4500, 12);
+  const marks = new Marks(4500);
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
   const puffs = new Ring(700, 16);
   const gibs = []; let MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
-  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0, get max(){ return MAXG; },
+  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0, get max(){ return MAXG; }, get keep(){ return KEEP; },
     /** Настройка: доля крови, сколько кусков и пятен держать, сколько секунд куски лежат. */
-    set(blood, pieces, keep){ K = blood; MAXG = pieces; KEEP = keep; drops.limit(1200 + 2400 * blood); marks.limit(keep > 60 ? 4500 : 700 + 1300 * blood); puffs.limit(220 + 240 * blood); while (gibs.length > MAXG) gibs.shift(); },
+    set(blood, pieces, keep){ K = blood; MAXG = pieces; KEEP = keep; drops.limit(1200 + 2400 * blood); marks.limit(1400 + 1400 * blood); puffs.limit(220 + 240 * blood); while (gibs.length > MAXG * 1.2) gibs.shift(); },
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
-    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.put(p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind); },
+    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ const i = kind === 2 ? -1 : marks.room(p, n, size, g.time, KEEP); if (kind === 2) marks.room(p, n, 0.01, g.time, KEEP); if (i === -2) return; if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.set(i, at, p, kind === 2 ? 0.01 : size, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind]); },
     /** Одна капля: летит, шлёпается пятном. */
     drop(p, v, size, spot = 1, kind = 0){
       const h = arc(p, v, G, 2.4); drops.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], g.time + (h ? h.t : 2.4), size, rnd() * 90, kind, G);
@@ -41,9 +62,9 @@ export function makeGore(rays, big = true){
     /** Кровь прямо на стену за раной (выстрел навылет) — если стена близко. */
     behind(p, d, size, max = 5){ const h = rays.ray(p, d, max); if (h) g.mark(h.p, h.n, size * (0.7 + 0.6 * rnd()) * (1 - h.t / max * 0.4), 0, g.time + h.t / 30, 1.15); },
     /** Мясо или мрамор: kind 0 — мясо, 1 — мрамор, 2 — кость. */
-    gib(p, v, size, kind, slab = 0){ if (gibs.length >= MAXG) gibs.shift(); const q = {kind, size, slab, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 : 9) + rnd() * 4, ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
+    gib(p, v, size, kind, slab = 0){ spare(); const q = {kind, size, slab, shape: Math.floor(rnd() * 6), p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + (kind === 1 ? 5 + rnd() * 4 : KEEP * (0.92 + 0.16 * rnd())), ax: norm(ball()), w: 5 + rnd() * 12, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, trail: kind === 0 ? g.time + 0.05 : 1e9}; next(q); gibs.push(q); },
     /** Орган, мышца, кость или осколок скорлупы (имя формы — anatomy.js). */
-    organ(name, p, v, scale, soft){ if (gibs.length >= MAXG) gibs.shift(); const size = SIZE[name] * scale * (0.88 + 0.24 * rnd()), q = {kind: soft ? 0 : 1, o: name, soft, size, shape: 0, seed: rnd() * 60, p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + KEEP * (0.8 + 0.5 * rnd()), ax: norm(ball()), w: 3 + rnd() * 9, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, Q: [0, 0, 0, 1], sq: 1, trail: soft ? g.time + 0.05 : g.time + 0.1}; q.a = q.a0; next(q); gibs.push(q); },
+    organ(name, p, v, scale, soft){ spare(); const size = SIZE[name] * scale * (0.88 + 0.24 * rnd()), q = {kind: soft ? 0 : 1, o: name, soft, size, shape: 0, seed: rnd() * 60, p0: p.slice(), v0: v.slice(), t0: g.time, end: g.time + KEEP * (0.92 + 0.16 * rnd()), ax: norm(ball()), w: 3 + rnd() * 9, a0: rnd() * 6, n: 0, rest: false, hit: null, p: p.slice(), a: 0, Q: [0, 0, 0, 1], sq: 1, trail: soft ? g.time + 0.05 : g.time + 0.1}; q.a = q.a0; next(q); gibs.push(q); },
     /** Каждый кадр: только куски — у них отскоки. */
     tick(dt){
       g.time += dt; const T = g.time;
@@ -59,6 +80,8 @@ export function makeGore(rays, big = true){
     arc: (p, v, gr = G, T = 2.4) => arc(p, v, gr, T),
     clear(){ drops.clear(); marks.clear(); puffs.clear(); gibs.length = 0; },
   };
+  // места больше нет: самый старый кусок не пропадает разом, а съёживается
+  function spare(){ if (gibs.length < MAXG) return; for (const q of gibs) if (q.end > g.time + 1.2){ q.end = g.time + 1.2; break; } while (gibs.length > MAXG * 1.2) gibs.shift(); }
   const turn = (x, a, o) => { const s = Math.sin(a / 2); o[0] = x[0] * s; o[1] = x[1] * s; o[2] = x[2] * s; o[3] = Math.cos(a / 2); return o; }, mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
   // упал: валится на плоский бок и чуть оплывает, а не стоит на ребре
   function lay(q, n){

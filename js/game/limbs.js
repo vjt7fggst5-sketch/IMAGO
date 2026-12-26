@@ -8,12 +8,13 @@ import {add, sub, len, norm, clamp, clamp01, range} from './combat.js';
 const UP = [0, 1, 0], sr = () => Math.random() * 2 - 1, KIDS = {0: 'arm', 1: 'arm', 2: 'leg', 3: 'leg', 4: 'wing', 5: 'wing'};
 // запас части: [верхнее звено, нижнее]. 20 — один выстрел револьвера; в руку и ногу точное оружие бьёт в полтора раза сильнее
 export const LIMB = {
-  agnec: {arm: [105, 70], leg: [125, 90]},
-  mage: {arm: [95, 65], leg: [120, 90]},
-  archer: {arm: [60, 42], leg: [66, 50], wing: [50, 40]},
+  agnec: {arm: [138, 104], leg: [155, 120]},
+  mage: {arm: [125, 92], leg: [152, 118]},
+  archer: {arm: [78, 57], leg: [86, 67], wing: [65, 53]},
 };
 const WIN = [[0.30, 0.80], [0.16, 0.78]];                        // где на звене может пройти скол (доля длины): не на суставе
 
+const ASH = 1.7;                                                // секунд истлевает тело
 export function makeLimbs(G, LB){
   const parts = []; let MAX = 24, KEEP = 25; const fresh = () => Array.from({length: 7}, () => ({lo: -NONE, hi: NONE, crack: 0, at: 0})), tab = (kind, id) => LB.kinds[kind].limbs.find(l => l.id === id), segLen = (l, k) => l.id > 3 && k === 1 ? l.seg[1] + (l.seg[2] || 0) : l.seg[k];
   const L = {
@@ -24,12 +25,12 @@ export function makeLimbs(G, LB){
     hurt(e, H, d){
       this.init(e); if (!e.L || e.dead || e.gone || e.rising) return false; const T = []; if (H.limbs){ const k = d / Math.max(1e-6, H.amount); for (const [v, q, p] of H.limbs) if (v.limb !== undefined) T.push([v, q * k, p]); }
       else if (H.vol){ if (H.vol.limb !== undefined) T.push([H.vol, d, H.point]); else if (!H.vol.weak) spill(H.point, d); }
-      else { const from = H.from || H.point, N = e.vols.map(v => [v, this.dist(e, v, from)]).sort((a, b) => a[1] - b[1]); if (H.from){ const l = N.filter(q => q[0].limb !== undefined); if (l[0]) T.push([l[0][0], d * 0.65, from]); if (l[1] && l[1][0].limb !== l[0][0].limb && l[1][1] < l[0][1] + 0.7 * e.scale) T.push([l[1][0], d * 0.35, from]); } else if (N[0] && N[0][1] < 0.22 && N[0][0].limb !== undefined) T.push([N[0][0], d, from]); }
+      else { const from = H.from || H.point, N = e.vols.map(v => [v, this.dist(e, v, from)]).sort((a, b) => a[1] - b[1]); if (H.from){ const l = N.filter(q => q[0].limb !== undefined); if (l[0]) T.push([l[0][0], d * 0.45, from]); if (l[1] && l[1][0].limb !== l[0][0].limb && l[1][1] < l[0][1] + 0.7 * e.scale) T.push([l[1][0], d * 0.24, from]); } else if (N[0] && N[0][1] < 0.22 && N[0][0].limb !== undefined) T.push([N[0][0], d, from]); }
       if (H.limbs) for (const [v, q, p] of H.limbs) if (v.limb === undefined && !v.weak) spill(p, q * d / Math.max(1e-6, H.amount));
-      function spill(p, q){ let b = null, m = (e.hp < e.max * 0.5 ? 0.42 : 0.24) * e.scale; for (const v of e.vols) if (v.seg === 0){ const r = e.world(v.a), l = Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]) - v.r * e.scale; if (l < m){ m = l; b = v; } } if (b) T.push([b, q * 0.4, p]); }      // попал в плечо или в таз у самой ноги — часть удара достаётся и ей
+      function spill(p, q){ let b = null, m = (e.hp < e.max * 0.5 ? 0.42 : 0.24) * e.scale; for (const v of e.vols) if (v.seg === 0){ const r = e.world(v.a), l = Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]) - v.r * e.scale; if (l < m){ m = l; b = v; } } if (b) T.push([b, q * 0.32, p]); }      // попал в плечо или в таз у самой ноги — часть удара достаётся и ей
       // залп в упор рвёт ту часть, которой досталось больше всех; у побитого мрамор держится хуже
-      if (H.limbs && H.amount >= 60 && T.length){ let b = 0; T.forEach((q, i) => { if (q[1] > T[b][1]) b = i; }); T[b][1] += d * 0.32; } const weak = e.hp < e.max * 0.5 ? 1.6 : 1;
-      let torn = false; for (const [v, q, p] of T){ const a = e.L[v.limb]; if (!a || !e.vols.includes(v)) continue; const s = this.along(e, v, p), n = a.max[v.seg]; a.hp[v.seg] -= q * weak; const k = clamp01(1 - a.hp[v.seg] / n); a.at = a.crack > 0.02 && a.seg === v.seg ? a.at + (s - a.at) * 0.35 : s; a.seg = v.seg; if (k > a.crack + 0.12 || a.crack === 0 && k > 0.05){ G.sfx.play('stonecrack', p, 0.35 + 0.45 * k, range(0.9, 1.15) / Math.sqrt(e.scale), 0.05); for (let i = 0; i < 1 + 3 * k; i++) G.gore.gib(p, [H.dir[0] * -2 + sr() * 2, 1.5 + 2 * Math.random(), H.dir[2] * -2 + sr() * 2], range(0.03, 0.08) * e.scale, 1); }
+      if (H.limbs && H.amount >= 60 && T.length){ let b = 0; T.forEach((q, i) => { if (q[1] > T[b][1]) b = i; }); T[b][1] += d * 0.19; } const weak = (e.hp < e.max * 0.5 ? 1.5 : 1);
+      let torn = false; for (const [v, q, p] of T){ const a = e.L[v.limb]; if (!a || !e.vols.includes(v)) continue; const s = this.along(e, v, p), n = a.max[v.seg]; a.hp[v.seg] -= q * weak * (H.precise && v.mult <= 1 ? 1.5 : 1); const k = clamp01(1 - a.hp[v.seg] / n); a.at = a.crack > 0.02 && a.seg === v.seg ? a.at + (s - a.at) * 0.35 : s; a.seg = v.seg; if (k > a.crack + 0.12 || a.crack === 0 && k > 0.05){ G.sfx.play('stonecrack', p, 0.35 + 0.45 * k, range(0.9, 1.15) / Math.sqrt(e.scale), 0.05); for (let i = 0; i < 1 + 3 * k; i++) G.gore.gib(p, [H.dir[0] * -2 + sr() * 2, 1.5 + 2 * Math.random(), H.dir[2] * -2 + sr() * 2], range(0.03, 0.08) * e.scale, 1); }
         a.crack = Math.max(a.crack * (a.hp[v.seg] > 0 ? 1 : 0), k); this.need(e); if (a.hp[v.seg] <= 0){ this.sever(e, v.limb, v.seg, s, H); torn = true; } }
       return torn;
     },
@@ -69,19 +70,19 @@ export function makeLimbs(G, LB){
       G0.forEach((g, i) => { if (!live[i] || g.p < 0 || !live[g.p]) return; const j = at(g.r, g.j), a = B[of[g.p]], b = B[of[i]], ow = at(G0[g.p].r, g.j), m = [(j[0] + ow[0]) / 2, (j[1] + ow[1]) / 2, (j[2] + ow[2]) / 2]; J.push({a: of[g.p], b: of[i], la: sub(m, a.x), lb: sub(m, b.x), max: g.n[0] === 'w' ? 0.55 : g.n === 'head' ? 0.6 : g.n === 'chest' ? 0.7 : /^(ha|ft)/.test(g.n) ? 0.75 : 0.95}); });
       const v = o.v || [0, 0, 0], ev = e.wasV || [0, 0, 0], w = o.w || 5, ax = norm([sr(), sr() * 0.5, sr()]), c0 = [0, 0, 0]; for (const b of B) for (let i = 0; i < 3; i++) c0[i] += b.x[i] / B.length; for (const b of B){ const r = sub(b.x, c0), a = ax.map(x => x * w); b.v = [-(v[0] + ev[0] * 0.5) + a[1] * r[2] - a[2] * r[1], v[1] + a[2] * r[0] - a[0] * r[2], v[2] + ev[2] * 0.5 + a[0] * r[1] - a[1] * r[0]]; b.w = a.map(x => x + sr() * w * 0.35); }
       const ends = []; for (let id = 0; id < 7; id++) for (const [k, side] of [['lo', -1], ['hi', 1]]){ const s = lim[id][k]; if (lim[id].lo >= lim[id].hi || s < -1 || s >= FAR) continue; const x = this.end(e.kind, id, s, q => at(q.b, q.p), sc), i = owner(id, s), b = i < 0 ? 0 : of[i]; ends.push({b, l: sub(x.p, B[b].x), d: x.d.map(q => q * side), r: x.r}); }
-      const P = {kind: e.kind, W, own, B, J, ends, lim, M: new Float32Array(W), p: [0, 0, 0], lift: 0, scale: 1, yaw: 0, flash: 0, max: 100, hp: 55, born: 0, sun: e.sun, sky: e.sky, t: 0, still: 0, rest: false, land: false, sink: 0, bound: 0.5, c: [0, 0, 0], drip: 0, chk: 0.6, was: null, pool: 0, slide: 0, life: KEEP * range(0.85, 1.3), n: 0, big: B.length > 4, m: mass};
-      this.pose(P); parts.push(P); while (parts.length > MAX){ let k = parts.findIndex(q => q.rest && !this.seen(q)); if (k < 0) k = 0; parts.splice(k, 1); } return P;
+      const P = {kind: e.kind, W, own, B, J, ends, lim, M: new Float32Array(W), p: [0, 0, 0], lift: 0, scale: 1, yaw: 0, flash: 0, max: 100, hp: 55, born: 0, sun: e.sun, sky: e.sky, t: 0, still: 0, rest: false, land: false, bound: 0.5, c: [0, 0, 0], drip: 0, chk: 0.6, was: null, pool: 0, slide: 0, life: KEEP * range(0.94, 1.08), ash: 0, dust: 0, n: 0, big: B.length > 4, m: mass};
+      this.pose(P); parts.push(P); let more = parts.length - MAX; for (const q of parts){ if (more <= 0) break; if (!q.ash) q.life = Math.min(q.life, q.t); more--; } while (parts.length > MAX * 1.4){ let k = parts.findIndex(q => q.rest && !this.seen(q)); if (k < 0) k = 0; parts.splice(k, 1); } return P;      // тесно — самые старые истлевают раньше срока
     },
     seen(P){ const h = G.hero, v = sub(P.c, h.eye), l = len(v); return l < 3 || l < 60 && (v[0] * h.fwd[0] + v[1] * h.fwd[1] + v[2] * h.fwd[2]) / l > 0.45; },
-    pose(P){ const T = P.B.map(b => mat(b, new Float32Array(12))), W = P.W, M = P.M, n = P.own.length; for (let b = 0; b < n; b++){ const t = T[P.own[b]], o = b * 12; for (let r = 0; r < 12; r += 4) for (let c = 0; c < 4; c++) M[o + r + c] = t[r] * W[o + c] + t[r + 1] * W[o + 4 + c] + t[r + 2] * W[o + 8 + c] + (c === 3 ? t[r + 3] : 0); if (P.sink) M[o + 7] -= P.sink; } let x = 0, y = 0, z = 0; for (const b of P.B){ x += b.x[0]; y += b.x[1]; z += b.x[2]; } const k = 1 / P.B.length; P.c = [-x * k, y * k, z * k]; let R = 0; for (const b of P.B) R = Math.max(R, Math.hypot(b.x[0] + P.c[0], b.x[1] - P.c[1], b.x[2] - P.c[2]) + b.size); P.bound = R; },
+    pose(P){ const T = P.B.map(b => mat(b, new Float32Array(12))), W = P.W, M = P.M, n = P.own.length; for (let b = 0; b < n; b++){ const t = T[P.own[b]], o = b * 12; for (let r = 0; r < 12; r += 4) for (let c = 0; c < 4; c++) M[o + r + c] = t[r] * W[o + c] + t[r + 1] * W[o + 4 + c] + t[r + 2] * W[o + 8 + c] + (c === 3 ? t[r + 3] : 0); } let x = 0, y = 0, z = 0; for (const b of P.B){ x += b.x[0]; y += b.x[1]; z += b.x[2]; } const k = 1 / P.B.length; P.c = [-x * k, y * k, z * k]; let R = 0; for (const b of P.B) R = Math.max(R, Math.hypot(b.x[0] + P.c[0], b.x[1] - P.c[1], b.x[2] - P.c[2]) + b.size); P.bound = R; },
     /** Взрыв рядом: лежащие куски подбрасывает. */
-    push(p, R, f){ for (const P of parts){ if (P.sink) continue; let on = false; for (const b of P.B){ const d = [b.x[0] + p[0], b.x[1] - p[1], b.x[2] - p[2]], l = len(d); if (l > R) continue; const k = f * (1 - l / R), u = norm([d[0], Math.max(0, d[1]) + 0.6 * l + 0.2, d[2]]); for (let i = 0; i < 3; i++){ b.v[i] += u[i] * k; b.w[i] += sr() * k * 1.2; } on = true; } if (on){ P.rest = false; P.still = 0; P.n = Math.min(P.n, 1); } } },
+    push(p, R, f){ for (const P of parts){ if (P.ash) continue; let on = false; for (const b of P.B){ const d = [b.x[0] + p[0], b.x[1] - p[1], b.x[2] - p[2]], l = len(d); if (l > R) continue; const k = f * (1 - l / R), u = norm([d[0], Math.max(0, d[1]) + 0.6 * l + 0.2, d[2]]); for (let i = 0; i < 3; i++){ b.v[i] += u[i] * k; b.w[i] += sr() * k * 1.2; } on = true; } if (on){ P.rest = false; P.still = 0; P.n = Math.min(P.n, 1); } } },
     ray: (o, d, l) => { const W = G.rays.ray([-o[0], o[1], o[2]], [-d[0], d[1], d[2]], l); return W ? {t: W.t, n: [-W.n[0], W.n[1], W.n[2]]} : null; },
     // ---------------------------------------------------------------- каждый кадр
     tick(dt){
       if (dt <= 0) return; for (const e of G.enemies) if (e.stumps && e.stumps.length || e.lim) this.wounds(e, dt);
       for (let i = parts.length - 1; i >= 0; i--){
-        const P = parts[i]; P.t += dt; if (P.t > P.life && (P.sink > 0 || P.rest)){ if (!this.seen(P)){ parts.splice(i, 1); continue; } P.sink += dt * 0.32; if (P.sink > 0.55){ parts.splice(i, 1); continue; } this.pose(P); continue; }
+        const P = parts[i]; P.t += dt; if (P.t > P.life && (P.ash > 0 || P.rest || P.t > P.life + 4)){ P.ash += dt / ASH; if (P.ash >= 1 || !this.seen(P)){ parts.splice(i, 1); continue; } P.born = 2 + P.ash; this.dust(P, dt); continue; }      // истлевает весь сразу и пропадает
         if (P.rest){ if (P.pool < 3 && P.t > P.pools[P.pool]) this.puddle(P); continue; }
         const r = simulate(P.B, P.J, Math.min(dt, 0.034), this.ray, G.frame + i); this.pose(P); if (P.c[1] < -40){ parts.splice(i, 1); continue; }
         if (r.hit > 1.6 && P.n < 5 && P.t > (P.last || 0) + 0.09){ P.last = P.t; P.n++; const p = [-r.at[0], r.at[1], r.at[2]], v = Math.min(1, r.hit / 8); G.sfx.play(P.m > 6 ? 'limbfallbig' : 'limbfall', p, (P.n === 1 ? 0.95 : 0.55) * v + 0.1, range(0.9, 1.12), 0.05); if (P.n < 3){ G.gore.puff(p, 0.10, 0.75 * (0.6 + v), [0.52, 0.47, 0.43], 0.4, 0.5, [0, 0.4, 0]); for (let k = 0; k < 3 * v; k++) G.gore.gib(p, [sr() * 1.6, range(1, 2.6), sr() * 1.6], range(0.03, 0.07), 1); } }
@@ -91,6 +92,8 @@ export function makeLimbs(G, LB){
         let mv = 0; for (const b of P.B) mv = Math.max(mv, len(b.v) + 0.25 * len(b.w)); P.still = mv < 0.30 ? P.still + dt : 0; if ((P.chk -= dt) <= 0){ if (P.was && len(sub(P.c, P.was)) < 0.10 && P.t > 1.4) P.still = 1; P.was = P.c.slice(); P.chk = 0.6; } if (P.still > 0.30 || P.t > 7 && mv < 1.5){ P.rest = true; P.pool = 0; P.pools = [P.t + 0.1, P.t + 0.7, P.t + 1.7]; }
       }
     },
+    /** Над истлевающим — лёгкая пыль и последние крошки. */
+    dust(P, dt){ if ((P.dust -= dt) > 0 || len(sub(P.c, G.hero.eye)) > 26) return; P.dust = 0.30 / Math.sqrt(P.B.length); const b = P.B[Math.floor(Math.random() * P.B.length)], p = [-b.x[0] + sr() * b.size * 0.6, b.x[1] + sr() * b.size * 0.3, b.x[2] + sr() * b.size * 0.6]; G.gore.puff(p, 0.06, range(0.30, 0.55), [0.74, 0.70, 0.66], 0.15 * Math.sin(P.ash * 3.1), range(0.7, 1.1), [sr() * 0.18, range(0.25, 0.55), sr() * 0.18]); if (Math.random() < 0.6) G.gore.drop(p, [sr() * 0.5, range(0.2, 0.9), sr() * 0.5], range(0.006, 0.013), 0, 1); },
     /** Лужа натекает под срезом. */
     puddle(P){ const k = P.pool++; for (const e of P.ends){ if (!e.p) continue; const g = G.rays.ground(e.p[0], e.p[1], e.p[2], -999, 0.15, 1.2); if (g < -900 || e.p[1] - g > 0.8) continue; G.gore.mark([e.p[0] + sr() * 0.06, g, e.p[2] + sr() * 0.06], UP, (0.16 + 0.15 * k) * (0.7 + e.r * 5), 0, G.gore.time, 1.2); } },
     /** Раненый: трещины ползут, культя бьёт кровью в такт сердцу и слабеет. */

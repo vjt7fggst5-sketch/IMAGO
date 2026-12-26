@@ -1,5 +1,11 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.6.0', date: '26 December 2026', items: [
+    'Bodies and severed limbs crumble away after 6 seconds: they are eaten through everywhere at once, without turning black. Blood and organs stay longer, all for the same time.',
+    'Blood is redrawn and far lighter on the graphics chip: before, hundreds of layers piled up where the fighting was.',
+    'Arms, legs and wings are harder to shoot off. An Agnec falls in exactly the same time as before.',
+    'Graphics settings, Blood section: separate choices for how long bodies stay and how long blood and organs stay.',
+  ]},
   {v: '3.5.1', date: '26 December 2026', items: [
     'The broken edge of torn arms, legs and wings meets the skin exactly.',
   ]},
