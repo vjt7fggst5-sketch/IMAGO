@@ -1,4 +1,4 @@
-3.6.0
-fe00ea5f8b9bf9f7c9480f51cdd18693c6b8060f67d29504cc62d49676c8a3d7
-Bodies and limbs crumble away after 6 seconds, blood and organs stay longer. Blood, organs and bodies are far lighter to draw, so fights should stop lagging. Limbs are harder to shoot off; an Agnec falls as fast as before.
-Тела и части истлевают через 6 секунд, кровь и органы лежат дольше. Кровь, органы и тела рисуются намного легче: лаги после боя должны уйти. Руки и ноги отстрелить сложнее, Агнец падает как раньше.
+3.7.0
+f235c2509e04b39f87c659daa016c9489684b943df31469d592630c2ea275785
+New weapon in slot 6: the Verdict sniper rifle. One shot every three seconds, massive headshots. Ability Silence: time almost stops for six seconds and you get three shots in a row.
+Новое оружие, слот 6: снайперская винтовка «Приговор». Выстрел раз в три секунды, в голову урон огромный. Способность «Тишина»: шесть секунд время почти стоит, и у тебя три выстрела подряд.

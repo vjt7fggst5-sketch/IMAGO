@@ -52,7 +52,7 @@ namespace Imago
         static readonly string[] WhoNames = { "СО ВСЕМИ", "ПАСТЫРЬ", "БЕЗ ВРАГОВ" };
         static readonly string[] WhoText = { "Весь бой, в конце Пастырь", "Только босс и его паства", "Просто осмотреть карту и привыкнуть к движению" };
         // урон, дальность, скорость — по пять делений (те же, что в приложении)
-        static readonly int[] Bars = { 253, 254, 243, 513, 523, 532, 345, 444, 344, 333, 343, 421, 541, 551, 531 };
+        static readonly int[] Bars = { 253, 254, 243, 513, 523, 532, 345, 444, 344, 333, 343, 421, 541, 551, 531, 551 };
 
         class Bind { public K key; public string name; public Bind(K k, string n) { key = k; name = n; } }
         static readonly Bind[] Binds =
@@ -367,7 +367,7 @@ namespace Imago
             Pick(lx + 330f, y - 2f, sw, 36f, id, names, cur, set, null);
         }
 
-        static Rect Icon(int s, int v) { return new Rect(s / 5f, 1f - (v + 1) / 3f, 0.2f, 1f / 3f); }
+        static Rect Icon(int s, int v) { return new Rect(s / 6f, 1f - (v + 1) / 3f, 1f / 6f, 1f / 3f); }
         void Gun(float x, float y, float w, int s, int v, float a) { Ink.Pic(icons, R(x, y, w, w * 0.5f), Icon(s, v), a); }
 
         static string Clock(float s) { int n = Mathf.FloorToInt(s); return n / 60 + ":" + (n % 60).ToString("00"); }
@@ -527,11 +527,11 @@ namespace Imago
 
         void OpenGuns() { seenSlot = 0; seenKind = guns.kinds[0]; Go(Page.Weapons, "gun0" + guns.kinds[0]); }
 
-        // пять выбранных; щелчок открывает оружие сразу на нужном ряду
+        // шесть выбранных; щелчок открывает оружие сразу на нужном ряду
         void Loadout(float x, float y, float w, bool open)
         {
-            float g = 8f, c = (w - g * 4f) / 5f;
-            for (int i = 0; i < 5; i++)
+            float g = 8f, c = (w - g * (HeroGuns.Slots - 1)) / HeroGuns.Slots;
+            for (int i = 0; i < HeroGuns.Slots; i++)
             {
                 int n = i, v = guns.kinds[i];
                 float bx = x + i * (c + g);
@@ -549,24 +549,25 @@ namespace Imago
 
         void Weapons()
         {
-            Title("Оружие", "Выбери по одному в каждом ряду. В бою переключаешься между этими пятью.");
+            Title("Оружие", "Выбери по одному в каждом ряду. В бою переключаешься между этими шестью.");
             float x0 = M + 128f, dw = 320f, x2 = W - M - dw, cw = Mathf.Min(250f, (x2 - 28f - x0 - 16f) / 3f), y = 140f;
             x2 = x0 + cw * 3f + 16f + 28f;
-            for (int s = 0; s < 5; s++, y += 98f)
+            const float rowH = 74f;
+            for (int s = 0; s < HeroGuns.Slots; s++, y += rowH + 7f)
             {
-                Txt(M, y, 124f, 90f, (s + 1) + "   " + Low(Lang.T(HeroGuns.SlotNames[s])), 17f, Gold, left);
-                for (int v = 0; v < 3; v++)
+                Txt(M, y, 124f, rowH, (s + 1) + "   " + Low(Lang.T(HeroGuns.SlotNames[s])), 17f, Gold, left);
+                for (int v = 0; v < HeroGuns.Kinds(s); v++)
                 {
                     int a = s, b = v;
                     string id = "gun" + s + v;
                     float x = x0 + v * (cw + 8f);
                     bool hot = Hot(id), on = guns.kinds[s] == v;
                     if (hot) { seenSlot = s; seenKind = v; }
-                    Slab(x, y, cw, 90f, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
-                    if (hot) Box(x, y, 4f, 90f, Gold);
-                    Gun(x + cw * 0.5f - 62f, y + 3f, 124f, s, v, on || hot ? 1f : 0.75f);
-                    Txt(x, y + 65f, cw, 20f, HeroGuns.TypeNames[s, v], 13f, on || hot ? Cream : Soft, mid);
-                    Put(x, y, cw, 90f, id, () => { guns.kinds[a] = b; PlayerPrefs.SetInt("imago_gun" + a, b); });
+                    Slab(x, y, cw, rowH, on ? (hot ? Hover : Chosen) : hot ? Lit : Plate);
+                    if (hot) Box(x, y, 4f, rowH, Gold);
+                    Gun(x + cw * 0.5f - 51f, y + 2f, 102f, s, v, on || hot ? 1f : 0.75f);
+                    Txt(x, y + 52f, cw, 20f, HeroGuns.TypeNames[s, v], 13f, on || hot ? Cream : Soft, mid);
+                    Put(x, y, cw, rowH, id, () => { guns.kinds[a] = b; PlayerPrefs.SetInt("imago_gun" + a, b); });
                 }
             }
             // справа — всё про то, на что смотришь
@@ -659,7 +660,7 @@ namespace Imago
 
         static readonly string[] Tips =
         {
-            "Мышь: левая кнопка — огонь, правая — способность. 1–5 — оружие сразу.",
+            "Мышь: левая кнопка — огонь, правая — способность. 1–6 — оружие сразу.",
             "Прыгать можно три раза подряд, у стены — ещё три.",
             "В рывке ты неуязвим. Рывок и сразу прыжок — далёкий прыжок.",
             "Удар вниз давит врагов. Прыжок сразу после него — высоко вверх.",

@@ -86,7 +86,7 @@ namespace Imago
             if (Paused) return;
             var hh = HeroHealth.Instance;
             bool dead = hh != null && hh.Dead, slow = guns != null && guns.Slow;
-            float ts = HeroGuns.Wheel ? 0.1f : slow ? 0.28f : 1f;
+            float ts = HeroGuns.Wheel ? 0.1f : slow ? guns.SlowTo : 1f;
             if (stop > 0f) { stop -= real; ts = Mathf.Min(ts, 0.12f); }
             if (dead) ts = Mathf.Min(ts, 0.35f);
             scale += (ts - scale) * Mathf.Min(1f, real * (ts < scale ? 30f : 9f));

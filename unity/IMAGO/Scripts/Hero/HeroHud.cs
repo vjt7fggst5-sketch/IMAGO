@@ -29,7 +29,7 @@ namespace Imago
         static readonly Color Soft = new Color(0.94f, 0.64f, 0.49f), Gold = new Color(1f, 0.70f, 0.37f);
         // цвета приборов — в линейном счёте, как в dials.js
         static readonly Vector3 CreamL = new Vector3(1f, 0.955f, 0.90f), SoftL = new Vector3(1f, 0.62f, 0.42f), GoldL = new Vector3(1f, 0.36f, 0.055f), RedL = new Vector3(1f, 0.30f, 0.17f), DimL = new Vector3(0.62f, 0.42f, 0.33f), InkL = new Vector3(0.09f, 0.035f, 0.015f);
-        static readonly Vector3[] Plasma = { new Vector3(0.12f, 0.58f, 1f), new Vector3(1f, 0.40f, 0.06f), new Vector3(0.66f, 0.16f, 1f), new Vector3(1f, 0.25f, 0.05f) };
+        static readonly Vector3[] Plasma = { new Vector3(0.12f, 0.58f, 1f), new Vector3(1f, 0.40f, 0.06f), new Vector3(0.66f, 0.16f, 1f), new Vector3(1f, 0.25f, 0.05f), new Vector3(0.04f, 0.92f, 0.36f) };
         static readonly int SkyId = Shader.PropertyToID("_Sky"), FrontId = Shader.PropertyToID("_Front"), LeftId = Shader.PropertyToID("_LeftL"), RightId = Shader.PropertyToID("_RightL"), ScrId = Shader.PropertyToID("_Scr"), LedId = Shader.PropertyToID("_Led"),
                             LampA = Shader.PropertyToID("_LampA"), LampB = Shader.PropertyToID("_LampB"), LampC = Shader.PropertyToID("_LampC"), LampD = Shader.PropertyToID("_LampD");
 
@@ -336,7 +336,7 @@ namespace Imago
                 int s = weapons.slot, v = weapons.kinds[s];
                 string kind = HeroGuns.KindNames[s, v];
                 Say(0.85f, 3.12f, HeroGuns.ShortNames[s, v].ToUpper(), 3.55f, CreamL); Say(W - 0.95f - Wide(kind, 2f, 0.04f), 3.12f, kind, 2f, SoftL, 0f, 0.8f, 0.04f);
-                Put(2f, W * 0.5f, 4.98f, W * 0.5f - 0.75f, 1.22f, new Vector3(gauge, hot, shot), Plasma[s == 2 && v == 0 ? 3 : v]);
+                Put(2f, W * 0.5f, 4.98f, W * 0.5f - 0.75f, 1.22f, new Vector3(gauge, hot, shot), Plasma[s == 5 ? 4 : s == 2 && v == 0 ? 3 : v]);
                 bool ready = abil >= 1f;
                 Key(2f, Inp.Name(K.E).ToUpper(), abil, abilF); Say(3.85f, 8.55f, weapons.AbilityName.ToUpper(), 2.05f, ready ? CreamL : DimL, 0f, ready ? 0.9f : 0.35f);
                 float cx = W - 1f, c0 = chain == null ? 1f : chain.Busy(0) ? 0f : chain.Charge(0), c1 = chain == null ? 1f : chain.Busy(1) ? 0f : chain.Charge(1), cw = Wide("ЦЕПЬ", 2.05f), xc = cx - 5.55f - cw, best = Mathf.Max(c0, c1);
@@ -389,7 +389,7 @@ namespace Imago
             GUI.color = old;
         }
 
-        static Rect Icon(int s, int v) { return new Rect(s / 5f, 1f - (v + 1) / 3f, 0.2f, 1f / 3f); }
+        static Rect Icon(int s, int v) { return new Rect(s / 6f, 1f - (v + 1) / 3f, 1f / 6f, 1f / 3f); }
 
         // ---------------------------------------------------------------- колесо оружия
         void Wheel(float w, float h, float k)
@@ -398,12 +398,12 @@ namespace Imago
             if (wheelOff == null || wheelOn == null) return;
             float R = 236f * k, cx = w * 0.5f, cy = (74f * k + h) * 0.5f, box = R * 176f / 170f;
             int pick = weapons.WheelPick;
-            for (int i = 0; i < 5; i++) Ink.Pic(i == pick ? wheelOn : wheelOff, new Rect(cx - box, cy - box, box * 2f, box * 2f), new Rect(0f, 0f, 1f, 1f), 1f, i * 72f, cx, cy);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < HeroGuns.Slots; i++) Ink.Pic(i == pick ? wheelOn : wheelOff, new Rect(cx - box, cy - box, box * 2f, box * 2f), new Rect(0f, 0f, 1f, 1f), 1f, i * 60f, cx, cy);
+            for (int i = 0; i < HeroGuns.Slots; i++)
             {
-                float a = i * 72f * Mathf.Deg2Rad, x = cx + Mathf.Sin(a) * R * 0.685f, y = cy - Mathf.Cos(a) * R * 0.685f, pw = R * 0.60f;
+                float a = i * 60f * Mathf.Deg2Rad, x = cx + Mathf.Sin(a) * R * 0.685f, y = cy - Mathf.Cos(a) * R * 0.685f, pw = R * 0.60f, pz = i == 5 ? 1.22f : 1f;                // винтовка длинная: картинку крупнее
                 bool on = i == pick;
-                Ink.Pic(icons, new Rect(x - pw * 0.5f, y - pw * 0.25f - 13f * k, pw, pw * 0.5f), Icon(i, weapons.kinds[i]), on ? 1f : 0.86f);
+                Ink.Pic(icons, new Rect(x - pw * 0.5f * pz, y - pw * 0.25f * pz - 13f * k, pw * pz, pw * 0.5f * pz), Icon(i, weapons.kinds[i]), on ? 1f : 0.86f);
                 Label(x - 90f * k, y + pw * 0.25f - 14f * k, 180f * k, (i + 1) + "  " + Lang.T(HeroGuns.ShortNames[i, weapons.kinds[i]]), 17f * k, on ? Color.white : Soft, TextAnchor.UpperCenter);
                 if (i == weapons.slot) Fill(x - 40f * k, y + pw * 0.25f + 9f * k, 80f * k, 2f * k, Gold);
             }

@@ -19,6 +19,8 @@ namespace Imago
         public Transform cam;
         public float sensitivity = 2f;
         public float fieldOfView = 90f;
+        /// <summary>Приближение прицела 0…1 (тишина винтовки): уже обзор и медленнее взгляд.</summary>
+        [HideInInspector] public float zoom;
         public float flySpeed = 22f;
 
         // числа ULTRAKILL в метрах IMAGO; «вики» — из ULTRAKILL Wiki, «оценка» — подобрано по описанию
@@ -771,7 +773,7 @@ namespace Imago
             if (Cursor.lockState != CursorLockMode.Locked && Inp.MouseDown(0)) Lock(true);
             if (Cursor.lockState == CursorLockMode.Locked && !HeroGuns.Wheel)         // открыто колесо оружия — палец выбирает, а не смотрит
             {
-                Vector2 md = Inp.MouseDelta() * sensitivity;
+                Vector2 md = Inp.MouseDelta() * (sensitivity * (1f - 0.42f * zoom));
                 yaw += md.x;
                 pitch = Mathf.Clamp(pitch - md.y, -85f, 85f);
             }
@@ -866,7 +868,7 @@ namespace Imago
                 cam.localPosition = new Vector3(0f, (fly ? Eye : eyeOff + stepLag) - dip, 0f);
                 cam.localRotation = Quaternion.Euler(pitch, 0f, roll);
             }
-            if (camComp != null && fov > 1f) camComp.fieldOfView = fov;
+            if (camComp != null && fov > 1f) camComp.fieldOfView = zoom > 0.002f ? 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) * (1f - 0.42f * zoom)) : fov;
         }
     }
 }

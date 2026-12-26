@@ -10,7 +10,7 @@ namespace Imago
     /// </summary>
     public class Casings : MonoBehaviour
     {
-        public enum Kind { Shell, Brass, Big, Cup, Cell, Hull, Small }
+        public enum Kind { Shell, Brass, Big, Cup, Cell, Hull, Small, Rifle }
         // model — номер модели, L — длина, r — радиус (м), e — упругость, v — громкость, w — кувырок (рад/с), cool — как быстро остывает
         class Def { public int model; public float s = 1f, L, r, e, v, w, cool; public string snd; }
         static readonly Def[] Defs =
@@ -22,6 +22,7 @@ namespace Imago
             new Def { model = 3, L = 0.190f, r = 0.0370f, e = 0.32f, snd = "cellcase", v = 1.0f, w = 7f, cool = 0.7f },              // пустая батарея плазменной пушки
             new Def { model = 5, L = 0.96f, r = 0.33f, e = 0.28f, snd = "barrelhit", v = 1.0f, w = 4f, cool = 0.35f },               // корпус взорванной бочки
             new Def { model = 4, L = 0.044f, r = 0.0100f, e = 0.45f, snd = "brass", v = 0.4f, w = 22f, cool = 1.6f },                // ячейка пистолета
+            new Def { model = 1, s = 1.9f, L = 0.152f, r = 0.0224f, e = 0.44f, snd = "brassbig", v = 0.9f, w = 14f, cool = 1.1f },   // гильза винтовки
         };
         static readonly string[] Models = { "gilza1", "gilza2", "gilza3", "gilza4", "gilza5", "bochka2" };
         const float Gr = 14.5f;

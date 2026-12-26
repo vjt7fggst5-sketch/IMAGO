@@ -6,7 +6,7 @@ using Random = UnityEngine.Random;
 namespace Imago
 {
     /// <summary>
-    /// Оружие героя: 5 слотов по 3 вида. 1–5 — выбрать слот, та же цифра ещё раз — следующий вид, X — прошлое.
+    /// Оружие героя: 5 слотов по 3 вида и снайперская винтовка (слот 6, вид один). 1–6 — выбрать слот, та же цифра ещё раз — следующий вид, X — прошлое.
     /// Огонь — левая кнопка, нажатие тачпада или F (держать). Способность — держать E и нажать огонь (отпустил E — отмена); правая кнопка мыши — держал и отпустил.
     /// Шкала: 20 = выстрел револьвера ULTRAKILL. Обычный огонь держим в 40–85 урона в секунду, большой удар — раз в 8–16 с.
     /// Все числа — в таблице ниже. Построчно повторяет js/game/weapons.js из приложения.
@@ -45,25 +45,33 @@ namespace Imago
         const float SunD = 200f, SunB = 150f, SunR = 6f, SunV = 36f, SunCd = 9f, LanceD = 250f, LanceCd = 10f, LanceSlow = 2.2f;      // СОЛНЦЕ, КОПЬЁ
         const float NovaMin = 120f, NovaMax = 400f, NovaR0 = 3f, NovaR1 = 8f, NovaFull = 2.2f, NovaCd = 10f, WellT = 2.8f, WellD = 200f, WellR = 9f;   // СВЕРХНОВАЯ
 
-        /// <summary>Цвет плазмы по видам: голубая, янтарная, пурпурная.</summary>
-        public static readonly EnergyPal[] Tint = { new EnergyPal(0.80f, 0.97f, 1f, 0.12f, 0.62f, 1f), new EnergyPal(1f, 0.95f, 0.72f, 1f, 0.50f, 0.08f), new EnergyPal(1f, 0.84f, 1f, 0.78f, 0.14f, 0.95f) };
-        public static readonly string[] SlotNames = { "ПИСТОЛЕТ", "ДРОБОВИК", "ПУЛЕМЁТЫ", "ДИСКОМЁТ", "ПЛАЗМА" };
-        public static readonly string[,] KindNames = { { "СОКОЛ", "ИГЛА", "РАЗРЯД" }, { "ЗАЛП", "МЕТКА", "СЕРДЕЧНИК" }, { "ШКВАЛ", "ЖЕРНОВА", "РОЙ" }, { "ПИЛА", "РИКОШЕТ", "МЕЛЬНИЦА" }, { "СОЛНЦЕ", "КОПЬЁ", "СВЕРХНОВАЯ" } };
-        public static readonly string[,] AbilityNames = { { "ВЕЕР", "ПОДРЫВ", "ОГЛУШЕНИЕ" }, { "ТРИ ЗАЛПА", "МЕТКА", "ПУЛЯ" }, { "СБРОС ЖАРА", "УПОР", "ЗАХВАТ" }, { "ОТЗЫВ", "ВЕЕР", "ЗАТЯНУТЬ" }, { "ПОДРЫВ", "ПРИЦЕЛ", "КОЛОДЕЦ" } };
+        // ПРИГОВОР: в голову — во сколько раз сильнее (Пастырь — отдельно); тишина длится QuietT настоящих секунд, время медленнее в QuietSlow, между тремя выстрелами QuietGap
+        const float SnipeD = 200f, SnipeCd = 3f, SnipeHead = 2.5f, SnipeBoss = 1f, QuietT = 6f, QuietSlow = 0.25f, QuietGap = 0.45f, QuietCd = 18f; const int QuietN = 3;
+
+        /// <summary>Цвет плазмы по видам: голубая, янтарная, пурпурная; зелёная — у винтовки.</summary>
+        public static readonly EnergyPal[] Tint = { new EnergyPal(0.80f, 0.97f, 1f, 0.12f, 0.62f, 1f), new EnergyPal(1f, 0.95f, 0.72f, 1f, 0.50f, 0.08f), new EnergyPal(1f, 0.84f, 1f, 0.78f, 0.14f, 0.95f), new EnergyPal(0.86f, 1f, 0.90f, 0.05f, 0.92f, 0.40f) };
+        public static readonly string[] SlotNames = { "ПИСТОЛЕТ", "ДРОБОВИК", "ПУЛЕМЁТЫ", "ДИСКОМЁТ", "ПЛАЗМА", "СНАЙПЕРКА" };
+        /// <summary>Сколько слотов и сколько видов в слоте: у винтовки вид один.</summary>
+        public const int Slots = 6;
+        public static int Kinds(int s) { return s == 5 ? 1 : 3; }
+        /// <summary>Какой цвет у оружия: kind — номер (слот × 3 + вид); у винтовки свой, зелёный.</summary>
+        public static int TintOf(int kind) { return kind > 14 ? 3 : kind % 3; }
+        public static readonly string[,] KindNames = { { "СОКОЛ", "ИГЛА", "РАЗРЯД" }, { "ЗАЛП", "МЕТКА", "СЕРДЕЧНИК" }, { "ШКВАЛ", "ЖЕРНОВА", "РОЙ" }, { "ПИЛА", "РИКОШЕТ", "МЕЛЬНИЦА" }, { "СОЛНЦЕ", "КОПЬЁ", "СВЕРХНОВАЯ" }, { "ПРИГОВОР", "", "" } };
+        public static readonly string[,] AbilityNames = { { "ВЕЕР", "ПОДРЫВ", "ОГЛУШЕНИЕ" }, { "ТРИ ЗАЛПА", "МЕТКА", "ПУЛЯ" }, { "СБРОС ЖАРА", "УПОР", "ЗАХВАТ" }, { "ОТЗЫВ", "ВЕЕР", "ЗАТЯНУТЬ" }, { "ПОДРЫВ", "ПРИЦЕЛ", "КОЛОДЕЦ" }, { "ТИШИНА", "", "" } };
         /// <summary>Что это такое простыми словами; одним словом — для колеса и табло; что делают огонь и способность.</summary>
-        public static readonly string[,] TypeNames = { { "Пистолет", "Игломёт", "Электропистолет" }, { "Дробовик", "Дробовик с меткой", "Дробовик с тяжёлой пулей" }, { "Пулемёт", "Тяжёлый пулемёт", "Ракетница" }, { "Дискомёт", "Дискомёт с отскоком", "Большая пила" }, { "Плазменная пушка", "Снайперский луч", "Плазма с зарядкой" } };
-        public static readonly string[,] ShortNames = { { "ПИСТОЛЕТ", "ИГЛОМЁТ", "ЭЛЕКТРО" }, { "ДРОБОВИК", "ДРОБОВИК", "ДРОБОВИК" }, { "ПУЛЕМЁТ", "ПУЛЕМЁТ", "РАКЕТНИЦА" }, { "ДИСКОМЁТ", "ДИСКОМЁТ", "ПИЛА" }, { "ПЛАЗМА", "СНАЙПЕРКА", "ПЛАЗМА" } };
-        public static readonly string[,] FireText = { { "Точный выстрел. В голову — вдвое больше.", "Быстрые иглы, застревают во враге.", "Молния, перескакивает на соседей." }, { "Двадцать дробин веером. Вблизи сносит всех перед тобой.", "Восемнадцать дробин в упор.", "Четырнадцать крупных дробин в упор." }, { "Ливень пуль, пока не перегреется.", "Стреляет реже, пули идут насквозь.", "Очередь маленьких ракет, доворачивают сами." }, { "Диск застревает во враге и пилит.", "Диск скачет от стен и бьёт всё сильнее.", "Диск встаёт в пол или стену и режет всех рядом." }, { "Шар с большим взрывом.", "Луч сквозь всех на любую дальность.", "Держи огонь: чем дольше, тем больше взрыв." } };
-        public static readonly string[,] AbilityText = { { "Пять пуль сами летят в головы.", "Взорвать все иглы разом.", "Оглушить врага и сорвать его удар." }, { "Три залпа подряд.", "Повесить метку: следующий залп попадёт в неё откуда угодно.", "Копить одну пулю сквозь всех. Передержишь — рванёт в руках." }, { "Выпустить весь жар волной перед собой.", "Встать на три секунды и бить вдвое чаще.", "Навести до восьми ракет и пустить разом." }, { "Вернуть все диски: режут по пути назад.", "Пять дисков сразу.", "Затянуть врагов в диск." }, { "Взорвать шар прямо в полёте.", "Прицел: время замедляется.", "Дыра стягивает врагов и взрывается." } };
-        static readonly float[,] CdMax = { { FalconCd, NeedleCd, SparkCd }, { VolleyCd, MarkCd, CoreCd }, { 1f, 1f, 1f }, { 0.5f, 0.5f, 1f }, { SunCd, LanceCd, NovaCd } };
-        static readonly float[,] AltMax = { { 8f, 4f, 8f }, { 9f, 8f, 6f }, { 8f, 12f, 10f }, { 6f, 7f, 9f }, { 1f, 1f, 10f } };
+        public static readonly string[,] TypeNames = { { "Пистолет", "Игломёт", "Электропистолет" }, { "Дробовик", "Дробовик с меткой", "Дробовик с тяжёлой пулей" }, { "Пулемёт", "Тяжёлый пулемёт", "Ракетница" }, { "Дискомёт", "Дискомёт с отскоком", "Большая пила" }, { "Плазменная пушка", "Пробивной луч", "Плазма с зарядкой" }, { "Снайперская винтовка", "", "" } };
+        public static readonly string[,] ShortNames = { { "ПИСТОЛЕТ", "ИГЛОМЁТ", "ЭЛЕКТРО" }, { "ДРОБОВИК", "ДРОБОВИК", "ДРОБОВИК" }, { "ПУЛЕМЁТ", "ПУЛЕМЁТ", "РАКЕТНИЦА" }, { "ДИСКОМЁТ", "ДИСКОМЁТ", "ПИЛА" }, { "ПЛАЗМА", "ЛУЧ", "ПЛАЗМА" }, { "СНАЙПЕРКА", "", "" } };
+        public static readonly string[,] FireText = { { "Точный выстрел. В голову — вдвое больше.", "Быстрые иглы, застревают во враге.", "Молния, перескакивает на соседей." }, { "Двадцать дробин веером. Вблизи сносит всех перед тобой.", "Восемнадцать дробин в упор.", "Четырнадцать крупных дробин в упор." }, { "Ливень пуль, пока не перегреется.", "Стреляет реже, пули идут насквозь.", "Очередь маленьких ракет, доворачивают сами." }, { "Диск застревает во враге и пилит.", "Диск скачет от стен и бьёт всё сильнее.", "Диск встаёт в пол или стену и режет всех рядом." }, { "Шар с большим взрывом.", "Луч сквозь всех на любую дальность.", "Держи огонь: чем дольше, тем больше взрыв." }, { "Пуля летит дальше сквозь каждого, кого убила. В голову урон огромный.", "", "" } };
+        public static readonly string[,] AbilityText = { { "Пять пуль сами летят в головы.", "Взорвать все иглы разом.", "Оглушить врага и сорвать его удар." }, { "Три залпа подряд.", "Повесить метку: следующий залп попадёт в неё откуда угодно.", "Копить одну пулю сквозь всех. Передержишь — рванёт в руках." }, { "Выпустить весь жар волной перед собой.", "Встать на три секунды и бить вдвое чаще.", "Навести до восьми ракет и пустить разом." }, { "Вернуть все диски: режут по пути назад.", "Пять дисков сразу.", "Затянуть врагов в диск." }, { "Взорвать шар прямо в полёте.", "Прицел: время замедляется.", "Дыра стягивает врагов и взрывается." }, { "Шесть секунд время почти стоит, и у тебя три выстрела подряд.", "", "" } };
+        static readonly float[,] CdMax = { { FalconCd, NeedleCd, SparkCd }, { VolleyCd, MarkCd, CoreCd }, { 1f, 1f, 1f }, { 0.5f, 0.5f, 1f }, { SunCd, LanceCd, NovaCd }, { SnipeCd, 1f, 1f } };
+        static readonly float[,] AltMax = { { 8f, 4f, 8f }, { 9f, 8f, 6f }, { 8f, 12f, 10f }, { 6f, 7f, 9f }, { 1f, 1f, 10f }, { QuietCd, 1f, 1f } };
 
         // ================================================================ состояние
         public Transform cam;
         [Tooltip("Насколько легче попасть (м): лучи оружия чуть толще.")] public float assist = 0.07f;
-        /// <summary>Слот 0–4 и вид в каждом слоте.</summary>
+        /// <summary>Слот 0–5 и вид в каждом слоте.</summary>
         public int slot = 2;
-        public readonly int[] kinds = new int[5];
+        public readonly int[] kinds = new int[Slots];
 
         enum Bk { Fan, Swarm, Lock, Sun, Nova }
         class Bolt { public Bk kind; public Vector3 p, v; public float t, life, seed, k = 1f, d, R, delay; public Enemy e, weakOn; public EnergyPal c; public bool dead; public int side; }
@@ -84,11 +92,14 @@ namespace Imago
         readonly List<Enemy> locks = new List<Enemy>();
         readonly List<Stunned> stunned = new List<Stunned>();
         Enemy markE; Pin markAt; Vector3 markDir;
-        readonly float[,] cds = new float[5, 3], alt = new float[5, 3];
+        readonly float[,] cds = new float[Slots, 3], alt = new float[Slots, 3];
         readonly float[] heat = new float[3];
         int prev, burst, overKind, shots;
         float swap = 1f, want, charge, over, spinV, spin, coolW, acc, brace, burstT, lockT, vent, flash, msgT;
         bool altLock, whirOn, firing, aiming;
+        // тишина винтовки: идёт ли, сколько прошло и сколько выстрелов осталось
+        bool quiet; int quietN; float quietT, quietGap, quietHeld, quietEnd, quietLook;
+        readonly List<Enemy> quietAt = new List<Enemy>();
         HeroMotor motor; HeroChain chain; HeroView view; HeroGunView gv;
         static float markT, markKillT; static int markK; const float MarkTime = 0.28f;
 
@@ -103,9 +114,12 @@ namespace Imago
         public float Heat(int v) { return heat[v]; }
         public bool MarkReady { get { return markE == null && alt[1, 1] <= 0f; } }
         public float DiscCd { get { return cds[3, kinds[3]]; } }
-        /// <summary>Замедлить время: прицел Копья.</summary>
-        public bool Slow { get { return aiming; } }
-        public EnergyPal Pal { get { return slot == 2 && kinds[2] == 0 ? EnergyPal.Ember : Tint[kinds[slot]]; } }
+        /// <summary>Замедлить время: прицел Копья или тишина винтовки; SlowTo — во сколько.</summary>
+        public bool Slow { get { return aiming || quiet; } }
+        public float SlowTo { get { return quiet ? QuietSlow : 0.28f; } }
+        /// <summary>Идёт тишина винтовки.</summary>
+        public bool Quiet { get { return quiet; } }
+        public EnergyPal Pal { get { return slot == 2 && kinds[2] == 0 ? EnergyPal.Ember : Tint[TintOf(Kind)]; } }
         public string Title { get { return KindNames[slot, kinds[slot]]; } }
         public string AbilityName { get { return AbilityNames[slot, kinds[slot]]; } }
         public bool GaugeAlarm { get { return slot == 2 ? over > 0f || heat[kinds[2]] > 0.8f : charge > 1f; } }
@@ -117,6 +131,7 @@ namespace Imago
                 int s = slot, v = kinds[s];
                 if (s == 2) return heat[v];
                 if (charge > 0f) return Mathf.Min(1f, charge);
+                if (quiet) return quietN / (float)QuietN;
                 return 1f - Mathf.Clamp01(cds[s, v] / CdMax[s, v]);
             }
         }
@@ -127,6 +142,7 @@ namespace Imago
             get
             {
                 int s = slot, v = kinds[s];
+                if (quiet) return 0.99f * Mathf.Clamp01(1f - quietT / QuietT);
                 if (alt[s, v] > 0f) return 1f - Mathf.Clamp01(alt[s, v] / AltMax[s, v]);
                 if (s == 0 && v == 1) return needles.Count > 0 ? 1f : 0f;
                 if (s == 2 && v == 0) return Mathf.Clamp01(heat[0] / VentMin);
@@ -147,13 +163,14 @@ namespace Imago
             motor = GetComponent<HeroMotor>(); chain = GetComponent<HeroChain>(); view = GetComponent<HeroView>(); gv = GetComponent<HeroGunView>();
             if (cam == null && Camera.main != null) cam = Camera.main.transform;
             Snd.Build();
-            for (int i = 0; i < 5; i++) kinds[i] = Mathf.Clamp(PlayerPrefs.GetInt("imago_gun" + i, 0), 0, 2);
+            for (int i = 0; i < Slots; i++) kinds[i] = Mathf.Clamp(PlayerPrefs.GetInt("imago_gun" + i, 0), 0, Kinds(i) - 1);
             Energy.Attach(this, Draw);
         }
 
         public void Select(int s)
         {
-            if (s < 0 || s > 4 || s == slot) return;                       // вид выбирают до боя (P), в бою — только слот
+            if (s < 0 || s >= Slots || s == slot) return;                  // вид выбирают до боя (P), в бою — только слот
+            EndQuiet();
             prev = slot; slot = s;
             swap = 0f; charge = 0f; locks.Clear(); brace = 0f; burst = 0; firing = false; aiming = false;
             Snd.Play(s == 2 ? "swapgat" : "swap", 0.7f, Random.Range(0.95f, 1.05f));
@@ -178,9 +195,9 @@ namespace Imago
                 return;
             }
             if (!keys || Battle.Paused) { Wheel = false; return; }
-            for (int i = 0; i < 5; i++) if (Inp.Down((K)((int)K.N1 + i))) { Wheel = false; Select(i); return; }
+            for (int i = 0; i < Slots; i++) if (Inp.Down((K)((int)K.N1 + i))) { Wheel = false; Select(i); return; }
             wheelAt = Vector2.ClampMagnitude(wheelAt + Inp.MouseDelta(), 7f);
-            if (wheelAt.magnitude > 2.4f) WheelPick = ((Mathf.RoundToInt(Mathf.Atan2(wheelAt.x, wheelAt.y) / (Mathf.PI * 2f / 5f)) % 5) + 5) % 5;
+            if (wheelAt.magnitude > 2.4f) WheelPick = ((Mathf.RoundToInt(Mathf.Atan2(wheelAt.x, wheelAt.y) / (Mathf.PI * 2f / Slots)) % Slots) + Slots) % Slots;
             if (!Inp.Held(K.Tab)) { Wheel = false; Select(WheelPick); }
         }
 
@@ -188,7 +205,7 @@ namespace Imago
         public void ResetAll()
         {
             Array.Clear(cds, 0, cds.Length); Array.Clear(alt, 0, alt.Length); Array.Clear(heat, 0, 3);
-            charge = 0f; over = 0f; spinV = 0f; brace = 0f; burst = 0; markE = null;
+            charge = 0f; over = 0f; spinV = 0f; brace = 0f; burst = 0; markE = null; quiet = false; quietAt.Clear();
             discs.Clear(); bolts.Clear(); wells.Clear(); needles.Clear(); locks.Clear(); stunned.Clear();
         }
 
@@ -1045,6 +1062,77 @@ namespace Imago
             aiming = false;
         }
 
+        // винтовка: пуля летит дальше сквозь каждого, кого убила, и останавливается в первом, кто устоял
+        void Snipe()
+        {
+            Vector3 o = Eye, d = Aim, a = From(0);
+            EnergyPal c = Tint[3];
+            HeroAim.Mark w;
+            bool wall = HeroAim.World(o, d, 400f, out w), stop = false, head = false;
+            Vector3 end = wall ? w.p : o + d * 260f, n = wall ? w.n : Vector3.up;
+            float s = Rnd();
+            var hits = new List<HeroAim.Mark>(HeroAim.Enemies(o, d, wall ? w.t : 400f, assist * (quiet ? 0.8f : 0.5f)));
+            foreach (var h in hits)
+            {
+                if (h.shot != null) { h.shot.TakeHit(new Hit { amount = 999f, point = h.p, dir = d, kind = HitKind.Heavy }, 1f, false); continue; }
+                Enemy e = h.enemy;
+                if (e == null || e.dead) continue;
+                Vector3 p = h.p;
+                float size = Mathf.Min(1.25f, 0.45f + e.height * 0.16f);
+                e.TakeHit(new Hit { amount = SnipeD * Mul, point = p, dir = d, kind = HitKind.Heavy, precise = true, heal = 0.08f, box = h.box }, h.weak ? (e.boss ? SnipeBoss : SnipeHead) : 1f, h.weak);
+                if (h.weak) { head = true; Energy.Play(EnergyFx.PierceT, (b, t) => EnergyFx.Pierce(b, p, d, t, size, c, s)); }
+                if (!e.dead) { end = p; stop = true; break; }
+            }
+            City.Pass(end, d, Mathf.Min((end - o).magnitude, 160f), 200f);
+            if (wall && !stop)
+            {
+                if (w.box == null) City.Impact(end, n, SnipeD, true, d); else w.box.owner.TakeHit(new Hit { amount = SnipeD, point = end, dir = d, kind = HitKind.Heavy, box = w.box }, 1f, false);
+                Energy.Play(EnergyFx.HitT, (b, t) => EnergyFx.HitWall(b, end, n, t, c, 2.6f, s));
+                Gore.Mark(end, n, 0.42f, Gore.Spot.Soot);
+                for (int i = 0; i < 5; i++) Gore.Throw(end + n * 0.12f, n * Random.Range(2f, 6f) + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 4f), Random.Range(-2f, 2f)), Random.Range(0.04f, 0.10f), Gore.Bit.Stone);
+                Gore.Puff(end, 0.3f, 1.5f, new Color(0.5f, 0.46f, 0.42f, 0.5f), 0.7f, n * 1.6f);
+            }
+            Kick(quiet ? 0.75f : 1.15f, 0.28f); Sfx1("snipe", 1.1f);
+            if (head) Snd.At("snipehead", end, 1f, Random.Range(0.96f, 1.04f));
+            MuzzleFx(0, quiet ? 0.5f : 1.05f, c); SmokeOut(0, 1.4f, quiet ? 1 : 2);
+            Vector3 r = cam.right;
+            Energy.Play(0.26f, (b, t) =>                                  // струи из прорезей дула
+            {
+                Vector3 p = Muzzle(0) - Aim * 0.06f;
+                for (int q = -1; q <= 1; q += 2) EnergyFx.Sparks(b, p, (Aim + r * (q * 1.6f)).normalized, t, 0.24f, s + q * 7f, 9, 13f, c, 0.30f, 4f, 0.014f);
+            });
+            Energy.Play(EnergyFx.RailT, (b, t) => EnergyFx.Rail(b, a, end, t, s, c));
+            if (motor != null && !motor.Grounded) Knock(-d * 2.2f);
+        }
+
+        // тишина: у крупных врагов на виду подсвечена голова
+        void Heads(EnergyBatch b, float time)
+        {
+            Vector3 o = Eye;
+            float k = Mathf.SmoothStep(0f, 1f, quietT / 0.35f);
+            EnergyPal c = Tint[3];
+            if ((quietLook -= Time.unscaledDeltaTime) <= 0f)
+            {
+                quietLook = 0.12f; quietAt.Clear();
+                foreach (var e in Enemy.All)
+                {
+                    if (e == null || e.dead || e.Rising || e is PawnAI) continue;
+                    Vector3 v = e.Center - o;
+                    if (v.magnitude < 140f && Vector3.Dot(v.normalized, Aim) > 0.6f && Enemy.Clear(o, HeadOf(e))) quietAt.Add(e);
+                }
+            }
+            foreach (var e in quietAt)
+            {
+                if (e == null || e.dead) continue;
+                Vector3 p = HeadOf(e);
+                float z = Mathf.Max(e.transform.lossyScale.y * 0.62f, (p - o).magnitude * 0.030f);
+                b.dark = true;
+                b.Sprite(p, z * (1.9f - 0.7f * k), EnergyBatch.Ring, 0.42f, 0.2f, 1.1f * k, c.a, c.b, 0.5f, time * 0.6f);
+                b.Sprite(p, z * 0.22f, EnergyBatch.Glow, 0f, 0f, 1.2f * k, c.a, c.b);
+                b.dark = false;
+            }
+        }
+
         void Nova(float k)
         {
             Vector3 m = From(0), d = (AimAt(120f) - m).normalized;
@@ -1166,7 +1254,7 @@ namespace Imago
             if (Wheel) keys = false;                                     // пока выбираешь — не стреляешь
             if (keys)
             {
-                for (int i = 0; i < 5; i++) if (Inp.Down((K)((int)K.N1 + i))) Select(i);
+                for (int i = 0; i < Slots; i++) if (Inp.Down((K)((int)K.N1 + i))) Select(i);
                 if (Inp.Down(K.X) && prev != slot) Select(prev);
             }
             bool can = keys && swap >= 1f && !Enemy.Paused;
@@ -1178,12 +1266,13 @@ namespace Imago
             swap = Mathf.Min(1f, swap + dt / (s == 2 ? 0.32f : 0.22f));
             flash = Mathf.Max(0f, flash - dt * 14f); vent -= dt; want -= dt;
             if (firePress) want = 0.15f;                                 // нажал чуть раньше, чем готово, — выстрелит само
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < Slots; i++)
                 for (int j = 0; j < 3; j++)
                 {
                     if (cds[i, j] > 0f) cds[i, j] -= dt;
                     if (alt[i, j] > 0f && !(i == 1 && j == 1 && markE != null)) alt[i, j] -= dt;
                 }
+            if (quiet && !live) EndQuiet();
             if (markE != null && markE.dead) { markE = null; alt[1, 1] = Mathf.Min(alt[1, 1], 5f); }
             bool held = can && abil, fire = can && (fireHeld || want > 0f);
             aiming = false; locking = false;
@@ -1201,6 +1290,7 @@ namespace Imago
                     Shoot(fire, Saws[v].cd, dt, ShootDisc);
                     break;
                 case 4: Cannon(v, held, abil, can, rel, fire, fireHeld, firePress, altPress, dt); break;
+                case 5: Rifle(can, fire, fireHeld, altPress, dt); break;
             }
             if (s == 2) GatAbility(v, can, abil, rel, firePress, altPress, dt);
             GatTick(dt, fireHeld, can && s == 2);
@@ -1333,6 +1423,40 @@ namespace Imago
             }
         }
 
+        // винтовка: зажал — выстрел раз в три секунды; тишина — три выстрела подряд, счёт времени настоящий
+        void Rifle(bool can, bool fire, bool fireHeld, bool altPress, float dt)
+        {
+            if (!quiet)
+            {
+                if (altPress && can)
+                {
+                    if (alt[5, 0] > 0f) { Dry(); return; }
+                    quiet = true; quietT = 0f; quietN = QuietN; quietGap = 0.12f; quietHeld = 0f; quietEnd = 0f; quietLook = 0f; quietAt.Clear(); want = 0f;
+                    Sfx1("focusin");
+                }
+                else Shoot(fire, SnipeCd, dt, Snipe);
+                return;
+            }
+            float real = Mathf.Min(0.1f, Time.unscaledDeltaTime);
+            quietT += real; quietGap -= real; quietHeld = fireHeld ? quietHeld + real : 0f;
+            if (can && quietN > 0 && quietGap <= 0f && (want > 0f || quietHeld > 0.9f))
+            {
+                quietGap = QuietGap; quietHeld = 0f; quietN--; want = 0f;
+                Snipe();
+                if (quietN <= 0) quietEnd = 0.22f;
+            }
+            if (quietN <= 0 ? (quietEnd -= real) <= 0f : quietT >= QuietT || (altPress && quietT > 0.3f)) EndQuiet();
+        }
+
+        // тишина кончилась: третий выстрел, время вышло, сменил оружие или погиб
+        void EndQuiet()
+        {
+            if (!quiet) return;
+            quiet = false; quietAt.Clear();
+            alt[5, 0] = QuietCd; cds[5, 0] = quietN < QuietN ? SnipeCd : 0f;
+            Snd.Play("focusout", 0.8f, 1f);
+        }
+
         void GatAbility(int v, bool can, bool abil, bool rel, bool firePress, bool altPress, float dt)
         {
             if (v == 0) { if (altPress && can) { if (heat[0] >= VentMin && alt[2, 0] <= 0f) { Vent(); alt[2, 0] = VentCd; } else Dry(); } }
@@ -1372,6 +1496,7 @@ namespace Imago
         void Draw(EnergyBatch b, float time)
         {
             if (cam == null) return;
+            if (quiet) Heads(b, time);
             foreach (var q in bolts)
             {
                 if (q.delay > 0f || q.dead) continue;
@@ -1476,12 +1601,12 @@ namespace Imago
             if (count == null) count = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
             count.fontSize = Mathf.RoundToInt(13f * k);
             Color old = GUI.color;
-            GUI.color = Ink.Gui(CrossCol[kinds[slot]]); GUI.Label(new Rect(cx - 30f * k, cy + 34f * k, 60f * k, 16f * k), "×" + locks.Count, count);
+            GUI.color = Ink.Gui(CrossCol[TintOf(Kind)]); GUI.Label(new Rect(cx - 30f * k, cy + 34f * k, 60f * k, 16f * k), "×" + locks.Count, count);
             GUI.color = old;
         }
         GUIStyle count;
 
-        static readonly Color[] CrossCol = { new Color(0.498f, 0.890f, 1f, 1f), new Color(1f, 0.714f, 0.282f, 1f), new Color(0.933f, 0.482f, 1f, 1f) };
+        static readonly Color[] CrossCol = { new Color(0.498f, 0.890f, 1f, 1f), new Color(1f, 0.714f, 0.282f, 1f), new Color(0.933f, 0.482f, 1f, 1f), new Color(0.427f, 1f, 0.643f, 1f) };
         static readonly Color CrossW = new Color(1f, 0.98f, 0.957f, 0.92f), CrossRed = new Color(1f, 0.29f, 0.165f, 1f);
         const float PI = Mathf.PI;
 
@@ -1489,7 +1614,7 @@ namespace Imago
         {
             float k = Ink.K, x = Screen.width * 0.5f, y = Screen.height * 0.5f, e = spread, q = Gauge;
             int v = kinds[slot];
-            Color col = CrossCol[v];
+            Color col = CrossCol[TintOf(Kind)];
             switch (slot)
             {
                 case 0:                                                    // пистолет — крестик
@@ -1519,6 +1644,23 @@ namespace Imago
                         Ink.Line(x + Mathf.Cos(a) * r, y + Mathf.Sin(a) * r, x + Mathf.Cos(a + 0.22f) * (r + 5f * k), y + Mathf.Sin(a + 0.22f) * (r + 5f * k), 2f * k, CrossW);
                     }
                     Ink.Arc(x, y, r - k, 0f, 6.283f, 1.2f * k, new Color(1f, 0.98f, 0.957f, 0.55f));
+                    break;
+                }
+                case 5:                                                    // винтовка: тонкий крест, под ним патроны, в тишине кольцо — сколько времени осталось
+                {
+                    float r = (7f + e * 1.6f) * k, far = (quiet ? 34f : 25f) * k;
+                    for (int i = -1; i <= 1; i += 2) { Ink.Line(x + i * r, y, x + i * far, y, 1.4f * k, CrossW); Ink.Line(x + i * (far - 7f * k), y, x + i * far, y, 3.2f * k, CrossW); }
+                    Ink.Line(x, y + r, x, y + far, 1.4f * k, CrossW); Ink.Line(x, y + far - 7f * k, x, y + far, 3.2f * k, CrossW); Ink.Line(x, y - r, x, y - r - 5f * k, 1.4f * k, CrossW);
+                    int have = quiet ? quietN : q >= 1f ? 1 : 0, all = quiet ? QuietN : 1;
+                    for (int i = 0; i < all; i++)
+                    {
+                        float bx = x + (i - (all - 1) * 0.5f) * 10f * k, w = 2.6f * k;
+                        Color cc = i < have ? col : new Color(1f, 1f, 1f, 0.22f);
+                        Vector2 p0 = new Vector2(bx - w, y + 53f * k), p1 = new Vector2(bx + w, y + 53f * k), p2 = new Vector2(bx + w, y + 45f * k), p3 = new Vector2(bx - w, y + 45f * k);
+                        Ink.Tri(p0, p1, p2, cc); Ink.Tri(p0, p2, p3, cc); Ink.Tri(p3, p2, new Vector2(bx, y + 40.5f * k), cc);
+                    }
+                    if (quiet) Ink.Arc(x, y, 44f * k, -PI / 2f, -PI / 2f + 6.283f * Mathf.Clamp01(1f - quietT / QuietT), 2.6f * k, col);
+                    else if (q < 1f) Ink.Arc(x, y, 18f * k, -PI / 2f, -PI / 2f + 6.283f * Mathf.Clamp01(q), 2.2f * k, new Color(1f, 1f, 1f, 0.5f));
                     break;
                 }
                 default:                                                   // плазменная — дуги и реактор

@@ -105,7 +105,7 @@ namespace Imago
             if (!saw) HeroGuns.Marker(weak, hp <= 0f);
             Bleed(h, dmg, weak);
             var hh = Hero;
-            if (hh != null && (hh.Chest - h.point).magnitude < 4.5f) hh.Heal(dmg * (h.precise ? 0.25f : 0.12f));      // кровь вблизи лечит: держись ближе — живёшь дольше
+            if (hh != null && (hh.Chest - h.point).magnitude < 4.5f) hh.Heal(dmg * (h.heal > 0f ? h.heal : h.precise ? 0.25f : 0.12f));      // кровь вблизи лечит: держись ближе — живёшь дольше
             if (lively != null) lively.Hit(h.point, h.dir, Mathf.Clamp(dmg * (h.kind == HitKind.Heavy ? 0.6f : 0.35f), 2f, 22f) * (saw ? 0.35f : 1f));
             OnHurt(h, dmg, weak);
             if (limb != null && !spare && hp > 0f) Limbs.Damage(limb, h, dmg);

@@ -13,6 +13,8 @@ namespace Imago
         public HitKind kind;
         /// <summary>Точное оружие (пистолет): считает, куда попал — голова ×2, руки и ноги ×1,5, как револьвер в ULTRAKILL. Очереди и взрывы — везде одинаково.</summary>
         public bool precise;
+        /// <summary>Какая доля урона вблизи лечит героя; 0 — как обычно.</summary>
+        public float heal;
         /// <summary>В какое тело попал (рука, нога, голова); null — неизвестно.</summary>
         public Hitbox box;
         /// <summary>Дробь: сколько досталось каждой части. Не null — box не смотрим.</summary>

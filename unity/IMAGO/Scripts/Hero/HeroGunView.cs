@@ -14,8 +14,8 @@ namespace Imago
         class Wait { public float t; public Casings.Kind k; }
         class Item { public GunModel g; public Transform[] tr; public Material[] mat; public MeshRenderer[] mr; }
 
-        static readonly string[] Holds = { "grip", "long", null, "saw", "can" };
-        readonly Item[] items = new Item[15];
+        static readonly string[] Holds = { "grip", "long", null, "saw", "can", "long" };
+        readonly Item[] items = new Item[HeroGuns.Slots * 3];
         readonly GunModel.Drive D = new GunModel.Drive();
         readonly Vector4[] rows = new Vector4[GunModel.Parts * 3];
         readonly Mesh[] discMesh = new Mesh[3];
@@ -23,13 +23,14 @@ namespace Imago
         readonly List<Transform> discPool = new List<Transform>();
         readonly List<MeshRenderer> discR = new List<MeshRenderer>();
         readonly List<MeshFilter> discF = new List<MeshFilter>();
-        HeroGuns guns; HeroView view; Transform cam;
+        HeroGuns guns; HeroView view; HeroMotor motor; Transform cam;
         float kz, kr, ky, kyv, pumpT = 9f, time, saw;
-        bool built;
+        bool built, bolted = true;
+        float open;
         int fitted;
         readonly List<Wait> later = new List<Wait>();
         // откуда вылетают гильзы у ручного оружия, если модель не говорит сама: пистолет, дробовик, плазменная пушка
-        static readonly Vector3[] Ej = { new Vector3(-0.018f, 0.072f, 0.060f), new Vector3(0.040f, 0.128f, 0.120f), Vector3.zero, Vector3.zero, new Vector3(0.060f, 0.150f, 0.080f) };
+        static readonly Vector3[] Ej = { new Vector3(-0.018f, 0.072f, 0.060f), new Vector3(0.040f, 0.128f, 0.120f), Vector3.zero, Vector3.zero, new Vector3(0.060f, 0.150f, 0.080f), new Vector3(0.040f, 0.118f, 0.060f) };
         static readonly int PmId = Shader.PropertyToID("_Pm"), TId = Shader.PropertyToID("_T"), AbId = Shader.PropertyToID("_Ab"), GaId = Shader.PropertyToID("_Ga"), PwId = Shader.PropertyToID("_Pw"), FlId = Shader.PropertyToID("_Fl"), HotId = Shader.PropertyToID("_Hot"), ChgId = Shader.PropertyToID("_Chg"), FcId = Shader.PropertyToID("_Fc");
 
         void Start() { guns = GetComponent<HeroGuns>(); view = GetComponent<HeroView>(); cam = guns.cam; }
@@ -37,8 +38,8 @@ namespace Imago
         void Build()
         {
             built = true;
-            for (int s = 0; s < 5; s++)
-                for (int v = 0; v < 3; v++)
+            for (int s = 0; s < HeroGuns.Slots; s++)
+                for (int v = 0; v < HeroGuns.Kinds(s); v++)
                 {
                     GunModel g = GunModel.Get(GunModel.Names[s, v]);
                     if (g == null) continue;
@@ -50,7 +51,7 @@ namespace Imago
                         go.transform.SetParent(s == 2 ? view.GunBone(i) : view.RightHand, false);
                         if (s == 2) go.transform.localPosition = new Vector3(i == 0 ? -0.005f : 0.005f, 0.082f, 0.170f);
                         go.AddComponent<MeshFilter>().sharedMesh = g.mesh;
-                        it.tr[i] = go.transform; it.mat[i] = GunModel.Material(v, true, g);
+                        it.tr[i] = go.transform; it.mat[i] = GunModel.Material(HeroGuns.TintOf(s * 3 + v), true, g);
                         it.mr[i] = go.AddComponent<MeshRenderer>();
                         it.mr[i].sharedMaterial = it.mat[i]; it.mr[i].shadowCastingMode = ShadowCastingMode.Off; it.mr[i].receiveShadows = false; it.mr[i].enabled = false;
                     }
@@ -82,7 +83,7 @@ namespace Imago
             Vector2 q = it != null ? it.g.kick : new Vector2(0.012f, 1.2f);
             kz = Mathf.Min(0.12f, kz + q.x * k * 0.9f); kr = Mathf.Min(16f, kr + q.y * k * 0.8f); kyv += Random.Range(-30f, 30f) * k;
             if (guns == null) return;
-            if (guns.slot == 1) pumpT = 0f;
+            if (guns.slot == 1 || guns.slot == 5) { pumpT = 0f; bolted = false; }
             if (guns.slot == 0 && guns.kinds[0] == 0 && k > 0.5f) later.Add(new Wait { t = 0.03f, k = Casings.Kind.Small });
             if (guns.slot == 4 && k >= 1.4f) later.Add(new Wait { t = 0.62f, k = Casings.Kind.Cell });
         }
@@ -119,15 +120,15 @@ namespace Imago
         void Fit()
         {
             int want = 1;
-            for (int s = 0; s < 5; s++) want = want * 4 + guns.kinds[s];
+            for (int s = 0; s < HeroGuns.Slots; s++) want = want * 4 + guns.kinds[s];
             if (want == fitted) return;
             fitted = want;
             var need = new HashSet<string> { "bochka", "bochka2" };
-            for (int s = 0; s < 5; s++) { Item it = items[s * 3 + guns.kinds[s]]; if (it != null) need.Add(it.g.name); }
+            for (int s = 0; s < HeroGuns.Slots; s++) { Item it = items[s * 3 + guns.kinds[s]]; if (it != null) need.Add(it.g.name); }
             GunModel d = GunModel.Get("disc" + (guns.kinds[3] + 1));
             if (d != null) need.Add(d.name);
             GunModel.Keep(need);
-            for (int s = 0; s < 5; s++) { Item it = items[s * 3 + guns.kinds[s]]; if (it != null) it.g.Dress(it.mat); }
+            for (int s = 0; s < HeroGuns.Slots; s++) { Item it = items[s * 3 + guns.kinds[s]]; if (it != null) it.g.Dress(it.mat); }
             if (d != null) d.Dress(new[] { discMat[guns.kinds[3]] });
         }
 
@@ -139,6 +140,13 @@ namespace Imago
             Fit();
             float dt = Mathf.Min(0.05f, Time.deltaTime);
             int s = guns.slot, v = guns.kinds[s];
+            bool quiet = guns.Quiet;
+            if ((quiet || open > 0.02f) && !Battle.Paused) dt = Mathf.Max(dt, Mathf.Min(0.05f, Time.unscaledDeltaTime));       // в тишине руки и винтовка живут в настоящем времени
+            open += ((quiet ? 1f : 0f) - open) * Mathf.Min(1f, dt * (quiet ? 9f : 7f));
+            if (!quiet && open < 0.004f) open = 0f;
+            float zoom = Mathf.SmoothStep(0f, 1f, open);
+            if (motor == null) motor = GetComponent<HeroMotor>();
+            if (motor != null) motor.zoom = zoom;
             time += dt;
             kz += (0f - kz) * Mathf.Min(1f, dt * 11f); kr += (0f - kr) * Mathf.Min(1f, dt * 9f); kyv += (-ky * 240f - kyv * 20f) * dt; ky += kyv * dt;
             float ch = (s == 1 && v == 2) || s == 4 ? Mathf.Min(1f, guns.Charge) : 0f, sh = ch * ch * 0.0035f;       // заряд дрожит в руках
@@ -149,6 +157,12 @@ namespace Imago
             float before = pumpT;
             pumpT += dt;
             float pk = s == 1 ? Mathf.SmoothStep(0f, 1f, (pumpT - 0.22f) / 0.13f) * (1f - Mathf.SmoothStep(0f, 1f, (pumpT - 0.42f) / 0.16f)) : 0f;
+            if (s == 5)                                                   // затвор: в тишине быстрее
+            {
+                float t0 = quiet ? 0.08f : 0.55f;
+                pk = Mathf.SmoothStep(0f, 1f, (pumpT - t0) / 0.11f) * (1f - Mathf.SmoothStep(0f, 1f, (pumpT - t0 - (quiet ? 0.14f : 0.30f)) / 0.14f));
+                if (!bolted && pumpT > t0) { bolted = true; Snd.Play("bolt", 1.1f, quiet ? 1.12f : 1f); Spit(Casings.Kind.Rifle, 0); }
+            }
             if (s == 1 && pumpT > 0.22f && before <= 0.22f) { Snd.Play("pump", 1.25f, guns.kinds[1] == 2 ? 0.9f : 1f); later.Add(new Wait { t = 0.07f, k = Casings.Kind.Shell }); }
             for (int i = later.Count - 1; i >= 0; i--)
             {
@@ -159,7 +173,7 @@ namespace Imago
                 if (q.k != Casings.Kind.Shell || s == 1) Spit(q.k, 0);
             }
             view.pump = pk;
-            D.kick = Mathf.Clamp01(kz / 0.055f); D.pump = pk; D.charge = ch; D.time = time; D.ready = Mathf.Clamp01(guns.Gauge); D.spin = guns.Spin;
+            D.kick = Mathf.Clamp01(kz / 0.055f); D.pump = pk; D.charge = s == 5 ? zoom : ch; D.time = time; D.ready = Mathf.Clamp01(guns.Gauge); D.spin = guns.Spin;
             D.disc += ((guns.DiscCd < 0.16f ? 1f : 0f) - D.disc) * Mathf.Min(1f, dt * 26f);
             saw = Mathf.Repeat(saw + dt * (s == 3 ? 420f + (guns.Firing ? 900f : 0f) + 1500f * D.kick : 60f), 36000f);
             D.saw = saw; D.mark = guns.MarkReady ? 1f : 0f;

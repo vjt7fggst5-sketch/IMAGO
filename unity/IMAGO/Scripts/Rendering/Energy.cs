@@ -1382,6 +1382,71 @@ namespace Imago
             if (t < 0.5f) for (int i = 0; i < 5; i++) b.Bend(a + d * Mathf.Min(l, 1.5f + i * i * 1.4f), 1.6f + i * 0.7f, EnergyBatch.Heat, t / 0.5f, 0.16f, i * 0.2f);
         }
 
+        /// <summary>След винтовки: тонкая белая нить, вокруг зелёный свет, вдоль неё расходятся кольца сжатого воздуха, потом нить рвётся на искры; t 0…RailT.</summary>
+        public const float RailT = 0.95f;
+        public static void Rail(EnergyBatch b, Vector3 a, Vector3 to, float t, float seed, EnergyPal c)
+        {
+            if (t < 0f || t > RailT) return;
+            float l = (to - a).magnitude, k = t / RailT;
+            if (l < 0.3f) return;
+            Vector3 d = (to - a) / l, x, y;
+            EnergyBatch.Basis(d, out x, out y);
+            List<Vector3> L = Line(a, to, 12);
+            if (t < 0.14f) b.Ribbon(L, q => 0.13f * (1f - t / 0.14f), EnergyBatch.Beam, 0f, 0.2f, 3f, White, c.a);
+            if (t < 0.5f) b.Ribbon(L, q => 0.34f * P(1f - t / 0.5f, 0.8f), EnergyBatch.Beam, P(t / 0.5f, 1.5f) * 0.92f, Rnd(seed), 1.25f, c.a, c.b, 0.3f);
+            b.Ribbon(L, q => 0.80f * (1f - k), EnergyBatch.Bolt, 0.42f + 0.58f * k, Rnd(seed + 1f), 0.30f * (1f - k), c.b, c.b);
+            int n = Mathf.Min(48, Mathf.CeilToInt(l / 1.2f));
+            List<Vector3> H = New();
+            for (int i = 0; i <= n; i++)
+            {
+                float q = i / (float)n, w = 0.16f * Sm(t / 0.5f) * Mathf.Min(1f, q * l * 0.4f);
+                H.Add(a + d * (l * q) + x * (w * Sin(q * l * 1.9f + seed) + 0.5f * w * Sin(q * l * 4.3f + seed * 2f)) + y * (w * Cos(q * l * 1.6f + seed * 3f)));
+            }
+            b.Ribbon(H, q => 0.050f * (1f - k * k), EnergyBatch.Bolt, 0.10f + 0.88f * k, Rnd(seed + 3f), 1.35f, c.a, c.b);
+            for (int i = 0; i < 9; i++)                                   // кольца сжатого воздуха
+            {
+                float q = 1.1f + i * 1.5f + i * i * 0.62f, u = Cl((t - 0.012f * i) / (0.34f + 0.03f * i));
+                if (q > l || u <= 0f || u >= 1f) continue;
+                b.Decal(a + d * q, 0.10f + (0.75f + 0.05f * i) * P(u, 0.6f), EnergyBatch.Ring, 0.15f + 0.85f * u, i * 0.3f, 0.95f * (1f - u), c.a, c.b, 0.35f, d);
+            }
+            for (int i = 0; i < 34; i++)
+            {
+                float q = l * (i < 14 ? 0.22f : 1f) * Rnd(seed + i * 3.3f), u = Cl(t / (0.35f + 0.6f * Rnd(seed + i)));
+                if (u >= 1f) continue;
+                Vector3 o = Sph(seed + 4f, i);
+                b.Spark(a + d * q + o * (0.05f + 0.55f * u), (d + o * 0.5f).normalized, 0.30f * (1f - 0.6f * u), 0.012f, u, c, 1.2f);
+            }
+            if (t < 0.45f) for (int i = 0; i < 5; i++) b.Bend(a + d * Mathf.Min(l, 1.2f + i * i * 1.5f), 1.1f + i * 0.6f, EnergyBatch.Heat, t / 0.45f, 0.15f, i * 0.2f);
+        }
+
+        /// <summary>Пуля винтовки в голову: звезда на входе, кольцо поперёк полёта и конус осколков света навылет; d — куда летела.</summary>
+        public const float PierceT = 0.42f;
+        public static void Pierce(EnergyBatch b, Vector3 p, Vector3 d, float t, float size, EnergyPal c, float seed)
+        {
+            if (t < 0f || t > PierceT) return;
+            float k = t / PierceT;
+            Vector3 x, y;
+            EnergyBatch.Basis(d, out x, out y);
+            size *= Mathf.Clamp((p - b.cam).magnitude / 9f, 0.12f, 1f);      // вплотную вспышка маленькая: не слепит
+            if (t < 0.12f)
+            {
+                float u = t / 0.12f;
+                b.Sprite(p, (1.1f + 1.7f * u) * size, EnergyBatch.Flash, u, Rnd(seed), 1.3f, c.a, c.b, 0f, seed);
+                b.Streak(p, 2.6f * size * (1f - 0.4f * u), 0.10f * size, u, 1.3f, c);
+            }
+            b.Sprite(p, 1.3f * size, EnergyBatch.Glow, 0f, 0f, P(1f - k, 3f), c.a, c.b);
+            b.Decal(p, (0.20f + 0.85f * P(k, 0.5f)) * size, EnergyBatch.Ring, k, Rnd(seed + 1f), 1f - k, c.a, c.b, 0.45f, d);
+            b.Decal(p + d * (0.8f * size), (0.12f + 0.55f * P(k, 0.5f)) * size, EnergyBatch.Ring, k, Rnd(seed + 2f), 0.8f * (1f - k), c.a, c.b, 0.45f, d);
+            for (int i = 0; i < 26; i++)
+            {
+                float a = Rnd(seed + i * 2.1f) * Pi * 2f, r = 0.10f + 0.34f * Rnd(seed + i * 1.7f), v = (9f + 15f * Rnd(seed + i * 3.9f)) * size, u = Cl(t / (0.18f + 0.34f * Rnd(seed + i)));
+                if (u >= 1f) continue;
+                Vector3 q = (x * (Cos(a) * r) + y * (Sin(a) * r) + d).normalized;
+                b.Spark(p + q * (v * t * (1f - 0.45f * u)), q, 0.55f * (1f - u) * size, 0.018f * size, u, c, 1.3f);
+            }
+            if (t < 0.3f) b.Bend(p + d * 0.4f, 2.2f * size, EnergyBatch.Wave, t / 0.3f, 0.22f);
+        }
+
         /// <summary>Колодец: чёрная дыра. Диск вокруг неё, загнутый свет, всё падает внутрь. k — раскрылся ли, R — откуда тянет.</summary>
         public static void Well(EnergyBatch b, Vector3 p, float t, float k, float R, float seed, EnergyPal c)
         {

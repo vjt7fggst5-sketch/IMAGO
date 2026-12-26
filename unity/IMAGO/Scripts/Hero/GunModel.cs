@@ -36,8 +36,8 @@ namespace Imago
         static Dictionary<string, GunModel> all;
         static Texture2D det, dec;
 
-        /// <summary>По слотам: пистолет, дробовик, миниганы, дисковая, плазменная — по три вида.</summary>
-        public static readonly string[,] Names = { { "sokol", "igla", "razryad" }, { "zalp", "metka", "serdechnik" }, { "shkval", "zhernova", "roy" }, { "pila", "rikoshet", "melnica" }, { "solnce", "kopyo", "sverhnovaya" } };
+        /// <summary>По слотам: пистолет, дробовик, миниганы, дисковая, плазменная — по три вида; винтовка — один.</summary>
+        public static readonly string[,] Names = { { "sokol", "igla", "razryad" }, { "zalp", "metka", "serdechnik" }, { "shkval", "zhernova", "roy" }, { "pila", "rikoshet", "melnica" }, { "solnce", "kopyo", "sverhnovaya" }, { "prigovor", "", "" } };
 
         public static GunModel Get(string id)
         {
@@ -136,7 +136,7 @@ namespace Imago
             return t;
         }
 
-        /// <summary>Материал: tint — вид (0 голубая плазма, 1 янтарная, 2 пурпурная), g — чья модель.</summary>
+        /// <summary>Материал: tint — цвет (0 голубая плазма, 1 янтарная, 2 пурпурная, 3 зелёная), g — чья модель.</summary>
         public static Material Material(int tint, bool firstPerson, GunModel g = null)
         {
             if (det == null) det = Tex("Arsenal/gun_det");

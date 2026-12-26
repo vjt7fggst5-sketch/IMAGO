@@ -59,7 +59,7 @@ Ctrl правый	Right Ctrl
 Твоё оружие	Your weapons
 Лучший счёт	Best score
 Сменить	Change
-Выбери по одному в каждом ряду. В бою переключаешься между этими пятью.	Pick one in each row. In a fight you switch between these five.
+Выбери по одному в каждом ряду. В бою переключаешься между этими шестью.	Pick one in each row. In a fight you switch between these six.
 Способность	Ability
 Выбрано	Selected
 Нажми, чтобы взять	Press to take it
@@ -79,7 +79,7 @@ Ctrl правый	Right Ctrl
 Показывает в бою, сколько кадров в секунду и какой чёткости картинка	Shows frames per second and picture resolution during a fight
 Как было	Reset
 Вернуть «M5 Max · Идеал»	Back to “M5 Max · Ideal”
-Мышь: левая кнопка — огонь, правая — способность. 1–5 — оружие сразу.	Mouse: left button — fire, right button — ability. 1–5 — pick a weapon directly.
+Мышь: левая кнопка — огонь, правая — способность. 1–6 — оружие сразу.	Mouse: left button — fire, right button — ability. 1–5 — pick a weapon directly.
 Прыгать можно три раза подряд, у стены — ещё три.	You can jump three times in a row, and three more off a wall.
 В рывке ты неуязвим. Рывок и сразу прыжок — далёкий прыжок.	You are invulnerable while dashing. Dash and jump at once for a long jump.
 Удар вниз давит врагов. Прыжок сразу после него — высоко вверх.	The slam crushes enemies. Jump right after it to fly high.
@@ -426,7 +426,6 @@ IMAGO · Что нового	IMAGO · What's new
 Дискомёт с отскоком	Bouncing disc gun
 Большая пила	Big saw
 Плазменная пушка	Plasma cannon
-Снайперский луч	Sniper beam
 Плазма с зарядкой	Charged plasma
 ВЕЕР	FAN
 ПОДРЫВ	DETONATE
@@ -544,7 +543,7 @@ IMAGO · Что нового	IMAGO · What's new
 Шарики	Orbs
 Дальность	Range
 Арсенал	Arsenal
-Выбери по одному из каждого ряда. В бою будешь переключаться только между этими пятью.	Pick one from each row. In the fight you switch only between these five.
+Выбери по одному из каждого ряда. В бою будешь переключаться только между этими шестью.	Pick one from each row. In the fight you switch only between these six.
 Готово	Done
 Раз в неделю статуи выходят из рунных кругов. Перебил всех — придут другие, а за ними Пастырь. Кровь вблизи лечит, синие шарики тоже.	Once a week the statues step out of the rune circles. Kill them all and more will come, and after them the Shepherd. Blood up close heals you, and so do the blue orbs.
 Твоё оружие — нажми, чтобы сменить	Your weapons: tap to change
@@ -654,6 +653,14 @@ M5 Max · Идеал	M5 Max · Ideal
 MacBook Pro 14: красиво и ровно	MacBook Pro 14: beautiful and steady
 M5 Max · Предел	M5 Max · Ultra
 MacBook Pro 14: вообще всё на максимум	MacBook Pro 14: absolutely everything maxed
+Пробивной луч	Piercing beam
+ЛУЧ	BEAM
+Один точный выстрел раз в три секунды. Бей в голову.	One precise shot every three seconds. Aim for the head.
+ПРИГОВОР	VERDICT
+Снайперская винтовка	Sniper rifle
+ТИШИНА	SILENCE
+Пуля летит дальше сквозь каждого, кого убила. В голову урон огромный.	The bullet flies on through everyone it kills. Headshots do massive damage.
+Шесть секунд время почти стоит, и у тебя три выстрела подряд.	Time almost stops for six seconds, and you get three shots in a row.
 января	January
 февраля	February
 марта	March
