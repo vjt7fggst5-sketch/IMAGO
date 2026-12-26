@@ -18,13 +18,13 @@ namespace Imago
     {
         ImagoRig rig;
         ImagoRigLite lite;
-        PoseClip stance, walk, lightning, wallC, heal, fist, tearR, tearL, kfallR, kfallL, kneelR, kneelL, lightningK, wallK, healK2, fistK;
+        PoseClip stance, walk, lightning, wallC, heal, fist, tearR, tearL, kfallR, kfallL, kneelR, kneelL, lightningK, wallK, healK2, fistK, knee;
         PoseClip sit, fell;                                // на каком колене стоит, каким падением опустился
         Material bodyMat, laurelMat;
         Mesh fistMesh;
         Transform fistTemplate;
 
-        enum St { Idle, Engage, Cast, Fall }
+        enum St { Idle, Engage, Cast, Fall, Knee }
         St st = St.Idle;
         PoseClip casting;
         float lightCd = 1.5f, wallCd = 0f, healCd = 4f, fistCd = 2f, seen, castSpeed = 1f, healHurt;
@@ -76,6 +76,7 @@ namespace Imago
             riseClip = ClipBank.Get(bank, "rise");                  // встаёт из провала, поднимая себя руками
             tearR = ClipBank.Get(bank, "tearR"); tearL = ClipBank.Get(bank, "tearL"); kfallR = ClipBank.Get(bank, "kfallR"); kfallL = ClipBank.Get(bank, "kfallL"); kneelR = ClipBank.Get(bank, "kneelR"); kneelL = ClipBank.Get(bank, "kneelL");
             lightningK = ClipBank.Get(bank, "lightningK"); wallK = ClipBank.Get(bank, "wallK"); healK2 = ClipBank.Get(bank, "healK"); fistK = ClipBank.Get(bank, "fistK");
+            knee = ClipBank.Get(bank, "knee");                      // пуля в голову не убила: падает на колено и встаёт
             foreach (PoseClip c in new[] { tearR, tearL, wallK, healK2 }) if (c != null) c.MaskFrom(bones, "Spine", 1f);
             if (lightningK != null) lightningK.MaskFrom(bones, "Spine", 1f, "Clavicle.R");      // свободная рука остаётся на колене
             if (fistK != null) fistK.MaskFrom(bones, "Spine", 1f, "Clavicle.L");
@@ -134,7 +135,27 @@ namespace Imago
             pose.Play(Side(tearR, tearL, id), 0.05f, 1f, true);
         }
 
-        public override bool Busy { get { return st == St.Cast; } }
+        /// <summary>Пуля винтовки в голову: заклинание сорвано, падает на колено. Без ноги и так на колене — просто не колдует.</summary>
+        public override void Knee(float T)
+        {
+            if (dead || pose == null || Rising || st == St.Fall) return;
+            Vector3 c = Center;
+            if (healing) healCd = 6f;
+            if (casting != null)
+            {
+                Energy.Play(0.55f, (b, t) => EnergyFx.Burst(b, c, Vector3.up, t, 0.9f, 7f, EnergyPal.Storm));
+                if (casting.mask != null) pose.Stop(casting, 0.11f);
+            }
+            healing = false; casting = null; kneeT = T;
+            lightCd = Mathf.Max(lightCd, T + 0.5f); fistCd = Mathf.Max(fistCd, T + 0.5f); wallCd = Mathf.Max(wallCd, T + 0.4f);
+            Snd.At("magebreak", c, 0.9f, 0.9f);
+            if (low) { st = St.Engage; hurtT = T; Rest(0.15f); return; }
+            st = St.Knee;
+            pose.Play(knee, 0.06f, 1f, true);
+        }
+        float kneeT;
+
+        public override bool Busy { get { return st == St.Cast || st == St.Knee; } }
 
         protected override void OnHurt(Hit h, float dmg, bool weak)
         {
@@ -197,6 +218,10 @@ namespace Imago
                     break;
                 case St.Fall:
                     if (Ended(fell)) { st = St.Engage; Rest(0.2f); }
+                    break;
+                case St.Knee:
+                    kneeT -= dt;
+                    if (kneeT <= 0f || Ended(knee)) { st = St.Engage; Rest(0.3f); }
                     break;
                 case St.Cast:
                 {

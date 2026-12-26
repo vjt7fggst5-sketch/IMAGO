@@ -141,7 +141,7 @@ namespace Imago
             float dt = Mathf.Min(0.05f, Time.deltaTime);
             int s = guns.slot, v = guns.kinds[s];
             bool quiet = guns.Quiet;
-            if ((quiet || open > 0.02f) && !Battle.Paused) dt = Mathf.Max(dt, Mathf.Min(0.05f, Time.unscaledDeltaTime));       // в тишине руки и винтовка живут в настоящем времени
+            if ((quiet || open > 0.02f) && !Battle.Paused) dt = Mathf.Max(dt, Mathf.Min(0.05f, Time.unscaledDeltaTime));       // в замедлении руки и винтовка живут в настоящем времени
             open += ((quiet ? 1f : 0f) - open) * Mathf.Min(1f, dt * (quiet ? 9f : 7f));
             if (!quiet && open < 0.004f) open = 0f;
             float zoom = Mathf.SmoothStep(0f, 1f, open);
@@ -157,7 +157,7 @@ namespace Imago
             float before = pumpT;
             pumpT += dt;
             float pk = s == 1 ? Mathf.SmoothStep(0f, 1f, (pumpT - 0.22f) / 0.13f) * (1f - Mathf.SmoothStep(0f, 1f, (pumpT - 0.42f) / 0.16f)) : 0f;
-            if (s == 5)                                                   // затвор: в тишине быстрее
+            if (s == 5)                                                   // затвор: в замедлении быстрее
             {
                 float t0 = quiet ? 0.08f : 0.55f;
                 pk = Mathf.SmoothStep(0f, 1f, (pumpT - t0) / 0.11f) * (1f - Mathf.SmoothStep(0f, 1f, (pumpT - t0 - (quiet ? 0.14f : 0.30f)) / 0.14f));

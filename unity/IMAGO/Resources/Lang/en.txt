@@ -658,9 +658,9 @@ MacBook Pro 14: вообще всё на максимум	MacBook Pro 14: absolu
 Один точный выстрел раз в три секунды. Бей в голову.	One precise shot every three seconds. Aim for the head.
 ПРИГОВОР	VERDICT
 Снайперская винтовка	Sniper rifle
-ТИШИНА	SILENCE
-Пуля летит дальше сквозь каждого, кого убила. В голову урон огромный.	The bullet flies on through everyone it kills. Headshots do massive damage.
-Шесть секунд время почти стоит, и у тебя три выстрела подряд.	Time almost stops for six seconds, and you get three shots in a row.
+ЗАМЕДЛЕНИЕ	SLOW TIME
+В голову — враг на колене. Сквозь убитых летит дальше.	Headshots drop big enemies to one knee. Goes through kills.
+Шесть секунд время почти стоит: три выстрела подряд, в голову ещё сильнее.	Time almost stops for six seconds: three shots in a row, stronger headshots.
 января	January
 февраля	February
 марта	March

@@ -19,7 +19,7 @@ namespace Imago
         public Transform cam;
         public float sensitivity = 2f;
         public float fieldOfView = 90f;
-        /// <summary>Приближение прицела 0…1 (тишина винтовки): уже обзор и медленнее взгляд.</summary>
+        /// <summary>Приближение прицела 0…1 (замедление винтовки): уже обзор и медленнее взгляд.</summary>
         [HideInInspector] public float zoom;
         public float flySpeed = 22f;
 

@@ -45,8 +45,8 @@ namespace Imago
         const float SunD = 200f, SunB = 150f, SunR = 6f, SunV = 36f, SunCd = 9f, LanceD = 250f, LanceCd = 10f, LanceSlow = 2.2f;      // СОЛНЦЕ, КОПЬЁ
         const float NovaMin = 120f, NovaMax = 400f, NovaR0 = 3f, NovaR1 = 8f, NovaFull = 2.2f, NovaCd = 10f, WellT = 2.8f, WellD = 200f, WellR = 9f;   // СВЕРХНОВАЯ
 
-        // ПРИГОВОР: в голову — во сколько раз сильнее (Пастырь — отдельно); тишина длится QuietT настоящих секунд, время медленнее в QuietSlow, между тремя выстрелами QuietGap
-        const float SnipeD = 200f, SnipeCd = 3f, SnipeHead = 2.5f, SnipeBoss = 1f, QuietT = 6f, QuietSlow = 0.25f, QuietGap = 0.45f, QuietCd = 18f; const int QuietN = 3;
+        // ПРИГОВОР: в голову — во сколько раз сильнее (Q — в замедлении, Пастырь — отдельно), кто выжил — SnipeKnee секунд на колене; замедление длится QuietT настоящих секунд, время медленнее в QuietSlow, между тремя выстрелами QuietGap
+        const float SnipeD = 200f, SnipeCd = 3f, SnipeHead = 1.75f, SnipeHeadQ = 2.5f, SnipeKnee = 1.5f, SnipeBoss = 1f, QuietT = 6f, QuietSlow = 0.25f, QuietGap = 0.45f, QuietCd = 18f; const int QuietN = 3;
 
         /// <summary>Цвет плазмы по видам: голубая, янтарная, пурпурная; зелёная — у винтовки.</summary>
         public static readonly EnergyPal[] Tint = { new EnergyPal(0.80f, 0.97f, 1f, 0.12f, 0.62f, 1f), new EnergyPal(1f, 0.95f, 0.72f, 1f, 0.50f, 0.08f), new EnergyPal(1f, 0.84f, 1f, 0.78f, 0.14f, 0.95f), new EnergyPal(0.86f, 1f, 0.90f, 0.05f, 0.92f, 0.40f) };
@@ -57,12 +57,12 @@ namespace Imago
         /// <summary>Какой цвет у оружия: kind — номер (слот × 3 + вид); у винтовки свой, зелёный.</summary>
         public static int TintOf(int kind) { return kind > 14 ? 3 : kind % 3; }
         public static readonly string[,] KindNames = { { "СОКОЛ", "ИГЛА", "РАЗРЯД" }, { "ЗАЛП", "МЕТКА", "СЕРДЕЧНИК" }, { "ШКВАЛ", "ЖЕРНОВА", "РОЙ" }, { "ПИЛА", "РИКОШЕТ", "МЕЛЬНИЦА" }, { "СОЛНЦЕ", "КОПЬЁ", "СВЕРХНОВАЯ" }, { "ПРИГОВОР", "", "" } };
-        public static readonly string[,] AbilityNames = { { "ВЕЕР", "ПОДРЫВ", "ОГЛУШЕНИЕ" }, { "ТРИ ЗАЛПА", "МЕТКА", "ПУЛЯ" }, { "СБРОС ЖАРА", "УПОР", "ЗАХВАТ" }, { "ОТЗЫВ", "ВЕЕР", "ЗАТЯНУТЬ" }, { "ПОДРЫВ", "ПРИЦЕЛ", "КОЛОДЕЦ" }, { "ТИШИНА", "", "" } };
+        public static readonly string[,] AbilityNames = { { "ВЕЕР", "ПОДРЫВ", "ОГЛУШЕНИЕ" }, { "ТРИ ЗАЛПА", "МЕТКА", "ПУЛЯ" }, { "СБРОС ЖАРА", "УПОР", "ЗАХВАТ" }, { "ОТЗЫВ", "ВЕЕР", "ЗАТЯНУТЬ" }, { "ПОДРЫВ", "ПРИЦЕЛ", "КОЛОДЕЦ" }, { "ЗАМЕДЛЕНИЕ", "", "" } };
         /// <summary>Что это такое простыми словами; одним словом — для колеса и табло; что делают огонь и способность.</summary>
         public static readonly string[,] TypeNames = { { "Пистолет", "Игломёт", "Электропистолет" }, { "Дробовик", "Дробовик с меткой", "Дробовик с тяжёлой пулей" }, { "Пулемёт", "Тяжёлый пулемёт", "Ракетница" }, { "Дискомёт", "Дискомёт с отскоком", "Большая пила" }, { "Плазменная пушка", "Пробивной луч", "Плазма с зарядкой" }, { "Снайперская винтовка", "", "" } };
         public static readonly string[,] ShortNames = { { "ПИСТОЛЕТ", "ИГЛОМЁТ", "ЭЛЕКТРО" }, { "ДРОБОВИК", "ДРОБОВИК", "ДРОБОВИК" }, { "ПУЛЕМЁТ", "ПУЛЕМЁТ", "РАКЕТНИЦА" }, { "ДИСКОМЁТ", "ДИСКОМЁТ", "ПИЛА" }, { "ПЛАЗМА", "ЛУЧ", "ПЛАЗМА" }, { "СНАЙПЕРКА", "", "" } };
-        public static readonly string[,] FireText = { { "Точный выстрел. В голову — вдвое больше.", "Быстрые иглы, застревают во враге.", "Молния, перескакивает на соседей." }, { "Двадцать дробин веером. Вблизи сносит всех перед тобой.", "Восемнадцать дробин в упор.", "Четырнадцать крупных дробин в упор." }, { "Ливень пуль, пока не перегреется.", "Стреляет реже, пули идут насквозь.", "Очередь маленьких ракет, доворачивают сами." }, { "Диск застревает во враге и пилит.", "Диск скачет от стен и бьёт всё сильнее.", "Диск встаёт в пол или стену и режет всех рядом." }, { "Шар с большим взрывом.", "Луч сквозь всех на любую дальность.", "Держи огонь: чем дольше, тем больше взрыв." }, { "Пуля летит дальше сквозь каждого, кого убила. В голову урон огромный.", "", "" } };
-        public static readonly string[,] AbilityText = { { "Пять пуль сами летят в головы.", "Взорвать все иглы разом.", "Оглушить врага и сорвать его удар." }, { "Три залпа подряд.", "Повесить метку: следующий залп попадёт в неё откуда угодно.", "Копить одну пулю сквозь всех. Передержишь — рванёт в руках." }, { "Выпустить весь жар волной перед собой.", "Встать на три секунды и бить вдвое чаще.", "Навести до восьми ракет и пустить разом." }, { "Вернуть все диски: режут по пути назад.", "Пять дисков сразу.", "Затянуть врагов в диск." }, { "Взорвать шар прямо в полёте.", "Прицел: время замедляется.", "Дыра стягивает врагов и взрывается." }, { "Шесть секунд время почти стоит, и у тебя три выстрела подряд.", "", "" } };
+        public static readonly string[,] FireText = { { "Точный выстрел. В голову — вдвое больше.", "Быстрые иглы, застревают во враге.", "Молния, перескакивает на соседей." }, { "Двадцать дробин веером. Вблизи сносит всех перед тобой.", "Восемнадцать дробин в упор.", "Четырнадцать крупных дробин в упор." }, { "Ливень пуль, пока не перегреется.", "Стреляет реже, пули идут насквозь.", "Очередь маленьких ракет, доворачивают сами." }, { "Диск застревает во враге и пилит.", "Диск скачет от стен и бьёт всё сильнее.", "Диск встаёт в пол или стену и режет всех рядом." }, { "Шар с большим взрывом.", "Луч сквозь всех на любую дальность.", "Держи огонь: чем дольше, тем больше взрыв." }, { "В голову — враг на колене. Сквозь убитых летит дальше.", "", "" } };
+        public static readonly string[,] AbilityText = { { "Пять пуль сами летят в головы.", "Взорвать все иглы разом.", "Оглушить врага и сорвать его удар." }, { "Три залпа подряд.", "Повесить метку: следующий залп попадёт в неё откуда угодно.", "Копить одну пулю сквозь всех. Передержишь — рванёт в руках." }, { "Выпустить весь жар волной перед собой.", "Встать на три секунды и бить вдвое чаще.", "Навести до восьми ракет и пустить разом." }, { "Вернуть все диски: режут по пути назад.", "Пять дисков сразу.", "Затянуть врагов в диск." }, { "Взорвать шар прямо в полёте.", "Прицел: время замедляется.", "Дыра стягивает врагов и взрывается." }, { "Шесть секунд время почти стоит: три выстрела подряд, в голову ещё сильнее.", "", "" } };
         static readonly float[,] CdMax = { { FalconCd, NeedleCd, SparkCd }, { VolleyCd, MarkCd, CoreCd }, { 1f, 1f, 1f }, { 0.5f, 0.5f, 1f }, { SunCd, LanceCd, NovaCd }, { SnipeCd, 1f, 1f } };
         static readonly float[,] AltMax = { { 8f, 4f, 8f }, { 9f, 8f, 6f }, { 8f, 12f, 10f }, { 6f, 7f, 9f }, { 1f, 1f, 10f }, { QuietCd, 1f, 1f } };
 
@@ -97,7 +97,7 @@ namespace Imago
         int prev, burst, overKind, shots;
         float swap = 1f, want, charge, over, spinV, spin, coolW, acc, brace, burstT, lockT, vent, flash, msgT;
         bool altLock, whirOn, firing, aiming;
-        // тишина винтовки: идёт ли, сколько прошло и сколько выстрелов осталось
+        // замедление винтовки: идёт ли, сколько прошло и сколько выстрелов осталось
         bool quiet; int quietN; float quietT, quietGap, quietHeld, quietEnd, quietLook;
         readonly List<Enemy> quietAt = new List<Enemy>();
         HeroMotor motor; HeroChain chain; HeroView view; HeroGunView gv;
@@ -114,10 +114,10 @@ namespace Imago
         public float Heat(int v) { return heat[v]; }
         public bool MarkReady { get { return markE == null && alt[1, 1] <= 0f; } }
         public float DiscCd { get { return cds[3, kinds[3]]; } }
-        /// <summary>Замедлить время: прицел Копья или тишина винтовки; SlowTo — во сколько.</summary>
+        /// <summary>Замедлить время: прицел Копья или замедление винтовки; SlowTo — во сколько.</summary>
         public bool Slow { get { return aiming || quiet; } }
         public float SlowTo { get { return quiet ? QuietSlow : 0.28f; } }
-        /// <summary>Идёт тишина винтовки.</summary>
+        /// <summary>Идёт замедление винтовки.</summary>
         public bool Quiet { get { return quiet; } }
         public EnergyPal Pal { get { return slot == 2 && kinds[2] == 0 ? EnergyPal.Ember : Tint[TintOf(Kind)]; } }
         public string Title { get { return KindNames[slot, kinds[slot]]; } }
@@ -1079,7 +1079,8 @@ namespace Imago
                 if (e == null || e.dead) continue;
                 Vector3 p = h.p;
                 float size = Mathf.Min(1.25f, 0.45f + e.height * 0.16f);
-                e.TakeHit(new Hit { amount = SnipeD * Mul, point = p, dir = d, kind = HitKind.Heavy, precise = true, heal = 0.08f, box = h.box }, h.weak ? (e.boss ? SnipeBoss : SnipeHead) : 1f, h.weak);
+                e.TakeHit(new Hit { amount = SnipeD * Mul, point = p, dir = d, kind = HitKind.Heavy, precise = true, heal = 0.08f, box = h.box }, h.weak ? (e.boss ? SnipeBoss : quiet ? SnipeHeadQ : SnipeHead) : 1f, h.weak);
+                if (h.weak && !e.dead) e.Knee(SnipeKnee);
                 if (h.weak) { head = true; Energy.Play(EnergyFx.PierceT, (b, t) => EnergyFx.Pierce(b, p, d, t, size, c, s)); }
                 if (!e.dead) { end = p; stop = true; break; }
             }
@@ -1105,7 +1106,7 @@ namespace Imago
             if (motor != null && !motor.Grounded) Knock(-d * 2.2f);
         }
 
-        // тишина: у крупных врагов на виду подсвечена голова
+        // замедление: у крупных врагов на виду подсвечена голова
         void Heads(EnergyBatch b, float time)
         {
             Vector3 o = Eye;
@@ -1423,7 +1424,7 @@ namespace Imago
             }
         }
 
-        // винтовка: зажал — выстрел раз в три секунды; тишина — три выстрела подряд, счёт времени настоящий
+        // винтовка: зажал — выстрел раз в три секунды; замедление — три выстрела подряд, счёт времени настоящий
         void Rifle(bool can, bool fire, bool fireHeld, bool altPress, float dt)
         {
             if (!quiet)
@@ -1448,7 +1449,7 @@ namespace Imago
             if (quietN <= 0 ? (quietEnd -= real) <= 0f : quietT >= QuietT || (altPress && quietT > 0.3f)) EndQuiet();
         }
 
-        // тишина кончилась: третий выстрел, время вышло, сменил оружие или погиб
+        // замедление кончилось: третий выстрел, время вышло, сменил оружие или погиб
         void EndQuiet()
         {
             if (!quiet) return;
@@ -1646,7 +1647,7 @@ namespace Imago
                     Ink.Arc(x, y, r - k, 0f, 6.283f, 1.2f * k, new Color(1f, 0.98f, 0.957f, 0.55f));
                     break;
                 }
-                case 5:                                                    // винтовка: тонкий крест, под ним патроны, в тишине кольцо — сколько времени осталось
+                case 5:                                                    // винтовка: тонкий крест, под ним патроны, в замедлении кольцо — сколько времени осталось
                 {
                     float r = (7f + e * 1.6f) * k, far = (quiet ? 34f : 25f) * k;
                     for (int i = -1; i <= 1; i += 2) { Ink.Line(x + i * r, y, x + i * far, y, 1.4f * k, CrossW); Ink.Line(x + i * (far - 7f * k), y, x + i * far, y, 3.2f * k, CrossW); }

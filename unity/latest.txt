@@ -1,4 +1,4 @@
-3.7.0
-f235c2509e04b39f87c659daa016c9489684b943df31469d592630c2ea275785
-New weapon in slot 6: the Verdict sniper rifle. One shot every three seconds, massive headshots. Ability Silence: time almost stops for six seconds and you get three shots in a row.
-Новое оружие, слот 6: снайперская винтовка «Приговор». Выстрел раз в три секунды, в голову урон огромный. Способность «Тишина»: шесть секунд время почти стоит, и у тебя три выстрела подряд.
+3.7.1
+aae74b9241a23d3417040701da4b454842665dea3c3fa75425d22a4b523e2b80
+Sniper rifle: a headshot deals 350 instead of 500 and drops Agnec or Mage to one knee, breaking the attack. In slow time it is still 500.
+Снайперская винтовка: в голову 350 вместо 500, Агнец и Маг падают на колено, удар срывается. В замедлении по-прежнему 500.

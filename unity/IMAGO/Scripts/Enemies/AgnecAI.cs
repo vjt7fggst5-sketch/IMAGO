@@ -16,14 +16,14 @@ namespace Imago
     public class AgnecAI : Enemy
     {
         AgnecAnimator anim;
-        PoseClip slam, throwC, throwL, charge, idle, walk, roar, crawl, crawl0, crawl1R, crawl1L, fallR, fallL, tearR, tearL, oneR, oneL, cslamR, cslamL, cthrowR, cthrowL;
+        PoseClip slam, throwC, throwL, charge, idle, walk, roar, crawl, crawl0, crawl1R, crawl1L, fallR, fallL, tearR, tearL, oneR, oneL, cslamR, cslamL, cthrowR, cthrowL, knee;
         PoseClip act;                                      // чем бьёт или бросает сейчас
         int hand = 1;                                      // какой рукой: 0 левая, 1 правая
         ImagoRigLite rig;
         float scale = 1f;
         bool giant, stationary;
 
-        enum St { Idle, Engage, Slam, Throw, Charge, Fall }
+        enum St { Idle, Engage, Slam, Throw, Charge, Fall, Knee }
         St st = St.Idle;
         float stT, slamCd, throwCd, chargeCd, seen, wWalk, actSpeed = 1f;
         bool hitDone, glide, chargeHit;
@@ -77,6 +77,7 @@ namespace Imago
             throwL = ClipBank.Get(bank, "throwL"); crawl = ClipBank.Get(bank, "crawl"); crawl0 = ClipBank.Get(bank, "crawl0"); crawl1R = ClipBank.Get(bank, "crawl1R"); crawl1L = ClipBank.Get(bank, "crawl1L");
             fallR = ClipBank.Get(bank, "fallR"); fallL = ClipBank.Get(bank, "fallL"); tearR = ClipBank.Get(bank, "tearR"); tearL = ClipBank.Get(bank, "tearL");
             oneR = ClipBank.Get(bank, "oneR"); oneL = ClipBank.Get(bank, "oneL"); cslamR = ClipBank.Get(bank, "cslamR"); cslamL = ClipBank.Get(bank, "cslamL"); cthrowR = ClipBank.Get(bank, "cthrowR"); cthrowL = ClipBank.Get(bank, "cthrowL");
+            knee = ClipBank.Get(bank, "knee");                                                // пуля в голову не убила: падает на колено и встаёт
             if (tearR != null) tearR.MaskFrom(bones, "Spine", 1f);
             if (tearL != null) tearL.MaskFrom(bones, "Spine", 1f);
             pose.OnEvent += OnClipEvent;
@@ -127,6 +128,26 @@ namespace Imago
             if (!Has(0) && !Has(1)) chargeCd = Mathf.Min(chargeCd, 1f);
             Snd.At("agnecroar", Eye, 0.75f, (giant ? 0.8f : 1.2f) * Random.Range(0.95f, 1.05f));
         }
+
+        /// <summary>Пуля винтовки в голову: удар сорван, падает на колено. Лежачий — просто замирает.</summary>
+        public override void Knee(float T)
+        {
+            if (dead || pose == null || Rising || st == St.Fall) return;
+            pose.Stop(roar, 0.1f);
+            if (held != null)
+            {
+                Vector3 q = held.position;
+                for (int i = 0; i < 5; i++) Gore.Throw(q, new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0f, 2f), Random.Range(-1.5f, 1.5f)), Random.Range(0.10f, 0.20f) * scale, Gore.Bit.Stone);
+                Snd.At("rockhit", q, 0.5f, 1.2f);
+            }
+            DropHeld(); glide = false; wWalk = 0f; stT = 0f; kneeT = T;
+            slamCd = Mathf.Max(slamCd, T + 0.3f); throwCd = Mathf.Max(throwCd, T + 0.6f); chargeCd = Mathf.Max(chargeCd, T + 0.6f);
+            Snd.At("agnecroar", Eye, 0.7f, (giant ? 0.8f : 1.25f) * Random.Range(0.96f, 1.04f));
+            if (low) { st = St.Engage; hurtT = T; act = null; Rest(0.12f); return; }
+            st = St.Knee; act = knee;
+            pose.Play(knee, 0.06f, 1f, true);
+        }
+        float kneeT;
 
         /// <summary>Лёжа: ползёт к герою, вблизи бьёт кулаком в пол, издали бросает камень.</summary>
         void EngageLow(float dt, Vector3 to, float dy, float dist)
@@ -216,6 +237,7 @@ namespace Imago
                     if (dead) return;
                     break;
                 case St.Fall: if (Ended(act)) { st = St.Engage; slamCd = Mathf.Max(slamCd, 0.3f); } break;
+                case St.Knee: if (stT >= kneeT || Ended(act)) st = St.Engage; break;
                 case St.Slam:
                     Lunge(dist);
                     if (pose.TimeOf(act) < 0.55f) TurnTo(to, low ? 70f : 160f, dt);

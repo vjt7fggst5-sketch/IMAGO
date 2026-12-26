@@ -48,7 +48,7 @@
 5608 ./Resources/ImagoVisor.shader
 16252 ./Resources/ImagoWindow.shader
 7438 ./Resources/ImagoWorld.hlsl
-278681 ./Resources/Agnec/agnec_clips.bytes
+292353 ./Resources/Agnec/agnec_clips.bytes
 791890 ./Resources/Agnec/agnec_flesh.bytes
 667024 ./Resources/Agnec/agnec_mesh.bytes
 1076656 ./Resources/Agnec/agnec_tex.bytes
@@ -182,8 +182,8 @@
 791890 ./Resources/Hive/hive_flesh.bytes
 1888325 ./Resources/Hive/hive_model.bytes
 948738 ./Resources/Hive/hive_tex.bytes
-52070 ./Resources/Lang/en.txt
-469146 ./Resources/Mage/mage_clips.bytes
+52069 ./Resources/Lang/en.txt
+487362 ./Resources/Mage/mage_clips.bytes
 791890 ./Resources/Mage/mage_flesh.bytes
 947298 ./Resources/Mage/mage_model.bytes
 884680 ./Resources/Mage/mage_tex.bytes
@@ -199,7 +199,7 @@
 892 ./Scripts/Agnec/AgnecAnimator.cs
 10446 ./Scripts/Agnec/AgnecFactory.cs
 438 ./Scripts/Components/FollowTarget.cs
-49661 ./Scripts/Components/HeroMotor.cs
+49669 ./Scripts/Components/HeroMotor.cs
 10383 ./Scripts/Components/RetroCamera.cs
 547 ./Scripts/Components/SpawnPoint.cs
 3293 ./Scripts/Core/Fresh.cs
@@ -208,11 +208,11 @@
 13924 ./Scripts/Core/Snd.cs
 7109 ./Scripts/Core/Updater.cs
 6613 ./Scripts/Core/Warm.cs
-27504 ./Scripts/Enemies/AgnecAI.cs
+28980 ./Scripts/Enemies/AgnecAI.cs
 8413 ./Scripts/Enemies/Anatomy.cs
 42966 ./Scripts/Enemies/ArcherAI.cs
 34000 ./Scripts/Enemies/Combat.cs
-38838 ./Scripts/Enemies/Enemy.cs
+39104 ./Scripts/Enemies/Enemy.cs
 14647 ./Scripts/Enemies/EnemyDirector.cs
 1297 ./Scripts/Enemies/Fx.cs
 35675 ./Scripts/Enemies/Gore.cs
@@ -224,7 +224,7 @@
 14511 ./Scripts/Enemies/LimbLook.cs
 6429 ./Scripts/Enemies/LimbRows.cs
 45058 ./Scripts/Enemies/Limbs.cs
-31192 ./Scripts/Enemies/MageAI.cs
+32625 ./Scripts/Enemies/MageAI.cs
 30348 ./Scripts/Enemies/NavGrid.cs
 19806 ./Scripts/Enemies/PawnAI.cs
 20893 ./Scripts/Enemies/PosePlayer.cs
@@ -239,8 +239,8 @@
 6892 ./Scripts/Hero/HeroAim.cs
 16583 ./Scripts/Hero/HeroChain.cs
 15587 ./Scripts/Hero/HeroGlass.cs
-16292 ./Scripts/Hero/HeroGunView.cs
-103067 ./Scripts/Hero/HeroGuns.cs
+16308 ./Scripts/Hero/HeroGunView.cs
+103348 ./Scripts/Hero/HeroGuns.cs
 27752 ./Scripts/Hero/HeroHud.cs
 7254 ./Scripts/Hero/HeroOrbs.cs
 5428 ./Scripts/Hero/HeroSlam.cs

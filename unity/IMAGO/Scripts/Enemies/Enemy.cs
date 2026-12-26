@@ -146,6 +146,8 @@ namespace Imago
         /// <summary>Оглушить на T секунд: удар или заклинание срываются.</summary>
         public void Stun(float T) { if (dead) return; stunT = Mathf.Max(stunT, T); OnStun(); }
         protected virtual void OnStun() { }
+        /// <summary>Пуля винтовки в голову, но не насмерть: удар срывается, крупный падает на колено. T — сколько не дерётся.</summary>
+        public virtual void Knee(float T) { }
         /// <summary>Сдвинуть (Мельница, Колодец): летающих — куда угодно, остальных — по земле.</summary>
         public void Drag(Vector3 d) { if (dead) return; if (flying) transform.position += d; else MoveGround(d); }
 
