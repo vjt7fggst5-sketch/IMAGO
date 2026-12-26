@@ -2,12 +2,14 @@
 836 ./Editor/ImagoAudio.cs
 10514 ./Editor/ImagoMenu.cs
 1193306 ./Icon/imago.png
-14368 ./Resources/ImagoAgnec.shader
-26406 ./Resources/ImagoAgnecCut.shader
+13812 ./Resources/ImagoAgnec.shader
+25664 ./Resources/ImagoAgnecCut.shader
 9950 ./Resources/ImagoAir.shader
 6665 ./Resources/ImagoAsh.shader
 5884 ./Resources/ImagoBeam.shader
 5600 ./Resources/ImagoBend.shader
+4272 ./Resources/ImagoBlood.hlsl
+5706 ./Resources/ImagoBloodMirror.shader
 3988 ./Resources/ImagoChips.shader
 6990 ./Resources/ImagoChunk.shader
 2347 ./Resources/ImagoCity.hlsl
@@ -20,7 +22,7 @@
 7657 ./Resources/ImagoFrac.shader
 8707 ./Resources/ImagoFracCore.hlsl
 11111 ./Resources/ImagoGloss.shader
-12340 ./Resources/ImagoGore.shader
+18943 ./Resources/ImagoGore.shader
 2517 ./Resources/ImagoGrates.shader
 21235 ./Resources/ImagoGun.shader
 9439 ./Resources/ImagoHero.shader
@@ -28,11 +30,12 @@
 3497 ./Resources/ImagoLimbCore.hlsl
 1865 ./Resources/ImagoLive.hlsl
 11478 ./Resources/ImagoMarble.shader
+3632 ./Resources/ImagoMirror.hlsl
 3072 ./Resources/ImagoOrb.shader
 13334 ./Resources/ImagoOrgan.shader
 2731 ./Resources/ImagoPic.shader
 13304 ./Resources/ImagoPost.shader
-6817 ./Resources/ImagoPuddle.shader
+3502 ./Resources/ImagoPuddle.shader
 2483 ./Resources/ImagoRetro.shader
 1409 ./Resources/ImagoScreen.hlsl
 2610 ./Resources/ImagoShade.shader
@@ -45,7 +48,7 @@
 21012 ./Resources/ImagoStump.shader
 6535 ./Resources/ImagoTv.shader
 14446 ./Resources/ImagoTvCore.hlsl
-5608 ./Resources/ImagoVisor.shader
+6399 ./Resources/ImagoVisor.shader
 16252 ./Resources/ImagoWindow.shader
 7438 ./Resources/ImagoWorld.hlsl
 292353 ./Resources/Agnec/agnec_clips.bytes
@@ -159,7 +162,8 @@
 1723472 ./Resources/Audio/music_fight1.ogg
 1638428 ./Resources/Audio/music_fight2.ogg
 6656026 ./Resources/Audio/sfx.bytes
-1424443 ./Resources/Hero/blood.bytes
+2251442 ./Resources/Hero/blood.bytes
+947728 ./Resources/Hero/blood_body.bytes
 161693 ./Resources/Hero/cockpit_1.bytes
 135137 ./Resources/Hero/cockpit_2.bytes
 109171 ./Resources/Hero/cockpit_3.bytes
@@ -215,7 +219,7 @@
 39104 ./Scripts/Enemies/Enemy.cs
 14647 ./Scripts/Enemies/EnemyDirector.cs
 1297 ./Scripts/Enemies/Fx.cs
-35675 ./Scripts/Enemies/Gore.cs
+39754 ./Scripts/Enemies/Gore.cs
 15885 ./Scripts/Enemies/HiveActs.cs
 56968 ./Scripts/Enemies/HiveMind.cs
 16340 ./Scripts/Enemies/ImagoModel.cs

@@ -29,6 +29,7 @@ Shader "IMAGO/Visor"
             #pragma target 3.0
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "ImagoSkyCommon.hlsl"
+            #include "ImagoBlood.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _T;
@@ -41,14 +42,6 @@ Shader "IMAGO/Visor"
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 p : TEXCOORD0; };
-
-            float gh(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }
-            float gn(float2 p)
-            {
-                float2 i = floor(p), f = frac(p);
-                f = f * f * (3.0 - 2.0 * f);
-                return lerp(lerp(gh(i), gh(i + float2(1.0, 0.0)), f.x), lerp(gh(i + float2(0.0, 1.0)), gh(i + float2(1.0, 1.0)), f.x), f.y);
-            }
 
             Varyings vert(Attributes v)
             {
@@ -63,28 +56,43 @@ Shader "IMAGO/Visor"
             half4 frag(Varyings i) : SV_Target
             {
                 float2 vp = i.p, p = float2(vp.x * _Aspect, vp.y);
-                float v = smoothstep(0.62, 1.35, length(vp * float2(0.82, 0.92))), bl = 0.0, sh = 0.0;
-                for (int k = 0; k < 8; k++)
+                float v = smoothstep(0.62, 1.35, length(vp * float2(0.82, 0.92)));
+                float4 o = float4(0.0, 0.0, 0.0, 0.0);
+                for (int k = 0; k < 8; k++)      // кровь на стекле: тот же рисунок, что на стенах, только на просвет и чуть не в фокусе; из клякс медленно ползут потёки
                 {
                     float4 s = _Splat[k];
                     float t = _T - s.w;
                     if (s.z <= 0.0 || t < 0.0 || t > 9.0) continue;
-                    float sd = (float)k * 7.3 + s.x * 13.0, f = 1.0 - smoothstep(4.0, 9.0, t);
-                    float2 q = p - float2(s.x * _Aspect, s.y);
-                    q.y += 0.01 * t;
-                    float an = atan2(q.y, q.x), R = s.z * (0.6 + 0.4 * smoothstep(0.0, 0.08, t)), r = length(q) / R;
-                    float ed = 0.58 + 0.30 * (gn(float2(cos(an) * 1.7 + sd, sin(an) * 1.7 + sd)) - 0.4) + 0.22 * pow(gn(float2(cos(an) * 5.0 + sd, sin(an) * 5.0)), 3.0) + 0.2 * (gn(q / R * 4.0 + sd) - 0.5);
-                    float b = smoothstep(ed, ed - 0.16, r);
-                    float2 g = q / R * 4.0 + sd, gi = floor(g), gf = frac(g) - 0.5;
-                    float h = gh(gi);
-                    b = max(b, smoothstep(0.32 * h, 0.32 * h - 0.1, length(gf)) * step(0.70, h) * smoothstep(1.9, 0.7, r));
-                    float x = q.x / R * 5.0, kx = gh(float2(floor(x), sd)), L = (0.4 + 2.4 * kx) * (1.0 - exp(-t * 0.35));        // потёки вниз
-                    b = max(b, smoothstep(0.30, 0.14, abs(frac(x) - 0.5)) * step(0.55, kx) * step(abs(x), 2.4) * step(q.y, 0.0) * smoothstep(L + 0.1, L, -q.y / R));
-                    bl = max(bl, b * f);
-                    sh = max(sh, b * f * smoothstep(ed, ed - 0.5, r) * gn(q / R * 3.0 + sd));
+                    float sd = frac((float)k * 0.377 + s.x * 5.31), f = 1.0 - smoothstep(4.0, 9.0, t), R = s.z * 1.25 * (0.6 + 0.4 * smoothstep(0.0, 0.08, t)), e = 0.0, h = 0.0;
+                    float2 q = (p - float2(s.x * _Aspect, s.y)) / R, g = float2(0.0, 0.0);
+                    q.y += 0.01 * t / R;
+                    float an = sd * 6.283, cs = cos(an), sn = sin(an);
+                    float2 w = float2(cs * q.x + sn * q.y, cs * q.y - sn * q.x);
+                    if (max(abs(w.x), abs(w.y)) < 1.27)
+                    {
+                        float id = floor(sd * 15.99);
+                        float2 u = (float2(id - 8.0 * floor(id / 8.0), 4.0 + floor(id / 8.0)) + 0.5 + w / 1.30 * 0.49219) * 0.125;
+                        float4 B = SAMPLE_TEXTURE2D_LOD(_ImagoBlood, sampler_ImagoBlood, float2(u.x, 1.0 - u.y), 0.8);
+                        e = B.r; h = B.g * B.g;
+                        g = B.ba * 2.0 - 1.00392;
+                        g = float2(cs * g.x - sn * g.y, sn * g.x + cs * g.y);
+                    }
+                    for (int j = 0; j < 2; j++)
+                    {
+                        float z = frac(sd * 7.7 + (float)j * 0.43), W = 0.16 + 0.10 * z, L = (0.5 + 1.9 * z) * (1.0 - exp(-t * (0.25 + 0.4 * z))), x = (q.x - (z - 0.5) * 0.7) / W, y = -q.y - 0.12, H = W * 2.46;
+                        if (abs(x) > 1.0 || y < 0.0 || y > L) continue;
+                        float d = L - y;
+                        float2 u = float2(1536.0 + (floor(z * 3.99) + 0.5 + x * 0.484) * 128.0, 514.0 + 508.0 * (d < H ? 1.0 - d / (W * 8.19) : 0.70 * y / max(L - H, 0.001))) / 2048.0;
+                        float4 B = SAMPLE_TEXTURE2D_LOD(_ImagoBlood, sampler_ImagoBlood, float2(u.x, 1.0 - u.y), 1.0);
+                        float b = lerp(0.3, B.r, smoothstep(0.0, 0.10, y));
+                        if (b > e) { e = b; h = max(h, B.g * B.g); g = float2(B.b, 1.0 - B.a) * 2.0 - 1.0; }
+                    }
+                    float m = smoothstep(0.44, 0.57, e - (1.0 - f) * 0.45 * (1.0 - h)) * f;
+                    float3 n = normalize(float3(g * 1.2, 1.0));
+                    float a = m * (0.42 + 0.46 * (1.0 - exp(-h * 2.4)));
+                    float3 c = BloodTone(h * 0.75, 0.0) * 0.92 + float3(1.0, 0.85, 0.75) * (pow(max(dot(n, normalize(float3(-0.35, 0.62, 0.70))), 0.0), 48.0) * 0.42 * smoothstep(0.05, 0.3, h));
+                    o = Over(o, c, a);
                 }
-                float a = bl * (0.50 + 0.28 * sh);
-                float4 o = float4(ImagoToLinear(lerp(float3(0.17, 0.002, 0.003), float3(0.36, 0.010, 0.010), sh)) * a, a);
                 o = Over(o, float3(0.0, 0.0, 0.0), v * 0.30);
                 float lo = _State.w * (0.55 + 0.25 * sin(_T * 5.0));
                 o = Over(o, float3(0.62, 0.02, 0.015), clamp(v * (_State.x * 0.70 + lo * 0.65) + _State.x * 0.035, 0.0, 0.85));

@@ -90,6 +90,16 @@ namespace Imago
                 mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
             }
 
+            /// <summary>Нарисовать те же записи ещё раз другим материалом.</summary>
+            public void Also(Material mat)
+            {
+                var go = new GameObject(mat.name);
+                go.transform.SetParent(mr.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r2 = go.AddComponent<MeshRenderer>();
+                r2.sharedMaterial = mat; r2.shadowCastingMode = ShadowCastingMode.Off; r2.receiveShadows = false;
+            }
+
             /// <summary>Переписать запись на её месте.</summary>
             public void Set(int k, Vector4 a, Vector4 b, Vector4 c, Vector4 d)
             {
@@ -179,7 +189,7 @@ namespace Imago
                     if (m.size >= Big) { n1++; if (o1 < 0 || m.t < at[o1].t) o1 = i; }
                     if (m.size <= size * 1.5f && l < (size + m.size) * 0.5f && (old < 0 || m.t < at[old].t)) old = i;
                 }
-                return size >= Big && n1 >= 3 ? o1 : n0 < Lay ? -1 : old < 0 ? -2 : old;
+                return size >= Big && n1 >= 2 ? o1 : n0 < Lay ? -1 : old < 0 ? -2 : old;
             }
 
             /// <summary>Записать пятно i на место, которое только что смотрел Room.</summary>
@@ -235,13 +245,23 @@ namespace Imago
             if (bl == null) Debug.LogError("IMAGO: нет картинки крови (Hero/blood)");
             else
             {
-                var tb = new Texture2D(2, 2, TextureFormat.RGB24, true, true) { name = "IMAGO_Blood", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+                var tb = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "IMAGO_Blood", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
                 tb.LoadImage(bl.bytes, true);
                 Shader.SetGlobalTexture("_ImagoBlood", tb);
+            }
+            bl = Resources.Load<TextAsset>("Hero/blood_body");             // раны и потёки на телах
+            if (bl == null) Debug.LogError("IMAGO: нет картинки крови на телах (Hero/blood_body)");
+            else
+            {
+                var tb = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "IMAGO_BloodBody", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+                tb.LoadImage(bl.bytes, true);
+                Shader.SetGlobalTexture("_ImagoBloodBody", tb);
             }
             Shader sh = Shader.Find("IMAGO/Gore"), cs = Shader.Find("IMAGO/Chunk");
             if (sh == null || cs == null) { Debug.LogError("IMAGO: не найдены шейдеры крови (IMAGO/Gore, IMAGO/Chunk)"); sh = sh != null ? sh : Shader.Find("Universal Render Pipeline/Unlit"); cs = cs != null ? cs : Shader.Find("Universal Render Pipeline/Unlit"); }
             marks = new Ring("Gore marks", MaxMarks, Layer(sh, 1f, 2990), transform);
+            Shader ms = Shader.Find("IMAGO/BloodMirror");                  // мокрая кровь отражает город — поверх пятен
+            if (ms == null) Debug.LogError("IMAGO: не найден шейдер IMAGO/BloodMirror"); else marks.Also(new Material(ms) { name = "IMAGO_BloodMirror", renderQueue = 2991 });
             drops = new Ring("Gore drops", MaxDrops, Layer(sh, 0f, 3004), transform);
             puffs = new Ring("Gore puffs", MaxPuffs, Layer(sh, 2f, 3006), transform);
             lumps = new Mesh[Kinds][]; lumpMats = new Material[Kinds];
@@ -356,10 +376,47 @@ namespace Imago
             if (at == -2) return;
             if (kind != Spot.Cut && size > 0.22f) size = Fit(p, n, size);
             Vector3 q = p + n * 0.012f;
-            Vector4 a = new Vector4(q.x, q.y, q.z, now), b = new Vector4(n.x, n.y, n.z, size), c = new Vector4(Random.value * 90f, stretch, angle < 0f ? Random.value * 6.28f : angle, (float)kind);
+            Vector4 a = new Vector4(q.x, q.y, q.z, now), b = new Vector4(n.x, n.y, n.z, size), c = new Vector4(Random.value * 90f, stretch, angle < 0f ? Random.value * 6.28f : angle, kind == Spot.Blood ? g.Shut(p, n) : (float)kind);
             if (at < 0) { at = g.marks.Next; g.marks.Put(a, b, c, Vector4.zero); } else g.marks.Set(at, a, b, c, Vector4.zero);
             if (kind == Spot.Cut) g.places.Room(p, n, 0.01f, g.time, keep, g.marks);
             g.places.Set(at, p, kind == Spot.Cut ? 0.01f : size, now);
+            if (kind == Spot.Blood && size > 0.15f && Mathf.Abs(n.y) < 0.6f)
+                for (int k = 1 + Mathf.FloorToInt(Random.value * 1.4f + Mathf.Min(4f, size * 5.5f)); k > 0; k--) g.Drip(p, n, size, now);
+        }
+
+        // насколько закрыто небо над местом: 0 — открыто, 0,45 — под крышей. Спрашиваем один раз на клетку 1,5 м
+        readonly Dictionary<long, float> roof = new Dictionary<long, float>();
+        float Shut(Vector3 p, Vector3 n)
+        {
+            long k = Mathf.RoundToInt(p.x / 1.5f) + 512L + (Mathf.RoundToInt(p.z / 1.5f) + 512L) * 1024L + (Mathf.RoundToInt(p.y / 2f) + 64L) * 1048576L;
+            float v;
+            if (roof.TryGetValue(k, out v)) return v;
+            RaycastHit h;
+            v = Physics.Raycast(p + n * 0.15f + Vector3.up * 0.05f, Vector3.up, out h, 40f, Layers.WorldMask, QueryTriggerInteraction.Ignore) ? 0.45f - 0.28f * Mathf.Min(1f, h.distance / 25f) : 0f;
+            if (roof.Count > 4000) roof.Clear();
+            roof[k] = v;
+            return v;
+        }
+
+        // потёк по стене из-под пятна: ниже стены не свисает. Вид 3: размер — полширины, вытянутость — длина
+        void Drip(Vector3 p, Vector3 n, float size, float when)
+        {
+            Vector3 x = new Vector3(n.z, 0f, -n.x).normalized, y = (Vector3.down + n * n.y).normalized;
+            float a = (Random.value + Random.value - 1f) * 0.52f * size, b = (0.05f + 0.25f * Random.value) * size, w = 0.020f + 0.022f * Random.value + 0.018f * Mathf.Min(1f, size), c = Random.value;
+            Vector3 o = p + x * a + y * b;
+            float L = (0.22f + 0.45f * Random.value + 0.9f * c * c * c) * Mathf.Min(1.5f, 0.45f + size * 1.3f);
+            bool ok = false;
+            for (int i = 0; i < 4 && !ok; i++)
+            {
+                RaycastHit h;
+                ok = Physics.Raycast(o + y * (L + 0.04f) + n * 0.12f, -n, out h, 0.3f, Layers.WorldMask, QueryTriggerInteraction.Ignore) && Vector3.Dot(h.normal, n) > 0.8f;
+                if (!ok) L *= 0.55f;
+            }
+            if (!ok || places.Room(o, n, 0.01f, time, keep, marks) == -2) return;
+            Vector3 q = o + n * 0.013f;
+            int at = marks.Next;
+            marks.Put(new Vector4(q.x, q.y, q.z, when + 0.15f + 0.5f * Random.value), new Vector4(n.x, n.y, n.z, w), new Vector4(Random.value * 90f, L, 0f, 3f), Vector4.zero);
+            places.Set(at, o, 0.01f, when + 0.15f);
         }
 
         /// <summary>Каменная крошка: падает и пропадает, следа не оставляет.</summary>

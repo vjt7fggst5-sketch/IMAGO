@@ -86,6 +86,7 @@ Shader "IMAGO/Agnec"
             #include "ImagoSkyCommon.hlsl"
             #include "ImagoLive.hlsl"
             #include "ImagoShadow.hlsl"
+            #include "ImagoBlood.hlsl"
 
             struct Attributes
             {
@@ -170,14 +171,7 @@ Shader "IMAGO/Agnec"
                     float fade = saturate((cw - 0.03) / 0.05), edge = 1.0 - fade * 0.45 * (1.0 - saturate((fl.a - cw) / 0.08));
                     c = fl.a < cw ? ImagoToScreen(fl.rgb) * L * 1.05 : c * edge;
                 }
-                if (_Hurt > 0.01)    // кровь на мраморе: потёки сверху вниз, чем сильнее ранен — тем больше
-                {
-                    float k = n3(i.rest * 2.7 + 5.0) * 0.65 + n3(i.rest * 6.5) * 0.35;
-                    float st = n3(float3(i.rest.x * 26.0, i.rest.y * 2.4, i.rest.z * 26.0) + 11.0) * 0.7 + n3(float3(i.rest.x * 60.0, i.rest.y * 5.0, i.rest.z * 60.0)) * 0.3;
-                    float w = smoothstep(0.80 - 0.34 * _Hurt, 0.95 - 0.34 * _Hurt, k), m = smoothstep(0.66 - 0.34 * w, 0.72 - 0.30 * w, st) * smoothstep(0.02, 0.25, w);
-                    c = lerp(c, float3(0.30, 0.014, 0.012) * L * (0.85 + 0.5 * st), m * 0.9);
-                    c += m * pow(max(dot(normalize(e + _ImagoSun), n), 0.0), 24.0) * float3(0.50, 0.42, 0.40);
-                }
+                if (_Hurt > 0.01) c = BodyBlood(c, i.rest, i.viewWS, n, L, _Hurt, i.sun);      // кровь на мраморе: чем сильнее ранен, тем больше открылось ран и тем ниже стекло
                 float rm = 1.0 - abs(dot(n, e)), rim = rm * rm;
                 c = lerp(c, float3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, float3(0.33, 0.33, 0.33))), _Fx.y * 0.42) + float3(1.0, 0.08, 0.03) * rim * _Fx.y * 0.7;      // ярость
                 c = lerp(c, float3(1.0, 0.86, 0.80), _Fx.x * 0.55) + float3(0.62, 0.20, 0.95) * rim * _Fx.z;      // попадание; оглушение

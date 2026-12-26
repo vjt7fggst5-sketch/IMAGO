@@ -155,6 +155,7 @@ Shader "IMAGO/AgnecCut"
             #include "ImagoSkyCommon.hlsl"
             #include "ImagoLive.hlsl"
             #include "ImagoShadow.hlsl"
+            #include "ImagoBlood.hlsl"
 
             struct Attributes
             {
@@ -245,7 +246,7 @@ Shader "IMAGO/AgnecCut"
                 c = lerp(c, fl * (0.35 + 0.75 * sh), gone * smoothstep(0.015, 0.05, s1.x)); c = lerp(c, float3(0.10, 0.006, 0.006) * (0.5 + vL * 0.7), max(l1 * (1.0 - gone * 0.5), l2)); float gl = pow(max(dot(normalize(normalize(-vW) + _ImagoSun), normalize(vN)), 0.0), 40.0); c += gone * gl * float3(0.7, 0.55, 0.5); }
                 float so = 0.0; if (away < R * 2.6 || k > 0.02){ float st2 = n3(float3(vCs.yz / R * 4.2, vCs.x / R * 0.9) + 3.0) * 0.62 + n3(float3(vCs.yz / R * 11.0, vCs.x / R * 2.2)) * 0.38, big = n3(vP / R * 1.7 + 9.0), dr = n3(vP / R * 13.0), dp = n3(vP / R * 6.0 + 4.0), near = away < 9.0 ? 1.0 - clamp(away / (min(R, 0.13) * (0.10 + 2.3 * big * big * 1.4)), 0.0, 1.0) : 0.0;
                 so = smoothstep(0.0, 0.05, near * 0.8 + (st2 - 0.60) * 1.5) * step(0.001, near); so = max(so, near > 0.0 ? 1.0 - smoothstep(0.03, 0.10, away / R) : 0.0); so = max(so, away < R * 2.6 ? smoothstep(0.76, 0.80, dp + 0.10 * smoothstep(R * 2.0, 0.0, away)) * step(away, R * 2.6) : 0.0);      // у среза залито, дальше — потёки и брызги с чётким краем
-                so = max(so, k * smoothstep(0.62, 0.66, st2 + k * 0.10)); float3 bn = normalize(normalize(vN) + (float3(dr, dp, st2) - 0.5) * 0.35); c = lerp(c, float3(0.34, 0.010, 0.009) * (0.45 + 0.75 * st2 + 0.25 * dr) * vL, so * 0.94); c += so * (pow(max(dot(normalize(normalize(-vW) + _ImagoSun), bn), 0.0), 60.0) * float3(1.0, 0.8, 0.7) * vFx.w + 0.10 * pow(1.0 - max(dot(bn, normalize(-vW)), 0.0), 3.0)); }
+                so = max(so, k * smoothstep(0.62, 0.66, st2 + k * 0.10)); float3 bn = normalize(normalize(vN) + (float3(dr, dp, st2) - 0.5) * 0.35); c = BloodOn(c, so, so * (0.25 + 0.75 * st2 + 0.30 * dr), bn, vW, vL, vFx.w); }
 
                 if (back) c = float3(0.16, 0.012, 0.011) * (0.4 + vL * 0.6);
                 return c;
@@ -275,14 +276,7 @@ Shader "IMAGO/AgnecCut"
                     float fade = saturate((cw - 0.03) / 0.05), edge = 1.0 - fade * 0.45 * (1.0 - saturate((fl.a - cw) / 0.08));
                     c = fl.a < cw ? ImagoToScreen(fl.rgb) * L * 1.05 : c * edge;
                 }
-                if (_Hurt > 0.01)    // кровь на мраморе: потёки сверху вниз, чем сильнее ранен — тем больше
-                {
-                    float k = n3(i.rest * 2.7 + 5.0) * 0.65 + n3(i.rest * 6.5) * 0.35;
-                    float st = n3(float3(i.rest.x * 26.0, i.rest.y * 2.4, i.rest.z * 26.0) + 11.0) * 0.7 + n3(float3(i.rest.x * 60.0, i.rest.y * 5.0, i.rest.z * 60.0)) * 0.3;
-                    float w = smoothstep(0.80 - 0.34 * _Hurt, 0.95 - 0.34 * _Hurt, k), m = smoothstep(0.66 - 0.34 * w, 0.72 - 0.30 * w, st) * smoothstep(0.02, 0.25, w);
-                    c = lerp(c, float3(0.30, 0.014, 0.012) * L * (0.85 + 0.5 * st), m * 0.9);
-                    c += m * pow(max(dot(normalize(e + _ImagoSun), n), 0.0), 24.0) * float3(0.50, 0.42, 0.40);
-                }
+                if (_Hurt > 0.01) c = BodyBlood(c, i.rest, i.viewWS, n, L, _Hurt, i.sun);      // кровь на мраморе: чем сильнее ранен, тем больше открылось ран и тем ниже стекло
                 c = CutLook(c, away, i.cs.xyz, i.ca, i.cc, i.rest, L, i.viewWS, n, float4(0.0, 0.0, 0.0, i.sun), back);
                 if (left < 0.2) c = ashLook(c, left, L, i.rest);
                 float rm = 1.0 - abs(dot(n, e)), rim = rm * rm;

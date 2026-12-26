@@ -26,10 +26,10 @@ Shader "IMAGO/Puddle"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #include "ImagoSkyCommon.hlsl"
             #include "ImagoLive.hlsl"
+            #include "ImagoMirror.hlsl"
 
             float _ImagoSnap;
             float _ImagoWet;
-            float4 _ImagoMirror;                 // x — шагов луча, y — во сколько раз растёт шаг
 
             struct Attributes
             {
@@ -44,19 +44,6 @@ Shader "IMAGO/Puddle"
                 float3 posWS      : TEXCOORD2;
                 float4 scr        : TEXCOORD4;
             };
-
-            // место на экране 0…1 по точке в пространстве кадра
-            float2 ScreenOf(float4 c) { return float2(c.x, c.y * _ProjectionParams.x) / c.w * 0.5 + 0.5; }
-
-            // глубина точки экрана в метрах (читаем точкой: в цикле обычная выборка запрещена)
-            float EyeAt(float2 uv) { return LinearEyeDepth(LoadSceneDepth(uint2(saturate(uv) * (_ScaledScreenParams.xy - 1.0))), _ZBufferParams); }
-
-            float3 Dusk(float3 d)
-            {
-                float m = max(d.y, 0.0), t = max(dot(d, _ImagoSun), 0.0);
-                float3 c = lerp(float3(0.50, 0.40, 0.36), float3(0.24, 0.28, 0.38), smoothstep(0.02, 0.55, m));
-                return c + _ImagoSunC * (pow(t, 4.0) * 0.28 + pow(t, 40.0) * 0.6);
-            }
 
             Varyings vert(Attributes v)
             {
@@ -88,45 +75,7 @@ Shader "IMAGO/Puddle"
                 float k = (w.x * (0.42 + 0.58 * f * f) + (1.0 - w.x) * w.y * 0.22 * f * f * f) * smoothstep(75.0, 30.0, dist) * lerp(0.30, 1.0, smoothstep(0.12, 0.36, lum));
                 clip(k - 0.02);
 
-                float t0 = _Time.y;
-                float2 rp = float2(SAMPLE_TEXTURE2D(_ImagoSmog, sampler_ImagoSmog, i.posWS.xz * 0.21 + t0 * 0.021).r, SAMPLE_TEXTURE2D(_ImagoSmog, sampler_ImagoSmog, i.posWS.zx * 0.23 - t0 * 0.017).g) - 0.5;
-                float3 n = normalize(float3(rp.x * 0.075, 1.0, rp.y * 0.075)), r = normalize(reflect(view, n));
-                r.y = max(r.y, 0.012);
-
-                float dt = 0.18, t = 0.14, hit = 0.0;
-                float2 uv = ScreenOf(i.scr);
-                int steps = int(_ImagoMirror.x);
-                float4 c0 = TransformWorldToHClip(i.posWS), cr = mul(UNITY_MATRIX_VP, float4(r, 0.0));      // место на экране вдоль луча — прямая: начало и шаг на метр
-                for (int s = 0; s < steps; s++)
-                {
-                    float4 c = c0 + cr * t;
-                    if (c.w < 0.2) break;
-                    float2 u = ScreenOf(c);
-                    if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
-                    float z = EyeAt(u), over = z < 0.6 ? 0.0 : c.w - z;      // руки и оружие в лужах не отражаем
-                    uv = u;
-                    hit = z > 1200.0 ? 0.6 : (over > 0.02 ? 0.5 : 0.0);
-                    if (over > 0.02 && over < 0.35 + dt * 2.0)
-                    {
-                        float a = t - dt, b = t;
-                        for (int q = 0; q < 4; q++)
-                        {
-                            float m = (a + b) * 0.5;
-                            float4 c2 = c0 + cr * m;
-                            float2 u2 = ScreenOf(c2);
-                            if (EyeAt(u2) < c2.w) { b = m; uv = u2; } else a = m;
-                        }
-                        hit = 1.0;
-                        break;
-                    }
-                    dt *= _ImagoMirror.y;
-                    t += dt;
-                }
-                float2 e = smoothstep(float2(0.0, 0.0), float2(0.10, 0.12), uv) * smoothstep(float2(0.0, 0.0), float2(0.10, 0.06), 1.0 - uv);
-                float inside = hit > 0.0 ? e.x * e.y : 0.0, sp = 0.006 + 0.012 * min(t / 20.0, 1.0);
-                float3 col = (SampleSceneColor(uv) * 2.0 + SampleSceneColor(uv + float2(0.0, sp)) + SampleSceneColor(uv - float2(0.0, sp))) * 0.25;
-                col = lerp(Dusk(r) * 0.8, min(ImagoToScreen(col), 2.5), inside);
-                return half4(ImagoToLinear(col), min(k, 0.92));
+                return half4(ImagoToLinear(ImagoReflection(i.posWS, i.scr, view, 1.0)), min(k, 0.92));
             }
             ENDHLSL
         }

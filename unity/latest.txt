@@ -1,4 +1,4 @@
-3.7.1
-aae74b9241a23d3417040701da4b454842665dea3c3fa75425d22a4b523e2b80
-Sniper rifle: a headshot deals 350 instead of 500 and drops Agnec or Mage to one knee, breaking the attack. In slow time it is still 500.
-Снайперская винтовка: в голову 350 вместо 500, Агнец и Маг падают на колено, удар срывается. В замедлении по-прежнему 500.
+3.8.0
+f94ab977fe04daa2aa07519e2211fa486b94ae02f8400d34d7a0e9b06ff49600
+Blood is remade: pools and splashes behave like real liquid, reflect the city, run down walls in drips, and wounds open on enemies one after another.
+Кровь сделана заново: лужи и брызги как настоящая жидкость, в них отражается город, по стенам текут потёки, раны на врагах открываются одна за другой.
