@@ -35,7 +35,7 @@ export class Enemy {
     if (this.invul){ G.fx.sparks(H.point, back, [0.9, 0.9, 1], 4, 6); G.sfx.play('tick', H.point, 0.5, 0.6); return; }
     const dmg = this.modify(H, H.amount * mult, weak); if (dmg <= 0) return; this.hp -= dmg; this.recent += dmg; this.lastHurt = G.t; G.stat('dmg', Math.min(dmg, dmg + Math.min(0, this.hp)));
     const LM = G.limb, spare = this.hp <= 0 && LM && this.spare(H); if (spare) this.hp = 1; this.flash = Math.min(1, this.flash + (H.kind === 'saw' ? 0.18 : 0.6)); if (H.kind !== 'saw') G.marker(weak, this.hp <= 0);
-    this.bleed(H, dmg, weak); const h = G.hero; if (len(sub(h.chest, H.point)) < 4.5) h.heal(dmg * (H.precise ? 0.25 : 0.12));
+    this.bleed(H, dmg, weak); const h = G.hero; if (len(sub(h.chest, H.point)) < 4.5) h.heal(dmg * (H.heal || (H.precise ? 0.25 : 0.12)));
     this.kick(H.dir, clamp(dmg * (H.kind === 'heavy' ? 0.6 : 0.35), 2, 22) * (H.kind === 'saw' ? 0.35 : 1), H.point); this.onHurt(H, dmg, weak); if (LM && !spare && this.hp > 0) LM.hurt(this, H, dmg);
     if (this.hp <= 0 && !this.dead){ this.headKill = weak; this.hp = 0; this.dead = true; G.stat('kill', this); this.die(H); }
   }

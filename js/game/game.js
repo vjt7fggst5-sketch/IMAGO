@@ -48,7 +48,7 @@ export function createGame(data, ui = {}){
   }
   /** Один кадр. I: {mx, mz, yaw, jump, dash, slide, fire, firePress, alt, altPress, rel, chain, chainPress}; look(S, dt) ставит глаз и прицел после шага героя. */
   G.tick = (real, I, look) => {
-    G.frame++; let ts = 1; if (G.guns.slow > 0) ts = 0.28; if (G.wheel) ts = 0.1; if (G.hitstop > 0){ G.hitstop -= real; ts = Math.min(ts, 0.12); } if (G.hero.dead) ts = Math.min(ts, 0.35); G.scale += (ts - G.scale) * Math.min(1, real * (ts < G.scale ? 30 : 9)); const dt = real * G.scale; G.dt = dt; G.rdt = real; G.t += dt; if (!G.ended) G.stats.time += real;
+    G.frame++; let ts = 1; if (G.guns.slow > 0) ts = G.guns.slowTo; if (G.wheel) ts = 0.1; if (G.hitstop > 0){ G.hitstop -= real; ts = Math.min(ts, 0.12); } if (G.hero.dead) ts = Math.min(ts, 0.35); G.scale += (ts - G.scale) * Math.min(1, real * (ts < G.scale ? 30 : 9)); const dt = real * G.scale; G.dt = dt; G.rdt = real; G.t += dt; if (!G.ended) G.stats.time += real;
     const a = G.hero.alive; step(S, a ? {mx: I.mx, mz: I.mz, yaw: I.yaw, jump: I.jump, dash: I.dash, slide: I.slide, enemyNear: I.jump && !S.grounded && enemyNear()} : {mx: 0, mz: 0, yaw: I.yaw, jump: false, dash: false, slide: false}, dt, W);
     if (S.dead){ S.dead = false; const p = G.safe || [at[0], at[1], at[2]]; Object.assign(S, newState(p[0], p[1] + 0.3, p[2], I.yaw), {stamina: S.stamina}); G.hero.damage(20, null, 0); } else if (S.grounded && S.p[1] > -9) G.safe = S.p.slice();
     look(S, dt); G.hero.tick(dt); if (a){ G.chain.tick(dt, I.chain, I.chainPress); G.guns.tick(dt, I); slam(); } else G.guns.tick(dt, {});

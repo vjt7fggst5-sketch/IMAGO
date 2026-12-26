@@ -418,6 +418,25 @@ export function lance(b, a, c, t, seed, C){
   for (let i = 0; i < 4; i++){ const q = 1.2 + i * 2.6; if (q < l) b.decal(add(a, d, q + 5 * t), 0.35 + (1.3 - 0.2 * i) * k, K.RING, k, i * 0.3, 1.0, A, B, 0.6, d); }      // кольца у ствола
   for (let i = 0; i < 30; i++){ const q = l * rnd(seed + i * 3.3) * (i < 12 ? 0.25 : 1), o = sph(seed + 4, i), e = add(add(a, d, q), o, 0.10 + 0.9 * k); b.sprite(e, 0.12 * (1 - k), K.GLOW, 0, 0, 1.3 * (1 - k), A, B); } if (t < 0.5) for (let i = 0; i < 5; i++) b.bend(add(a, d, Math.min(l, 1.5 + i * i * 1.4)), 1.6 + i * 0.7, HEAT, t / 0.5, 0.16, i * 0.2);
 }
+// след винтовки: тонкая белая нить, вокруг зелёный свет, вдоль неё расходятся кольца сжатого воздуха, потом нить рвётся на искры; t 0…RAIL_T
+export const RAIL_T = 0.95;
+export function rail(b, a, c, t, seed, C){
+  if (t < 0 || t > RAIL_T) return; const [A, B] = C, v = sub(c, a), l = len(v), d = norm(v), bs = basis(d), k = t / RAIL_T; if (l < 0.3) return; const P = []; for (let i = 0; i <= 12; i++) P.push(add(a, d, l * i / 12));
+  if (t < 0.14) b.ribbon(P, () => 0.13 * (1 - t / 0.14), K.BEAM, 0, 0.2, 3.0, [1, 1, 1], A); if (t < 0.5) b.ribbon(P, () => 0.34 * Math.pow(1 - t / 0.5, 0.8), K.BEAM, Math.pow(t / 0.5, 1.5) * 0.92, rnd(seed), 1.25, A, B, 0.3); b.ribbon(P, () => 0.80 * (1 - k), K.BOLT, 0.42 + 0.58 * k, rnd(seed + 1), 0.30 * (1 - k), B, B);
+  { const n = Math.min(48, Math.ceil(l / 1.2)), H = []; for (let i = 0; i <= n; i++){ const q = i / n, w = 0.16 * sm(t / 0.5) * Math.min(1, q * l * 0.4); H.push(at(a, bs, w * Math.sin(q * l * 1.9 + seed) + 0.5 * w * Math.sin(q * l * 4.3 + seed * 2), w * Math.cos(q * l * 1.6 + seed * 3), l * q)); } b.ribbon(H, () => 0.050 * (1 - k * k), K.BOLT, 0.10 + 0.88 * k, rnd(seed + 3), 1.35, A, B); }
+  for (let i = 0; i < 9; i++){ const q = 1.1 + i * 1.5 + i * i * 0.62, u = cl((t - 0.012 * i) / (0.34 + 0.03 * i)); if (q > l || u <= 0 || u >= 1) continue; b.decal(add(a, d, q), 0.10 + (0.75 + 0.05 * i) * Math.pow(u, 0.6), K.RING, 0.15 + 0.85 * u, i * 0.3, 0.95 * (1 - u), A, B, 0.35, d); }      // кольца сжатого воздуха
+  for (let i = 0; i < 34; i++){ const q = l * (i < 14 ? 0.22 : 1) * rnd(seed + i * 3.3), o = sph(seed + 4, i), u = cl(t / (0.35 + 0.6 * rnd(seed + i))); if (u >= 1) continue; b.spark(add(add(a, d, q), o, 0.05 + 0.55 * u), norm(add(d, o, 0.5)), 0.30 * (1 - 0.6 * u), 0.012, u, A, B, 1.2); }
+  if (t < 0.45) for (let i = 0; i < 5; i++) b.bend(add(a, d, Math.min(l, 1.2 + i * i * 1.5)), 1.1 + i * 0.6, HEAT, t / 0.45, 0.15, i * 0.2);
+}
+// пуля винтовки в голову: звезда на входе, кольцо поперёк полёта и конус осколков света навылет; d — куда летела
+export const PIERCE_T = 0.42;
+export function pierce(b, p, d, t, size, C, seed){
+  if (t < 0 || t > PIERCE_T) return; const [A, B] = C, k = t / PIERCE_T, bs = basis(d), z0 = cl(len(sub(p, b.cam)) / 9, 0.12, 1); size *= z0;      // вплотную вспышка маленькая: не слепит
+  if (t < 0.12){ const u = t / 0.12; b.sprite(p, (1.1 + 1.7 * u) * size, K.FLASH, u, rnd(seed), 1.3, A, B, 0, seed); b.streak(p, 2.6 * size * (1 - 0.4 * u), 0.10 * size, u, 1.3, A, B); } b.sprite(p, 1.3 * size, K.GLOW, 0, 0, 1.0 * Math.pow(1 - k, 3), A, B);
+  b.decal(p, (0.20 + 0.85 * Math.pow(k, 0.5)) * size, K.RING, k, rnd(seed + 1), 1.0 * (1 - k), A, B, 0.45, d); b.decal(add(p, d, 0.8 * size), (0.12 + 0.55 * Math.pow(k, 0.5)) * size, K.RING, k, rnd(seed + 2), 0.8 * (1 - k), A, B, 0.45, d);
+  for (let i = 0; i < 26; i++){ const a = rnd(seed + i * 2.1) * TAU, r = 0.10 + 0.34 * rnd(seed + i * 1.7), v = (9 + 15 * rnd(seed + i * 3.9)) * size, u = cl(t / (0.18 + 0.34 * rnd(seed + i))); if (u >= 1) continue; const q = norm(at([0, 0, 0], bs, Math.cos(a) * r, Math.sin(a) * r, 1)), z = v * t * (1 - 0.45 * u); b.spark(add(p, q, z), q, 0.55 * (1 - u) * size, 0.018 * size, u, A, B, 1.3); }
+  if (t < 0.3) b.bend(add(p, d, 0.4), 2.2 * size, WAVE, t / 0.3, 0.22);
+}
 // колодец: чёрная дыра. Диск вокруг неё, загнутый свет, всё падает внутрь. k — раскрылся ли, R — откуда тянет
 export function well(b, p, t, k, R, seed, C){
   if (k <= 0.01) return; const [A, B] = C, st = Math.floor(t * 18), n1 = norm([0.35 * Math.sin(t * 0.7), 1, 0.35 * Math.cos(t * 0.9)]);

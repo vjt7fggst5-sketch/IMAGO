@@ -1,5 +1,10 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.7.0', date: '26 December 2026', items: [
+    'New weapon: the Verdict sniper rifle, slot 6. Hold fire for one shot every three seconds. Headshots do massive damage, and the bullet flies on through everyone it kills.',
+    'Its ability is Silence: time almost stops for about six seconds, the scope zooms in, and you get three shots in a row. After the third, time comes back.',
+    'The weapon wheel now has six sectors. The Spear is now called Beam so it is not confused with the rifle.',
+  ]},
   {v: '3.6.0', date: '26 December 2026', items: [
     'Bodies and severed limbs crumble away after 6 seconds: they are eaten through everywhere at once, without turning black. Blood and organs stay longer, all for the same time.',
     'Blood is redrawn and far lighter on the graphics chip: before, hundreds of layers piled up where the fighting was.',

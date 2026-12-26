@@ -125,7 +125,7 @@ in vec3 aP, aA, aB, aD; in vec4 aC; uniform vec2 _Size; out vec3 a, b, d; out ve
 
 const N = 16, MAXQ = 160, CREAM = [1, 0.955, 0.90], SOFT = [1, 0.62, 0.42], GOLD = [1, 0.36, 0.055], RED = [1, 0.30, 0.17], DIM = [0.62, 0.42, 0.33], INK = [0.09, 0.035, 0.015];
 /** Цвет плазмы в трубе — как свечение самого оружия в руках: по видам (TINT в weapons.js), у «Шквала» — огонь. */
-export const PLASMA = [[0.12, 0.58, 1.0], [1.0, 0.40, 0.06], [0.66, 0.16, 1.0], [1.0, 0.25, 0.05]];
+export const PLASMA = [[0.12, 0.58, 1.0], [1.0, 0.40, 0.06], [0.66, 0.16, 1.0], [1.0, 0.25, 0.05], [0.04, 0.92, 0.36]];
 
 /** Складывает приборы в список прямоугольников. x, y — в единицах рамы от левого верхнего угла табло. */
 export function dialBook(){
@@ -152,7 +152,7 @@ export function dialSet(B, L, s, touch){
     B.say(0.75, 5.86, num, 7.5, nc, 2, 1.1, -0.015); B.put(1, W / 2, 7.84, W / 2 - 0.75, 1.32, [s.hp / 100, s.lag / 100, s.hard / 100]); const x0 = W - 15.7;
     B.say(x0, 2.75, W_.d, 1.8, SOFT, 0, 0.8, 0.03); B.say(x0, 5.52, W_.j, 1.8, SOFT, 0, 0.8, 0.03); for (let i = 0; i < 3; i++) B.put(3, W - 1.98 - (2 - i) * 2.72, 2.10, 1.30, 0.90, [s.st[i], s.sf[i], i * 1.7 + 0.4], GOLD); for (let i = 0; i < 3; i++) B.put(4, W - 1.98 - (2 - i) * 2.72, 4.88, 1.10, 1.10, [s.jumps[i], s.jf[i], i], GOLD);
   }
-  const g = s.gun, GW = gn.w / u; B.at(gn.x, gn.y - s.top, u, s.on[1]); B.put(7, GW / 2, H / 2, GW / 2, H / 2, [s.refl + 9, 0, 0], CREAM, 0.05); const pc = PLASMA[g.slot === 2 && g.v === 0 ? 3 : g.v];
+  const g = s.gun, GW = gn.w / u; B.at(gn.x, gn.y - s.top, u, s.on[1]); B.put(7, GW / 2, H / 2, GW / 2, H / 2, [s.refl + 9, 0, 0], CREAM, 0.05); const pc = PLASMA[g.slot === 5 ? 4 : g.slot === 2 && g.v === 0 ? 3 : g.v];
   if (touch){
     const x1 = GW - 13.6; let z = 4.6; const w = B.wide(g.w, z); if (w > x1 - 1.8) z *= (x1 - 1.8) / w; B.say(0.95, 4.05, g.w, z, CREAM, 0, 1); B.put(2, (0.9 + x1) / 2, 6.88, (x1 - 0.9) / 2, 1.46, [g.k, g.hot, g.shot], pc);
     B.put(8, GW - 12.4, H / 2, 0.07, 3.9, [0, 0, 0], [1, 0.45, 0.2, 0.55], 0); const t = String(s.left), cx = GW - 6.3; B.say(cx - B.wide(t, 6.4) / 2, 5.25, t, 6.3, CREAM, 2, 1); B.say(cx - B.wide(W_.e, 2.35) / 2, 8.15, W_.e, 2.35, SOFT, 0, 0.8);

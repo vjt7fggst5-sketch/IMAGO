@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.6.0';
+const VERSION = '3.7.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -42,7 +42,7 @@ const REVS = {
  "audio/fight1.mp3": "4ea967acb916",
  "audio/fight2.mp3": "8f39fcddb388",
  "audio/music.json": "2df25171f3d3",
- "audio/sfx.bin": "4e9cdbbbffff",
+ "audio/sfx.bin": "aa42c45ebc56",
  "models/agnec.glb": "17fc30f98ef3",
  "models/archer.glb": "1921e9d58661",
  "models/blood.webp": "dd383f69a57c",
@@ -53,7 +53,7 @@ const REVS = {
  "models/guns-dec.png": "b60380ce1e6e",
  "models/guns-dec_en.png": "8367d933801d",
  "models/guns-det.png": "7caae4a593bf",
- "models/guns.bin": "3abb44b49800",
+ "models/guns.bin": "5d6a8ab10d99",
  "models/guns/bochka-c.webp": "caf32bfd1784",
  "models/guns/bochka-n.webp": "df91756b3a68",
  "models/guns/bochka2-c.webp": "1e7b26dd295d",
@@ -74,6 +74,8 @@ const REVS = {
  "models/guns/metka-n.webp": "45e13d58cbf9",
  "models/guns/pila-c.webp": "f7e57c571284",
  "models/guns/pila-n.webp": "e9cf656fef92",
+ "models/guns/prigovor-c.webp": "76118465d7fb",
+ "models/guns/prigovor-n.webp": "213c611fc8d0",
  "models/guns/razryad-c.webp": "0a2589882ac1",
  "models/guns/razryad-n.webp": "c55929d0d4c1",
  "models/guns/rikoshet-c.webp": "562877c59242",
