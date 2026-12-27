@@ -70,7 +70,7 @@ ec2c6404263a7699583c3dcbce1cfd23811e58e0d61b6bfc3e36b041454e015c  ./Resources/Ar
 cdbf337d34514492073f789c83387daa72f8f52df07471ea251f7c32be04ab35  ./Resources/Arena/arena_frac.bytes
 82eb9f94f4ab5138a4a8d1aefcee97cc5ed02e5c7713f5b76a6a06af1e8e9a26  ./Resources/Arena/arena_glass.bytes
 05a75cf6ea686d0f11455bd5009f2ac1f94e0d2ae711e87a7e67aaa858a0ff3e  ./Resources/Arena/arena_hang.txt
-6751d511335ed9d7d91a8ca9ed0ec48d3fcc57a47e769c0bab8ba1539ef99d58  ./Resources/Arena/arena_mesh.bytes
+5dc80b30119d192fe7aa58fa29c4eb17295e6763b63b42cd7cd3a81a20357b0c  ./Resources/Arena/arena_mesh.bytes
 3a1508b613ac8aeba16176d8715dd2c5e0c983925a032a98db12bbd090ce3a44  ./Resources/Arena/arena_meta.txt
 e0799d88475fedfe0c4efad3da5a1383c1ea3db75cefd5b4dca7705d6deb6016  ./Resources/Arena/arena_nav.bytes
 73bcc59a53d33c66ee2e51f96e8423a8139ecd187761faa36b2d86ba347765e4  ./Resources/Arena/arena_seen.bytes
@@ -78,7 +78,7 @@ e0799d88475fedfe0c4efad3da5a1383c1ea3db75cefd5b4dca7705d6deb6016  ./Resources/Ar
 7fe95ca358634dc482f51852bd004f04fe7ad731b0d4d2865fcf9b5e29b25b3e  ./Resources/Arena/arena_sun.bytes
 5b4dc0ade33bd8bbf4bd3fbad61da9d3474708594eef6be8c8d25a20332aea86  ./Resources/Arena/arena_tv.bytes
 26a7fd6ee64085474435d1024caa6568c1dd48fb3999e1086d643b21d4aef5d2  ./Resources/Arena/arena_under.bytes
-b5a36ec13127334c699ae8948c5e8fb8e2d9b59816387070c581ca23f089876b  ./Resources/Arena/city.bytes
+64d4daee92ff3d81149edf6ab9f171215ad1addcb9b467e55b884dd2dc71b362  ./Resources/Arena/city.bytes
 913d233f91a6b2f4111226cede0b755e8b434d1f7ad288392f9b00b025dbb3c2  ./Resources/Arena/frac_1.bytes
 7ac8fbb4494d1bc5d13804fc8af5ffb790b9994464603182e3216c878d4c2c3f  ./Resources/Arena/frac_2.bytes
 93210bfb512066abbea64264b40e9cf2803c4daaa569f24565f0a5a2f842a252  ./Resources/Arena/frac_3.bytes
@@ -90,7 +90,7 @@ c669fa01538d3f1562ab0d904666522532500a6aa80da6d136bfac22578f45ff  ./Resources/Ar
 7eb92796eae7603faf08d317fe61b4c9567dd64cf3683449a1c40ee3ffd84c63  ./Resources/Arena/tv_en.bytes
 bc02ad54ded4b623ea350e530cdaf1be0277817fe5b47dcfba0b4cbf96c532eb  ./Resources/Arena/tvid.bytes
 784707595c33176692ab1e5b9f51342e75f9f50c7f797dd57580b731813cc9a7  ./Resources/Arena/tvid_en.bytes
-04e08d3dab3125304ac8973d37f15cb6be90109f41989bb55d03b98654d68d35  ./Resources/Arena/windows.bytes
+ecd26c59bc1a6c7a5bfcc85130b72820884261f66de34b229094895b30a680f1  ./Resources/Arena/windows.bytes
 b60380ce1e6e0b247e81e2fbd41fc03d590b71e75ee8047ef9b476e200f9fe36  ./Resources/Arsenal/gun_dec.bytes
 8367d933801d0e4272e9d9366c4c08daf53399fe9cff6fb56cb05155dc4181ca  ./Resources/Arsenal/gun_dec_en.bytes
 7caae4a593bf412d9614cbb192e9651827a7f002be35e94015839e1043abf817  ./Resources/Arsenal/gun_det.bytes
@@ -213,7 +213,7 @@ bf6c33f087d34c3ac53687d0105262e411bc8a63c1e23e73c9ee44855e62e4b5  ./Scripts/Core
 0641e95a9f5149718dafd5969f7ca64960415681091019a730071f7f1ca7ac59  ./Scripts/Core/Inp.cs
 b9537387851c3acd6d72406b5a690c6614cd9f008bd5e4ddbc1f0d52011a0c41  ./Scripts/Core/Lang.cs
 d3a54683cf8d09138e51f21f66ce6b055f9755b7b909faf0795560287f6447ba  ./Scripts/Core/Snd.cs
-dd2ba7c1d5dc1bda31b241ff99655f4f0ab729f5301c3a86b5c8a6555bdf0d1a  ./Scripts/Core/Updater.cs
+bf62ff75efbc83fa845640e2e7cc252b27d3061409855478c5b4eb9e7d67e115  ./Scripts/Core/Updater.cs
 9dab0dd74bd640bdfc02b70b9d425db8ced65b40279cd390c2384b0b4f144a8a  ./Scripts/Core/Warm.cs
 cf07b4d92cab65f398c7de0a1339d83fcca0448ebae723d682962b7ca4264333  ./Scripts/Enemies/AgnecAI.cs
 c72d11ba2f1eb8fd783b4da90e1377f5a3bfaf2607fd266269b8ff00bb86c5f8  ./Scripts/Enemies/Anatomy.cs

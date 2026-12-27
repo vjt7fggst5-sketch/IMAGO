@@ -70,7 +70,7 @@
 23416 ./Resources/Arena/arena_frac.bytes
 25273 ./Resources/Arena/arena_glass.bytes
 1765 ./Resources/Arena/arena_hang.txt
-10077870 ./Resources/Arena/arena_mesh.bytes
+10108265 ./Resources/Arena/arena_mesh.bytes
 3467 ./Resources/Arena/arena_meta.txt
 50200 ./Resources/Arena/arena_nav.bytes
 147338 ./Resources/Arena/arena_seen.bytes
@@ -90,7 +90,7 @@
 2475259 ./Resources/Arena/tv_en.bytes
 11563 ./Resources/Arena/tvid.bytes
 11722 ./Resources/Arena/tvid_en.bytes
-282120 ./Resources/Arena/windows.bytes
+282126 ./Resources/Arena/windows.bytes
 83171 ./Resources/Arsenal/gun_dec.bytes
 79419 ./Resources/Arsenal/gun_dec_en.bytes
 1483802 ./Resources/Arsenal/gun_det.bytes
