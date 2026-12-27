@@ -1,4 +1,4 @@
-3.9.2
-b605fa05721c4dd02b7c912f76296917bd64eb45dc736ec745c475180abcfa69
-Fixes the update that did not build. New since 3.8: a flying-car parking lot with cars you can drop on enemies, solid shuttle engines, and the V key no longer makes you fly.
-Исправлено обновление, которое не собиралось. Новое с 3.8: стоянка летающих машин, которые можно уронить на врагов, двигатели шаттла, а клавиша V больше не включает полёт.
+3.9.3
+e8904b1117a3cc5358cd4999af41db10ad1226cbff9412547dc49a4acbc18ede
+Parking lot: the invisible walls are gone, and the letters A, B and C stand in front of every beam.
+Стоянка: невидимых стен больше нет, буквы A, B и C теперь впереди всех балок.
