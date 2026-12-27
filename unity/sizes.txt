@@ -201,7 +201,7 @@
 791890 ./Resources/Pawn/pawn_flesh.bytes
 721888 ./Resources/Pawn/pawn_mesh.bytes
 902857 ./Resources/Pawn/pawn_tex.bytes
-4645 ./Resources/Update/update.txt
+4817 ./Resources/Update/update.txt
 12302 ./Scripts/ImagoArena.cs
 892 ./Scripts/Agnec/AgnecAnimator.cs
 10446 ./Scripts/Agnec/AgnecFactory.cs
@@ -276,5 +276,5 @@
 12082 ./Scripts/World/CityWindows.cs
 12219 ./Scripts/World/FxBuilder.cs
 21132 ./Scripts/World/GlassBreak.cs
-45204 ./Scripts/World/HangCars.cs
+45231 ./Scripts/World/HangCars.cs
 2156 ./Scripts/World/SkyBuilder.cs

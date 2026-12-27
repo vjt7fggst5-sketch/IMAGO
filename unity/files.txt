@@ -201,7 +201,7 @@ bc4f96f2454563ea2d38580f935d5152d2c8a16765b90c3e17325b48cf86943f  ./Resources/Ma
 7c409de97c7931343454aa78fab9c35135473e607e4b6979d4d8fb2de68a1d2e  ./Resources/Pawn/pawn_flesh.bytes
 7a35b92866ec96688cfd31532e79ed864841247a14bd5a0d186a0dbd6d12549e  ./Resources/Pawn/pawn_mesh.bytes
 df7f73ec8b7f6e2ee94d6ea1dfb49fd9cb8a8a4b664c66baaadeb5272936cfcf  ./Resources/Pawn/pawn_tex.bytes
-f034097a67bcbd7e1ec7aeea68d70b3380017edee91275b08b11b3e3900a23e3  ./Resources/Update/update.txt
+95429e1fe8d99654e87a4bace1faa2cc2cc574833beaf6db5d4a64346ca61247  ./Resources/Update/update.txt
 eb914aed194214684ae4a9ee698dcd446d2d339552b28e864b51733983801b76  ./Scripts/ImagoArena.cs
 ac609635608f4eeaaf6deab2ebfb4d8c5f3afea5fb0390e9127deac33d250a0c  ./Scripts/Agnec/AgnecAnimator.cs
 4e4d5873f7727c6e3cd51811066c15c182922c3ae9725ca400f9d6434cfdd9d0  ./Scripts/Agnec/AgnecFactory.cs
@@ -213,7 +213,7 @@ bf6c33f087d34c3ac53687d0105262e411bc8a63c1e23e73c9ee44855e62e4b5  ./Scripts/Core
 0641e95a9f5149718dafd5969f7ca64960415681091019a730071f7f1ca7ac59  ./Scripts/Core/Inp.cs
 b9537387851c3acd6d72406b5a690c6614cd9f008bd5e4ddbc1f0d52011a0c41  ./Scripts/Core/Lang.cs
 d3a54683cf8d09138e51f21f66ce6b055f9755b7b909faf0795560287f6447ba  ./Scripts/Core/Snd.cs
-bf62ff75efbc83fa845640e2e7cc252b27d3061409855478c5b4eb9e7d67e115  ./Scripts/Core/Updater.cs
+b1b71824712c7e74ef07dfbb11fcd1e27eaeba9458476dad00b65be7e587e056  ./Scripts/Core/Updater.cs
 9dab0dd74bd640bdfc02b70b9d425db8ced65b40279cd390c2384b0b4f144a8a  ./Scripts/Core/Warm.cs
 cf07b4d92cab65f398c7de0a1339d83fcca0448ebae723d682962b7ca4264333  ./Scripts/Enemies/AgnecAI.cs
 c72d11ba2f1eb8fd783b4da90e1377f5a3bfaf2607fd266269b8ff00bb86c5f8  ./Scripts/Enemies/Anatomy.cs
@@ -276,5 +276,5 @@ a041653de9720ae22b9dd1fbc90985d454b7bb1e078e52678e4865ecb3ffdcb4  ./Scripts/Worl
 f22655ebec6941ea92d387d5c3f5403fb507f4edd4d88083201cad5ac5777ca9  ./Scripts/World/CityWindows.cs
 6efee1afc3a19129dcb58ff8166f156d7a4d76c8241a3300d1c618111a97a70c  ./Scripts/World/FxBuilder.cs
 cae2ea164570607d644bcbcf424a85d4a37f69cb67777d94cb7525556afda88b  ./Scripts/World/GlassBreak.cs
-ed04bad75e10b48faa740b617098f041be3b89f225d3978d0025e2278668100e  ./Scripts/World/HangCars.cs
+8851b441f28c43e3c96ffee034ba14d7efec0e145a7d695f396f8161675884e4  ./Scripts/World/HangCars.cs
 f91891acaf771d8f06018ef83c0d2f819925310c971f8fb45f6e76a5546beb9a  ./Scripts/World/SkyBuilder.cs

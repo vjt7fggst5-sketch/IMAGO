@@ -31,9 +31,9 @@ namespace Imago
             }
         }
 
-        class Dent { public Vector3 p, d; public float k, r; }
+        internal class Dent { public Vector3 p, d; public float k, r; }
 
-        class Bit                                              // половинка зажима
+        internal class Bit                                              // половинка зажима
         {
             public int side, n;
             public Vector3 p, m, v, w, x, y, z;
@@ -41,7 +41,7 @@ namespace Imago
             public Transform t;
         }
 
-        class Glass { public CityWindows.Pane p; public Vector3 c0, u0, v0, n0, o0, c, u, v, n; public Vector3[] q0, q; }
+        internal class Glass { public CityWindows.Pane p; public Vector3 c0, u0, v0, n0, o0, c, u, v, n; public Vector3[] q0, q; }
 
         public class Car
         {

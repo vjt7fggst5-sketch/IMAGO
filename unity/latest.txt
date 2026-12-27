@@ -1,4 +1,4 @@
-3.9.1
-61dedd7f7a02301b86c8dd9b55d576a17d9e2f8a45a02512c3687139ea7294a8
-The crashed shuttle's engines are rebuilt: you no longer see through them. Also new since 3.8: a flying-car parking lot with cars you can drop on enemies, and the V key no longer makes you fly.
-Двигатели упавшего шаттла сделаны заново: больше не просвечивают. И новое с 3.8: стоянка летающих машин, которые можно уронить на врагов, а клавиша V больше не включает полёт.
+3.9.2
+b605fa05721c4dd02b7c912f76296917bd64eb45dc736ec745c475180abcfa69
+Fixes the update that did not build. New since 3.8: a flying-car parking lot with cars you can drop on enemies, solid shuttle engines, and the V key no longer makes you fly.
+Исправлено обновление, которое не собиралось. Новое с 3.8: стоянка летающих машин, которые можно уронить на врагов, двигатели шаттла, а клавиша V больше не включает полёт.
