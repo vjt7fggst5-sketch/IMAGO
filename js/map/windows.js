@@ -57,7 +57,7 @@ const FRAG = (FOG, LIVE) => `
     vec3 gls = room * (1.0 - F) * vec3(0.80, 0.84, 0.82) + rf * F * 3.2 + glint * (0.3 + F); gls = mix(gls, dc, dirt * 0.42); 
     vec3 col = mix(gls, room * 1.05, hole); col *= 0.35 + 0.65 * smoothstep(0.0, 0.03, edge); vec3 lv = live(vW, fN); col += lv * (0.05 + dirt * 0.12) * (1.0 - hole);
     if (fT < 0.5 && vD > 24.0) col = mix(col, vec3(0.12, 0.125, 0.14) * vLt, smoothstep(0.035, 0.025, abs(vQ.y - 0.64) * fS.y)); else if (fT > 0.5 && fT < 1.5 && vD > 24.0) col = mix(col, vec3(0.12, 0.125, 0.14) * vLt, smoothstep(0.045, 0.035, abs(vQ.y - 0.42) * fS.y));      // переплёт: вблизи он настоящий
-    col = throughAir(col, vW, vD); gl_FragColor = vec4(col, 1.0);
+    col = throughAir(col, vW, vD); vec2 far_ = abs(vQ - 0.5); if (max(far_.x, far_.y) > 0.56) col = min(col, vec3(0.16)); gl_FragColor = vec4(col, 1.0);      // створка ребром к глазу: числа на её краю вылетают за пределы и дают белую точку
   }`;
 const pic = url => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('не открылась картинка ' + url)); i.src = url; });
 const roomTex = (im, half) => { const c = document.createElement('canvas'), k = half ? 2 : 1; c.width = im.width / k; c.height = im.height / k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };

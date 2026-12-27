@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.9.3';
+const VERSION = '3.10.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -9,35 +9,35 @@ const KEEP = [SHELL, DATA, CDN];
 const REVS = {
  "arena/atlas.webp": "9585125c400f",
  "arena/atlas_en.webp": "e7f2cde41d3a",
- "arena/barrels.json": "8424dd2167a7",
- "arena/boxes.bin": "a0d375a9a068",
- "arena/cars.bin": "1a8d4352bde9",
+ "arena/barrels.json": "b8c05c086101",
+ "arena/boxes.bin": "a54bc41e0eef",
+ "arena/cars.bin": "9530ab864988",
  "arena/emis.png": "2df7c10f3676",
  "arena/emis_en.png": "08029f3f0b62",
  "arena/frac-1.webp": "de167b0b03b5",
  "arena/frac-2.webp": "6eaa009d8a09",
  "arena/frac-3.webp": "69b2ccc134f6",
  "arena/frac.bin": "cdbf337d3451",
- "arena/glass.bin": "a8810d1d212b",
- "arena/hang.txt": "05a75cf6ea68",
- "arena/lights.bin": "87877321b25d",
- "arena/map.jpg": "d6408e6febf6",
- "arena/mesh.bin": "1bae45b4516f",
- "arena/meta.json": "957472cd7b1a",
- "arena/nav.bin": "9d7f7f706652",
- "arena/panos.json": "f291e7ded124",
- "arena/panos.webp": "2f795096cb5d",
+ "arena/glass.bin": "a81c15aae359",
+ "arena/hang.txt": "d2a7ccdf0e5d",
+ "arena/lights.bin": "139e23428e93",
+ "arena/map.jpg": "e8618cee3f0c",
+ "arena/mesh.bin": "b4c2a2c2d303",
+ "arena/meta.json": "49eed240665a",
+ "arena/nav.bin": "0e6d084301c1",
+ "arena/panos.json": "cd7b245c95f5",
+ "arena/panos.webp": "bc27d02d5a93",
  "arena/rooms-l.webp": "f95bc962477d",
  "arena/rooms-s.webp": "1d84ea8fe75d",
- "arena/seen.bin": "6aeb52a602d1",
- "arena/spawn.txt": "5e4ac6af0d4e",
- "arena/tv.bin": "c7bcf9492f18",
+ "arena/seen.bin": "f4004f182947",
+ "arena/spawn.txt": "aaa29ca1b413",
+ "arena/tv.bin": "035163e74c5f",
  "arena/tv.jpg": "2933cb5c234c",
  "arena/tv_en.jpg": "7eb92796eae7",
  "arena/tvid.png": "bc02ad54ded4",
  "arena/tvid_en.png": "784707595c33",
- "arena/under.bin": "e255d748e480",
- "arena/windows.bin": "5dfe4e657337",
+ "arena/under.bin": "b7544a30b77d",
+ "arena/windows.bin": "72c345bfa8c4",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",
@@ -113,8 +113,8 @@ const REVS = {
  "models/marble.jpg": "a53f7342ea68",
  "models/organs.bin": "e80e7b4e7868",
  "models/pawn.glb": "4235b627ec7f",
- "models/probes.json": "f22218416e16",
- "models/probes.webp": "01c01db5f279"
+ "models/probes.json": "240ae8f01e65",
+ "models/probes.webp": "06b66f6e3c31"
 };
 
 const SHELL_FILES = [

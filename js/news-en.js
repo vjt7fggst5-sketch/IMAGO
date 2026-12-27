@@ -1,5 +1,11 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.10.0', date: '27 December 2026', items: [
+    'The flying car parking is rebuilt: open decks on round columns, no walls, painted bays with numbers and rows of lamps. You can run right through under the towers.',
+    'Cars stand straight in their bays, a few of them under covers.',
+    'Five cars stand on tilting pads at the deck edges. Shoot out a red strut from below: the pad drops and the car slides down onto the enemies.',
+    'Acolytes no longer get lost on the parking stairs.',
+  ]},
   {v: '3.9.3', date: '27 December 2026', items: [
     'Parking lot: invisible walls are gone. The side walls of every open bay used to be see-through, now you can see them.',
     'You no longer bump into empty air above the pile of wrecked cars or on the roofs.',

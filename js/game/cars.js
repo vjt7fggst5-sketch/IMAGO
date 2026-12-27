@@ -1,7 +1,7 @@
-// Машины на весу (Двор, стоянка): держатся на красных зажимах. Сбил зажим — машина переваливается через порог ячейки, падает и давит тех, кто внизу. Здесь только правила и физика, рисует js/map/cars.js.
+// Машины на весу (Двор, стоянка): стоят на откидных площадках, снизу их держат два красных упора; фургон — на крюке крана. Сбил упор — площадка откидывается, машина съезжает с неё, падает и давит тех, кто внизу. Здесь только правила и физика, рисует js/map/cars.js.
 // Место, поворот, зажимы — arena/hang.txt (arena/parking.py, take). Координаты игровые. В одном бою каждая падает один раз.
 import {cellList} from '../map/phys.js';
-import {CAR, SHAPE, mul, inv, carBoxes, freshCar} from '../map/hang.js';
+import {CAR, PLATE, SHAPE, mul, inv, plateR, carBoxes, freshCar} from '../map/hang.js';
 export {CAR, parseHang} from '../map/hang.js';
 import {E, PAL} from './fx.js';
 import {add, sub, dot, len, norm, cross, clamp, clamp01, range} from './combat.js';
@@ -9,8 +9,6 @@ import {Pawn} from './enemies.js';
 const UP = [0, 1, 0], rnd = Math.random;
 export function makeCars(G, hang = [], glass = [], view = {}){
   const W = G.rays.W, cars = hang.map(freshCar), base = hang; let busy = 0;
-  // выдвинутый лоток, на котором стоит машина: по нему она съезжает, а его край — опора, через которую переваливается
-  for (const c of cars) if (c.tray = [], !c.hook){ c.te = add(c.p, c.R[2], 1.08); for (let i = 0; i < W.n; i++){ const o = i * 15; if (Math.abs(W.B[o] - c.p[0]) + Math.abs(W.B[o + 1] - c.p[1]) + Math.abs(W.B[o + 2] - c.p[2]) < 1.8 && Math.abs(W.B[o + 12] - 0.07) < 0.01 && Math.abs(W.B[o + 14] - 1.5) < 0.05) c.tray.push(i); } }
   // стёкла этих машин: пока висит — обычные стёкла города, при падении едут вместе с кузовом
   for (const c of cars){ const S = SHAPE[c.kind], hy = S[2][1] + S[3][1]; c.glass = glass.filter(p => { if (p.kind !== 1) return false; const q = inv(c.R, sub(p.c, c.p)); return Math.abs(q[0]) < 1.5 && q[1] > 0 && q[1] < hy + 0.35 && Math.abs(q[2]) < 2.8; }).map(p => ({p, c0: p.c, q0: p.q, u0: p.u, v0: p.v, n0: p.n, o0: p.o, c: inv(c.R, sub(p.c, c.p)), q: p.q.map(x => inv(c.R, sub(x, c.p))), u: inv(c.R, p.u), v: inv(c.R, p.v), n: inv(c.R, p.n)})); }
   const carry = c => { for (const g of c.glass) if (!g.p.gone){ const p = g.p; p.c = add(c.p, mul(c.R, g.c)); p.q = g.q.map(x => add(c.p, mul(c.R, x))); p.u = mul(c.R, g.u); p.v = mul(c.R, g.v); p.n = mul(c.R, g.n); p.o = add(add(p.c, p.u, -p.w / 2), p.v, -p.h / 2); if (view.move) view.move(p); } };
@@ -27,7 +25,7 @@ export function makeCars(G, hang = [], glass = [], view = {}){
   /** Зажим сломан: машина пошла вниз. */
   function release(c, at = null){
     if (c.st !== 'hang') return; const h = G.hero, S = SHAPE[c.kind]; c.st = 'fall'; c.t = 0; c.still = 0; c.tip = !c.hook; c.hits = new Set(); c.dents = []; c.big = 0; c.scr = 0; busy++;
-    c.cm = [0, c.kind === 1 ? 0.72 : 0.58, 0]; c.x = add(c.p, mul(c.R, c.cm)); c.v = c.tip ? c.R[2].map(x => x * 3.6) : [0, -0.4, 0]; c.w = c.tip ? [0, 0, 0] : add(c.R[0].map(x => x * range(-0.9, 0.9)), c.R[2], range(-0.8, 0.8));
+    c.cm = [0, c.kind === 1 ? 0.72 : 0.58, 0]; c.x = add(c.p, mul(c.R, c.cm)); c.v = [0, c.tip ? 0 : -0.4, 0]; c.th = c.om = c.sl = c.sv = 0; c.swing = c.tip; c.knock = 0; c.w = c.tip ? [0, 0, 0] : add(c.R[0].map(x => x * range(-0.9, 0.9)), c.R[2], range(-0.8, 0.8));
     // точки, которыми кузов бьётся о город: углы днища, пояс, крыша
     const P = c.pts = [], [b, bh, k, kh] = S; for (const x of [-1, 1]) for (const z of [-1, 1]){ P.push([x * bh[0] * 0.94, b[1] - bh[1], z * bh[2] * 0.86], [x * bh[0] * 0.86, b[1] + bh[1] * 0.3, z * bh[2]], [x * kh[0], k[1] + kh[1], k[2] + z * kh[2] * 0.9]); } for (const x of [-1, 1]) P.push([x * bh[0], b[1], 0], [0, b[1] + 0.1, x * bh[2] * 1.03], [x * bh[0], b[1] + bh[1], x * 1.2]); P.push([0, k[1] + kh[1], k[2]], [0, b[1] - bh[1], 0]);
     // зажим разлетается пополам
@@ -35,7 +33,7 @@ export function makeCars(G, hang = [], glass = [], view = {}){
     G.sfx.play('carsnap', c.lock[0], 1.1, range(0.94, 1.06)); G.sfx.play('cargroan', c.p, 0.8, range(0.8, 0.9)); const l = len(sub(h.eye, c.p)); h.addShake(0.22 / (1 + l * 0.05)); carBoxes(W, c);
     for (const g of c.glass) if (g.p.f && G.city) G.city.burst(g.p);      // треснувшее высыпается от рывка, целое держится до удара
   }
-  const bit = (c, p, side) => ({side, p: p.slice(), R: c.lR.map(a => a.slice()), m: side ? [side * 1.58, 0.98, 0.6] : inv(c.lR, sub(c.lock[0], c.lp)), v: [c.out[0] * range(1.5, 3.5) + side * c.lR[0][0] * 1.6, range(1.5, 4), c.out[2] * range(1.5, 3.5) + side * c.lR[0][2] * 1.6], w: [range(-7, 7), range(-5, 5), range(-7, 7)], rest: false, n: 0});
+  const bit = (c, p, side) => ({side, p: p.slice(), R: c.lR.map(a => a.slice()), m: side ? [side * 1.25, -1.02, 1.73] : inv(c.lR, sub(c.lock[0], c.lp)), v: [c.out[0] * range(1.5, 3.5) + side * c.lR[0][0] * 1.6, range(1.5, 4), c.out[2] * range(1.5, 3.5) + side * c.lR[0][2] * 1.6], w: [range(-7, 7), range(-5, 5), range(-7, 7)], rest: false, n: 0});
   const spin = (R, w, h) => { for (let k = 0; k < 3; k++) R[k] = add(R[k], cross(w, R[k]), h); R[0] = norm(R[0]); R[1] = norm(add(R[1], R[0], -dot(R[0], R[1]))); R[2] = cross(R[0], R[1]); };
   function flyBit(b, h){      // половинка зажима: летит, кувыркаясь, стукнулась — легла
     if (b.rest) return; b.v[1] -= 24 * h; let c = add(b.p, mul(b.R, b.m)); const d = b.v.map(x => x * h), l = len(d), H = l > 1e-5 ? G.rays.ray(c, d.map(x => x / l), l + 0.14) : null;
@@ -46,7 +44,7 @@ export function makeCars(G, hang = [], glass = [], view = {}){
   // ---------------------------------------------------------------- твёрдое тело
   /** Коробки города, до которых машина может достать за этот кадр. */
   function around(c, dt){
-    const R = 3.3 + len(c.v) * dt, out = [], seen = new Set(), B = W.B; for (const dx of [-R, 0, R]) for (const dz of [-R, 0, R]) for (const i of cellList(W, c.x[0] + dx, c.x[2] + dz)){ if (seen.has(i) || W.F[i] & 4) continue; seen.add(i); if (!c.tray.includes(i)) add1(i); }
+    const R = 3.3 + len(c.v) * dt, out = [], seen = new Set(), B = W.B; for (const dx of [-R, 0, R]) for (const dz of [-R, 0, R]) for (const i of cellList(W, c.x[0] + dx, c.x[2] + dz)){ if (seen.has(i) || W.F[i] & 4) continue; seen.add(i); add1(i); }
     for (const i of W.dyn){ const s = i - W.n; if (s >= CAR.slot && Math.floor((s - CAR.slot) / CAR.per) !== c.i) add1(i); } return out;
     function add1(i){ const o = i * 15, d = [c.x[0] - B[o], c.x[1] - B[o + 1], c.x[2] - B[o + 2]]; let s = 0; for (let k = 0; k < 3; k++){ const q = Math.max(0, Math.abs(d[0] * B[o + 3 + k * 3] + d[1] * B[o + 4 + k * 3] + d[2] * B[o + 5 + k * 3]) - B[o + 12 + k]); s += q * q; } if (s < R * R) out.push(o); }
   }
@@ -59,12 +57,13 @@ export function makeCars(G, hang = [], glass = [], view = {}){
     const t = add(u, n, -vn), l = len(t); if (l > 1e-4){ const d = t.map(x => x / l), b = cross(r, d), kt = 1 + dot(cross(turn(c, b), r), d), f = Math.min(mu * j, l / kt); c.v = add(c.v, d, -f); c.w = add(c.w, turn(c, b), -f); } return -vn;
   }
   function body(c, L, h){
-    c.v[1] -= CAR.g * h; let top = 0, at = null, nn = null;
-    if (c.tip){      // съезжает по лотку и переваливается через его край
-      if (inv(c.R, sub(c.te, c.p))[2] < -2.5 || c.t > 2.2){ c.tip = false; c.w = add(c.w, c.R[2], range(-0.8, 0.8)); }
-      else { let u = 0; for (const e of [c.lp, c.te]){ const o = inv(c.R, sub(e, c.p)); if (o[2] < -2.6) continue; for (const s of [-1, 1]) if (o[1] > -0.02) push(c, sub(add(e, c.lR[0], s * 0.9), c.x), c.R[1], 0.05, 0); u = Math.max(u, o[1]); } const w = inv(c.lR, c.w); w[1] *= 0.9; w[2] *= 0.9; c.w = mul(c.lR, w); if (u > 0.005) c.x = add(c.x, c.R[1], Math.min(0.02, (u - 0.005) * 0.3));
-        c.scr -= h; if (c.scr <= 0 && c.t > 0.05){ c.scr = 0.04; G.fx.sparks(add(c.te, c.lR[0], range(-1, 1)), norm(add(c.out, UP, -0.4)), PAL.ember, 4, 6); } }
-    } else {
+    let top = 0, at = null, nn = null;
+    if (c.tip){      // стоит на площадке, пока та откидывается: сползает к краю, а когда площадка уходит из-под неё — летит сама
+      const Q = plateR(c.lR, c.th), r = PLATE.at + c.sl; c.sv += (CAR.g * Math.sin(c.th) * 0.9 + c.om * c.om * r) * h; c.sl += c.sv * h; c.R = Q; c.p = add(add(c.lp, Q[2], r), Q[1], 0.012); c.x = add(c.p, mul(c.R, c.cm));
+      c.w = Q[0].map(x => x * c.om); c.v = add(Q[2].map(x => x * c.sv), Q[1], -c.om * r);
+      if (r > 4.15 || c.th > 1.1){ c.tip = false; const k = range(0.34, 0.74); c.w = add(c.w.map(x => x * k), Q[2], range(-0.9, 0.9)); c.v = add(c.v, c.out, range(3.2, 5.2)); }
+      c.scr -= h; if (c.scr <= 0){ c.scr = 0.05; G.fx.sparks(add(c.lp, Q[0], range(-1.5, 1.5)), norm(add(c.out, UP, -0.6)), PAL.ember, 3, 5); } return null;
+    } c.v[1] -= CAR.g * h; {
       let out = null, od = 0; for (const p of c.pts){ const r = mul(c.R, sub(p, c.cm)), q = add(c.x, r), d = depth(q, L); if (d <= 0) continue; const n = N.slice(), v = push(c, r, n, 0.55, 0.12); if (v > top){ top = v; at = q; nn = n; c.hitP = p; } if (d > od){ od = d; out = n; } }
       if (od > 0.008) c.x = add(c.x, out, (od - 0.008) * 0.45); if (out){ const k = Math.exp(-h * 2.2); c.w = c.w.map(x => x * k); c.v = c.v.map(x => x * Math.exp(-h * 0.5)); }
     }
@@ -101,25 +100,31 @@ export function makeCars(G, hang = [], glass = [], view = {}){
     for (const e of G.enemies) if (!e.dead && !e.flying && !e.rising && len(sub(e.p, c.x)) < 6){ const q = clear(c, e.p, e.radius); if (q){ e.p[0] = q[0]; e.p[2] = q[2]; } }
     if (G.nav.block) G.nav.block((x, z, r) => c.p[1] < 1.4 && Math.min(reach(c, [x, 0.5, z]), reach(c, [x, 1.2, z])) < r, [c.x[0] - 5, c.x[2] - 5, c.x[0] + 5, c.x[2] + 5]);
   }
+  /** Площадка на петле: откидывается, бьётся о раму под этажом, качается и замирает. */
+  function swing(c, dt){
+    const n = clamp(Math.ceil(dt * 200), 1, 8), h = dt / n; for (let i = 0; i < n && c.swing; i++){ c.om += 1.5 * CAR.g / PLATE.l * Math.cos(c.th) * h; c.th += c.om * h; if (c.th > PLATE.stop){ c.th = PLATE.stop; const v = c.om; c.om = -v * 0.34;
+      if (v > 0.8){ const p = add(c.lp, UP, -1.9), k = Math.min(1, v / 4); G.sfx.play(c.knock++ ? 'barrelhit' : 'carbump', p, 0.25 + 0.6 * k, range(0.6, 0.72)); G.fx.sparks(p, c.out, PAL.ember, Math.round(12 * k), 7); G.gore.puff(p, 0.25, 1.2, [0.46, 0.43, 0.40], 0.4 * k, 0.7, c.out.map(x => x * 1.4)); } else { c.om = 0; c.swing = false; } } }
+  }
   function tickCar(c, dt){
+    if (c.swing){ if (!c.tip) swing(c, dt); if (c.st !== 'fall') carBoxes(W, c); }
     if (c.shake > 0) c.shake = Math.max(0, c.shake - dt * 3); if (c.bits) for (const b of c.bits) flyBit(b, dt); if (c.st !== 'fall') return;
-    c.t += dt; const near = G.hero.alive && reach(c, G.hero.chest) < 1.9, n = clamp(Math.ceil(dt * 200), 1, 8), h = dt / n, L = around(c, dt); let H = null; for (let i = 0; i < n; i++){ const q = body(c, L, h); if (q && (!H || q.v > H.v)) H = q; crush(c); }
+    c.t += dt; const near = G.hero.alive && reach(c, G.hero.chest) < 1.9, n = clamp(Math.ceil(dt * 200), 1, 8), h = dt / n, L = around(c, dt); let H = null; for (let i = 0; i < n; i++){ if (c.tip) swing(c, h); const q = body(c, L, h); if (q && (!H || q.v > H.v)) H = q; crush(c); }
     if (H && H.v > (c.big ? 3.5 : 7) && (!c.big || G.t - c.big > 0.09)) bang(c, H); c.lit = Math.min(1, c.lit + dt * (c.t > 0.35 ? 1.6 : 0)); carry(c); c.ghost = near; carBoxes(W, c);      // рядом с героем кузов на лету не твёрдый: иначе вдавит в пол
     if (len(c.v) < 0.9 && len(c.w) < 0.7) c.still += dt; else c.still = 0; if (c.big && c.still > 0.22 || c.t > 7 || c.x[1] < -30) rest(c);
   }
-  // бочки под машиной взрываются
+  const onPlate = (c, p) => { if (c.hook) return false; const q = inv(c.lR, sub(p, c.lp)); return Math.abs(q[0]) < PLATE.w / 2 && Math.abs(q[1]) < 0.4 && q[2] > 0 && q[2] < PLATE.l; };
   const S = {cars, CAR,
     /** Кому принадлежит твёрдая коробка с этим номером. */
-    find(slot){ const s = slot - CAR.slot; if (s < 0) return null; const c = cars[Math.floor(s / CAR.per)]; return c ? c.owner[s % CAR.per > 1 ? 1 : 0] : null; },
+    find(slot){ const s = slot - CAR.slot, k = s % CAR.per; if (s < 0) return null; const c = cars[Math.floor(s / CAR.per)]; return c ? c.owner[k === 2 || k === 3 ? 1 : 0] : null; },
     release, reach,
     blast(p, R, dmg){ for (const c of cars) if (c.st === 'hang'){ let l = reach(c, p), k = false; for (const L of c.lock){ const d = len(sub(L, p)); if (d - 0.3 < l){ l = Math.max(0, d - 0.3); k = true; } } if (l < R) hurt(c, dmg * CAR.blast * (1 - 0.6 * l / R), null, k); } },
     /** Не открывать круг врага там, где лежит машина. */
     covers(p, r = 1){ for (const c of cars) if (c.st === 'down' && Math.abs(p[0] - c.x[0]) + Math.abs(p[2] - c.x[2]) < 8 && reach(c, add(p, UP, 0.6)) < r) return true; return false; },
     /** Новый бой: все висят. */
-    reset(){ if (G.nav.unblock) G.nav.unblock(); busy = 0; for (const c of cars){ const was = c.st !== 'hang', h = base[c.i]; Object.assign(c, {p: h.p.slice(), R: h.R.map(a => a.slice()), st: 'hang', hp: CAR.hp, lit: 0, shake: 0, dents: [], ghost: false, bits: null, warned: false, tip: false}); if (was) back(c); carBoxes(W, c); } },
+    reset(){ if (G.nav.unblock) G.nav.unblock(); busy = 0; for (const c of cars){ const was = c.st !== 'hang', h = base[c.i]; Object.assign(c, {p: h.p.slice(), R: h.R.map(a => a.slice()), st: 'hang', hp: CAR.hp, lit: 0, shake: 0, dents: [], ghost: false, bits: null, warned: false, tip: false, th: 0, om: 0, swing: false}); if (was) back(c); carBoxes(W, c); } },
     tick(dt){
-      if (dt <= 0) return; const s = G.hero.S; if (s.events && s.events.includes('slamland')) for (const c of cars) if (c.st === 'hang' && reach(c, add(G.hero.feet, UP, 0.1)) < 0.5) release(c);      // удар вниз на саму машину
-      for (const c of cars) if (c.st === 'fall' || c.bits || c.shake > 0) tickCar(c, dt);
+      if (dt <= 0) return; const s = G.hero.S; if (s.events && s.events.includes('slamland')) for (const c of cars) if (c.st === 'hang' && (reach(c, add(G.hero.feet, UP, 0.1)) < 0.5 || onPlate(c, G.hero.feet))) release(c);      // удар вниз на машину или на её площадку
+      for (const c of cars) if (c.st === 'fall' || c.bits || c.shake > 0 || c.swing) tickCar(c, dt);
     }};
   for (const c of cars) carBoxes(W, c);
   return S;
