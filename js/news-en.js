@@ -1,5 +1,11 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.9.3', date: '27 December 2026', items: [
+    'Parking lot: invisible walls are gone. The side walls of every open bay used to be see-through, now you can see them.',
+    'You no longer bump into empty air above the pile of wrecked cars or on the roofs.',
+    'The letters A, B and C now stand in front of every beam. B is mounted above the roof and reads from far away.',
+    'Two neon signs on the main street were covering the signs next to them, so they were moved.',
+  ]},
   {v: '3.9.1', date: '27 December 2026', items: [
     'The crashed shuttle\'s engines are rebuilt. From behind you could see right through them; now there is a turbine, a cone and a sooty duct inside, and heat-stained nozzle petals outside.',
     'Closed a hole in the tip of the shuttle\'s nose and gaps along the rear hatch.',
