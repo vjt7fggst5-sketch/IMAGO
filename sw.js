@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.9.0';
+const VERSION = '3.9.1';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -20,9 +20,9 @@ const REVS = {
  "arena/frac.bin": "cdbf337d3451",
  "arena/glass.bin": "82eb9f94f4ab",
  "arena/hang.txt": "05a75cf6ea68",
- "arena/lights.bin": "62a1d31d0e81",
- "arena/map.jpg": "693485740f5a",
- "arena/mesh.bin": "6751d511335e",
+ "arena/lights.bin": "e81f6327e633",
+ "arena/map.jpg": "cb0e662d8933",
+ "arena/mesh.bin": "5dc80b30119d",
  "arena/meta.json": "cab292b81ab1",
  "arena/nav.bin": "e0799d88475f",
  "arena/panos.json": "f291e7ded124",
@@ -37,7 +37,7 @@ const REVS = {
  "arena/tvid.png": "bc02ad54ded4",
  "arena/tvid_en.png": "784707595c33",
  "arena/under.bin": "26a7fd6ee640",
- "arena/windows.bin": "04e08d3dab31",
+ "arena/windows.bin": "ecd26c59bc1a",
  "audio/boss.mp3": "bcd636136266",
  "audio/boss2.mp3": "0159b672de74",
  "audio/calm.mp3": "1b906a873718",

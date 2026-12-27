@@ -1,5 +1,9 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.9.1', date: '27 December 2026', items: [
+    'The crashed shuttle\'s engines are rebuilt. From behind you could see right through them; now there is a turbine, a cone and a sooty duct inside, and heat-stained nozzle petals outside.',
+    'Closed a hole in the tip of the shuttle\'s nose and gaps along the rear hatch.',
+  ]},
   {v: '3.9.0', date: '27 December 2026', items: [
     'The yard with the three tanks is completely rebuilt. It is now a parking lot for flying cars: three towers of closed bays, stairs, bridges between the roofs and lanes you can fly straight through.',
     'Six cars are stuck hanging. Break the red clamp and the car comes down on whoever is below. It crushes an Acolyte outright and badly wounds a Lamb or a Mage. Better not stand under it yourself.',
