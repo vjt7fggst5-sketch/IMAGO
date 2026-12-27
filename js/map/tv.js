@@ -15,7 +15,7 @@ const VERT = `
   }`;
 /** Общая часть с Unity: вывеска. Лист — корень из яркости, у каждой вывески своя клетка; второй лист — номера букв. */
 export const SHOW_GLSL = `
-  const vec2 SHEET = vec2(4096.0, 2816.0);
+  const vec2 SHEET = vec2(4096.0, 2944.0);
   float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
   float sq(float x){ return x * x; }                                   // не pow(x, 2): у Apple степень отрицательного числа — не число
   float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }

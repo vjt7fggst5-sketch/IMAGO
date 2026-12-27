@@ -29,7 +29,7 @@ export function makeNav(buf, ubuf){
   function build(m, x, z, y = 0){
     const u = U[m]; u.fill(INF); const k = H[m] = under(x, y, z, m); if (k < 0){ surface(m, x, z, null); const L = []; for (const e of doors) for (let q = 0; q < 8; q++) if (uup[e] >> q & 1){ const v = F[m].d[(uj[e] + DJ[q]) * N + ui[e] + DI[q]]; if (v < INF) L.push([e, v + cost(q)]); } if (L.length) flood(m, L.sort((a, b) => a[1] - b[1])); return; }
     const S0 = [[k, 0]]; if (!(ub[k] & m)) for (let r = 0, L = [k], seen = new Set(L); r < 5 && S0.length < 2; r++){ const M = []; for (const c of L) for (let e = 0; e < 8; e++){ const t = nb[c * 8 + e]; if (t >= 0 && !seen.has(t)){ seen.add(t); M.push(t); if (ub[t] & m) S0.push([t, (r + 1) * 5]); } } L = M; }
-    flood(m, S0); const L = []; for (const e of doors) if (u[e] < INF) for (let q = 0; q < 8; q++) if (uup[e] >> q & 1){ const c = (uj[e] + DJ[q]) * N + ui[e] + DI[q]; if (g[c] & m) L.push([c, u[e] + cost(q)]); } surface(m, x, z, L.sort((a, b) => a[1] - b[1]));
+    flood(m, S0); const L = []; for (const e of doors) if (u[e] < INF) for (let q = 0; q < 8; q++) if (uup[e] >> q & 1){ const c = (uj[e] + DJ[q]) * N + ui[e] + DI[q]; if (g[c] & m) L.push([c, u[e] + cost(q)]); } surface(m, x, z, L.sort((a, b) => a[1] - b[1])); const D = [], d = F[m].d; for (const e of doors) for (let q = 0; q < 8; q++) if (uup[e] >> q & 1){ const v = d[(uj[e] + DJ[q]) * N + ui[e] + DI[q]] + cost(q); if (v < u[e]) D.push([e, v]); } if (D.length) flood(m, D.sort((a, b) => a[1] - b[1]));      // и с улицы — в другие дома: оттуда к герою тоже есть дорога, вниз и снова вверх
   }
   function surface(m, x, z, L){
     const f = F[m], d = f.d; d.fill(INF); qn.fill(0); let left = 0, s0 = 0; const I = ci(x), J = cj(z), push = (k, v) => { d[k] = v; const b = v & 7; Q[b][qn[b]++] = k; left++; };
@@ -47,8 +47,12 @@ export function makeNav(buf, ubuf){
     }
     f.ok = true;
   }
-  const out = {x: 0, z: 0, len: 0};
+  const out = {x: 0, z: 0, len: 0}, shut = [], ROOM = {1: 0.42, 2: 0.9, 4: 1.2};
   return {N, walkAt, line, build, F,
+    /** Перекрыть клетки, где лежит упавшая машина: hit(x, z, r) — занято ли место для тела радиусом r; box — где искать [x0, z0, x1, z1]. */
+    block(hit, box){ for (let j = Math.max(0, cj(box[1])); j <= Math.min(N - 1, cj(box[3])); j++) for (let i = Math.max(0, ci(box[0])); i <= Math.min(N - 1, ci(box[2])); i++){ const k = j * N + i; let v = g[k]; for (const m of order) if (v & m && hit(X0 + (i + 0.5) * C, Z0 + (j + 0.5) * C, ROOM[m])) v &= ~m; if (v !== g[k]){ shut.push(k, g[k]); g[k] = v; } } },
+    /** Новый бой: дороги снова открыты. */
+    unblock(){ while (shut.length){ const v = shut.pop(); g[shut.pop()] = v; } },
     tick(x, z, dt, y = 0){ timer -= dt; if (timer > 0) return; timer = 0.1; build(order[next], x, z, y); next = (next + 1) % 3; },
     /** Герой на узле (наверху или в метро), и к нему есть лестница. */
     high(m){ return H[m] >= 0; },

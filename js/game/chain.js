@@ -12,7 +12,7 @@ export function makeChain(G){
   const ready = i => c.arms[i].charge >= 1 && c.arms[i].st === 'idle', from = i => G.view.launch(i);
   function shoot(){
     const i = ready(0) ? 0 : ready(1) ? 1 : -1; if (i < 0){ G.sfx.play('dry', null, 0.6, 0.8); return; } if (c.active >= 0) release(c.active);
-    const a = c.arms[i], o = h.eye, d = h.fwd; Object.assign(a, {charge: 0, e: null, at: null, miss: true, wall: null, target: add(o, d, RANGE)}); const W = G.rays.ray(o, d, RANGE); let t = RANGE; if (W){ t = W.t; a.miss = false; a.target = W.p.slice(); a.wall = W.idx >= G.rays.W.n ? G.walls.find(q => q.slot === W.idx - G.rays.W.n) : null; }
+    const a = c.arms[i], o = h.eye, d = h.fwd; Object.assign(a, {charge: 0, e: null, at: null, miss: true, wall: null, target: add(o, d, RANGE)}); const W = G.rays.ray(o, d, RANGE); let t = RANGE; if (W){ t = W.t; a.miss = false; a.target = W.p.slice(); a.wall = W.idx >= G.rays.W.n ? G.wallAt(W.idx - G.rays.W.n) : null; }
     const L = castEnemies(G, o, d, t, G.coarse ? 0.9 : 0.5).filter(x => x.e); if (L.length){ a.e = L[0].e; a.miss = false; a.target = L[0].p; a.at = a.e.attach(L[0].p); }
     a.rate = 1 / (a.miss ? MISS : RECHARGE); a.st = 'fly'; a.wave = 1; a.aim = Math.max(a.aim, 0.6); a.tip = from(i); a.dir = norm(sub(a.target, a.tip)); c.active = i; c.block = 0; G.sfx.play('chainshot', null, 0.9, range(0.95, 1.08)); h.addShake(0.12);
   }

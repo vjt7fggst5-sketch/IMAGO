@@ -114,6 +114,11 @@ export function makeCity(G, {panes = [], clear = [], lights = [], tvs = [], spot
       if (dmg > 15) for (const l of gl.near(p, R)) if (l.on && near(l, p, R * 0.95)) later.push({t: len(sub(l.mid, p)) / 55, f: () => out(l, null)});
       for (const b of barrels) if (b.live){ const l = len(sub(add(b.p, UP, 0.5), p)); if (l < R * 0.95 + 0.4 && (l < 1.2 || dmg > 15)) light(b, l < 1 ? 0.05 : range(0.12, 0.32)); }
     },
+    /** Стекло машины высыпается целиком: кузов уехал, куски в раме висели бы в воздухе. */
+    burst(p, v = null){
+      if (p.gone) return; if (p.f){ act.delete(p.f); if (F && F.close) F.close(p.f); p.f = null; } p.b = 1; p.gone = true; used.add(p); show(p, 0, 1); const cam = len(sub(p.c, G.hero.eye)); G.sfx.play('window', p.c, Math.min(1, 0.5 + p.w * p.h * 0.3), range(0.95, 1.2), 0.05);
+      if (cam < 60 && view.shard) for (let i = 0, n = Math.round((big ? 26 : 10) * Math.min(1.6, 0.5 + p.w * p.h)); i < n; i++) view.shard(add(add(p.c, p.u, (rnd() - 0.5) * p.w * 0.9), p.v, (rnd() - 0.5) * p.h * 0.9), add(v ? v.map(x => x * 0.25) : [0, 0, 0], [range(-4, 4), range(-0.5, 4.5), range(-4, 4)]), range(0.014, 0.05));
+    },
     find(slot){ return slot >= BARREL.slot ? barrels[slot - BARREL.slot] || null : null; },
     /** Новый бой: всё цело. */
     reset(){ act.clear(); later.length = 0; for (const p of used){ p.b = p.clear ? p.home : 0; p.gone = !p.clear && p.st === 6; p.f = p.spare = null; show(p, 0, 0); if (!p.clear){ p.lamp = 1; pane(p.id, 3, 1); } } used.clear(); was = null; for (const l of dead) { l.on = 1; lamp(l, 1); } dead.clear(); for (const l of lights) l.hp = l.k ? 34 : 9; for (const p of tele){ p.hp = tvHp(p); p.out = p.st > 1; } if (tele.size && TV) TV.clear(); tele.clear(); for (const b of barrels) stand(b); if (view.clear) view.clear(); },

@@ -13,6 +13,8 @@ import {makeFrac, loadFrac} from './frac.js';
 import {parseFrac, makeSets} from '../game/shatter.js';
 import {makeTv, parseTv, loadTvPic} from './tv.js';
 import {makeGloss} from './gloss.js';
+import {makeCarView} from './cars.js';
+import {parseHang, freshCar, carBoxes} from './hang.js';
 import {loadProbes, probeTick} from './probes.js';
 import {makeSun, SHADOW_GLSL} from './sunshade.js';
 import {GFX, GUARD, FRAME_MEM, makeHold, lighten} from '../game/gfx.js';
@@ -143,6 +145,8 @@ export async function createMap(root, onProgress){
   });
   const cutMat = new THREE.ShaderMaterial({uniforms: worldMat.uniforms, vertexShader: worldMat.vertexShader, fragmentShader: worldMat.fragmentShader, defines: {CUT: 1}});
   const glossMat = makeGloss({FOG: FOG_GLSL, LIVE: LIVE_GLSL, SHADOW: SHADOW_GLSL, uniforms: worldMat.uniforms});      // краска и хром машин, корпус челнока, тёмные стёкла
+  // машины, которые висят на стоянке и могут упасть (cars.js): своя сетка, не часть города
+  const cars = await Promise.all([fetch('arena/cars.bin').then(r => { if (!r.ok) throw new Error('нет машин'); return r.arrayBuffer(); }).then(inflate), fetch('arena/hang.txt').then(r => { if (!r.ok) throw new Error('нет списка машин'); return r.text(); })]).then(([b, t]) => { const hang = parseHang(t); return {...makeCarView(scene, parseMesh(b).chunks, hang, {FOG: FOG_GLSL, LIVE: LIVE_GLSL, SHADOW: SHADOW_GLSL, uniforms: worldMat.uniforms}), hang}; }).catch(e => { console.warn('машины', e); return null; });
   // Куски карты: крупные формы видны всегда; мелочь (карнизы, болты, решётки) — только рядом, издалека вместо неё упрощённая замена.
   const {chunks} = parseMesh(await inflate(meshBuf));
   const cells = new Map(), town = makeBatches(scene, chunks.length, !!renderer.getContext().getExtension('WEBGL_multi_draw')); worldMat.uniforms.uOrg = glossMat.uniforms.uOrg = town.uOrg; sunMap.uOrg = town.uOrg;
@@ -174,7 +178,7 @@ export async function createMap(root, onProgress){
     for (const c of cells.values()){ const go = !seen || seen.sees(from, c.item) ? !c.part || c.box.distanceToPoint(p) < nearD ? 1 : 2 : 0; if (go === c.now) continue; c.now = go; turn = true; for (const m of c.near) m.visible = go === 1; for (const m of c.far) m.visible = go === 2; }      // 0 — закрыт домами, 1 — подробно, 2 — замена
     if (turn && win) win.pack();
   };
-  const cull = (cam = camera) => { town.cull(cam); if (glass) glass.cull(town.S, town.F); };      // после того как камера встала на место кадра
+  const cull = (cam = camera) => { town.cull(cam); if (glass) glass.cull(town.S, town.F); if (cars) cars.cull(cam, town.F, nearD, seesAt, uTime.value); };      // после того как камера встала на место кадра
   /** Видно ли то, что стоит в точке (игровые координаты): по участку, где оно стоит. */
   const seesAt = (x, z) => !seen || seen.sees(from, seen.at(x, z)); window.IMAGO_HIDE = v => { hide = v; };      // IMAGO_HIDE(false) — для проверки: рисовать всё
 
@@ -338,7 +342,7 @@ export async function createMap(root, onProgress){
   }
 
   // ---- игра от первого лица: тот же контроллер, что пойдёт в Unity ----
-  const world = makeWorld(boxBuf, META.lifts || [], META.pads || []);
+  const world = makeWorld(boxBuf, META.lifts || [], META.pads || []); if (cars) for (const h of cars.hang) carBoxes(world, freshCar(h));
   let S = null, pitch = 0, yaw = 0, roll = 0, fov = 88, dip = 0, eyeOff = K.EYE, stepLag = 0, kick = 0, shake = 0, lastTele = tele[0], jumpQ = false, dashQ = false;
   const keys = new Set(), stick = {x: 0, y: 0, id: -1}, look = {id: -1, x: 0, y: 0, t0: 0, moved: 0};
   const D2R = Math.PI / 180;
@@ -595,7 +599,7 @@ export async function createMap(root, onProgress){
   function openFight(){
     if (playing) setPlay(false); setTour(false); if (mapOn) toggleMap(false); tween = null;
     if (!fightP) fightP = import('../game/play.js').then(m => m.createFight({
-      root, canvas, scene, camera, renderer, world, live, post, win, glass, frac, tv, seesAt, town, cull, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
+      root, canvas, scene, camera, renderer, world, live, post, win, glass, frac, tv, cars, seesAt, town, cull, lit: fixt, lamp, look: applyLook, sunMap, pads, get q(){ return look0; }, get hz(){ return hold.hz; }, META, U: uGame, feel, moveInput, turn, controls, herd,
       get hero(){ return hero; }, get yaw(){ return yaw; }, get pitch(){ return pitch; }, setLook(y, p){ yaw = y; pitch = p; },
       reset(){ pitch = 0; eyeOff = K.EYE; stepLag = dip = kick = shake = roll = 0; fov = fovK; camera.near = 0.12; },
       leave(){ camera.near = 0.3; camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.set(0, 0, 0); goView(views[1] || views[0], true); chips(); if (location.hash === '#fight') location.hash = 'map'; },

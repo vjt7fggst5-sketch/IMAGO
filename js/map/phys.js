@@ -34,7 +34,7 @@ K.JUMP = Math.sqrt(2 * K.GRAV * K.JUMP_H);   // 14.75 м/с вверх
 export function clingFall(t) { return Math.min(K.FALL_MAX, 1.2 + 2.5 * t + 3.5 * t * t); }
 const EMPTY = [];
 
-const DYN = 64;                    // места под временные коробки: 0–15 — стены мага, 16–63 — бочки
+const DYN = 96;                    // места под временные коробки: 0–15 — стены мага, 16–63 — бочки, 64–87 — машины на весу (cars.js)
 export function makeWorld(buf, lifts, pads) {
   const dv = new DataView(buf), n = dv.getUint32(4, true);
   const B = new Float32Array((n + DYN) * 15), F = new Uint32Array(n + DYN);

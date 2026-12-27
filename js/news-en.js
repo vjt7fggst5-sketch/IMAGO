@@ -1,5 +1,13 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.9.0', date: '27 December 2026', items: [
+    'The yard with the three tanks is completely rebuilt. It is now a parking lot for flying cars: three towers of closed bays, stairs, bridges between the roofs and lanes you can fly straight through.',
+    'Six cars are stuck hanging. Break the red clamp and the car comes down on whoever is below. It crushes an Acolyte outright and badly wounds a Lamb or a Mage. Better not stand under it yourself.',
+    'A fallen car crumples where it hit, its windows burst, and it stays there until the fight is over — you can take cover behind it.',
+    'Wet asphalt with markings instead of mud, floodlights, and neon along the tower corners. An Alliance barricade blocks the entrance.',
+    'New sounds: the clamp snapping, metal groaning, the body hitting the asphalt.',
+    'Fixed: the shock pistol stun could freeze a Lamb or a Colossus for good. The last enemies that get stuck and cannot reach you now move closer on their own.',
+  ]},
   {v: '3.8.0', date: '26 December 2026', items: [
     'Blood is remade from scratch. Pools and splashes behave like real liquid: you see how thick it is, with a rounded rim, bright where thin and dark where deep.',
     'Blood is wet: it reflects the city, the sunset and muzzle flashes, and asphalt shows through thin layers.',
