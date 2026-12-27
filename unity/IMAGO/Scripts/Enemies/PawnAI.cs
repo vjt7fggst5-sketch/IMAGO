@@ -366,7 +366,7 @@ namespace Imago
             }
             float pathLen;
             Vector3 dir = NavGrid.Steer(transform.position, HeroFeet, navMask, out pathLen);
-            if (dist < 1.0f && (Mathf.Abs(dy) < 1.6f || !NavGrid.High(navMask))) { Loco(false); TurnTo(to, 540f, dt); wRun = 0f; return; }
+            if (dist < 1.0f && dy > -1.6f && (dy < 1.6f || !NavGrid.High(navMask))) { Loco(false); TurnTo(to, 540f, dt); wRun = 0f; return; }
             Run(dir, dt, 1f);
         }
 

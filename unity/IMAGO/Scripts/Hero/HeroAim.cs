@@ -83,6 +83,7 @@ namespace Imago
         {
             int n = 0;
             City.Boom(p, R, dmg);
+            HangCars.Boom(p, R, dmg);
             Limbs.Push(p, R * 1.2f, 4f + Mathf.Min(6f, dmg / 35f));
             for (int i = Enemy.All.Count - 1; i >= 0; i--)
             {

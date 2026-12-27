@@ -1,4 +1,4 @@
-3.8.0
-f94ab977fe04daa2aa07519e2211fa486b94ae02f8400d34d7a0e9b06ff49600
-Blood is remade: pools and splashes behave like real liquid, reflect the city, run down walls in drips, and wounds open on enemies one after another.
-Кровь сделана заново: лужи и брызги как настоящая жидкость, в них отражается город, по стенам текут потёки, раны на врагах открываются одна за другой.
+3.9.0
+d66755d67bdfa86ebf60273bb63d8cfdf64ab45f2d520bfaf29d9472e07045f4
+The three-tank yard is now a flying-car parking lot. Six cars hang there: break the red clamp and one falls on whoever is below. Fixed: the V key could make you fly in a normal fight.
+Двор с баками стал стоянкой летающих машин. Шесть машин висят: сбей красный зажим — и машина рухнет на врагов. Исправлено: клавиша V больше не включает полёт.

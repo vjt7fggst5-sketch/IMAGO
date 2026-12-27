@@ -12,7 +12,7 @@ namespace Imago
     /// Столкновения считаются по коробкам уровня (ArenaData.Boxes), без физики Unity —
     /// перенос строка в строку из просмотрщика карты (phys.js), где маршруты проверены ботом.
     /// WASD — ходьба, Space — прыжок (до трёх подряд), Shift — рывок, Ctrl — подкат на земле / удар вниз в воздухе,
-    /// V — полёт, R — к последней точке, F4 — следующая точка карты.
+    /// Только в редакторе Unity: V — полёт, R — к последней точке, F4 — следующая точка карты.
     /// </summary>
     public class HeroMotor : MonoBehaviour
     {
@@ -778,6 +778,7 @@ namespace Imago
                 pitch = Mathf.Clamp(pitch - md.y, -85f, 85f);
             }
             if (Inp.Test(K.V)) { fly = !fly; v = Vector3.zero; tether = false; }
+            else if (fly && !GameMenu.TestKeys) { fly = false; v = Vector3.zero; }
             if (Inp.Test(K.R)) Respawn();
             if (Inp.Test(K.F4) && ArenaData.Teleports.Count > 0)
             {

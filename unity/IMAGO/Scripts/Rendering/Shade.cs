@@ -134,6 +134,18 @@ namespace Imago
                 float fake = real > 0f ? Mathf.Clamp01((away - real) / (real * 0.1f + 0.1f)) : 1f;      // где есть настоящая, рисованная не нужна
                 if (s.show * fake > 0.02f && s.l > 0f) Put(at + run * (s.l * 0.5f), run * (s.l * 0.5f), e.radius * 1.15f, 0.88f * s.show * fake, 1f);
             }
+            if (HangCars.I != null)
+                foreach (HangCars.Car c in HangCars.I.cars)       // под летящей машиной пятно густеет, под лежащей темно
+                {
+                    if (c.state == 0 || (c.c - eye).magnitude > 80f) continue;
+                    float y = Enemy.GroundY(new Vector3(c.c.x, 0.9f, c.c.z), -999f, 0.1f, 6f);
+                    if (y < -900f) continue;
+                    if (y > 0.6f) y = 0f;
+                    float up = Mathf.Max(0f, c.c.y - 0.6f - y), k = Mathf.Max(0f, 1f - up / 11f);
+                    var f = new Vector3(c.z.x, 0f, c.z.z);
+                    float l = Mathf.Max(1e-3f, f.magnitude);
+                    if (k > 0f) Put(new Vector3(c.c.x, y, c.c.z), f / l * (1.5f + 1.9f * l + up * 0.08f), 1.9f + up * 0.08f, 0.92f * k * k, 0f);
+                }
             HeroHealth hero = HeroHealth.Instance;
             if (hero != null)
             {

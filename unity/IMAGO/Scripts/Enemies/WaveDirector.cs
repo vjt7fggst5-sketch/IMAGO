@@ -209,7 +209,7 @@ namespace Imago
                 for (int i = 0; i < (strict ? 160 : 60); i++)
                 {
                     int k = Random.Range(0, points.Count);
-                    if ((points[k].bits & bits) == 0 || used.Contains(k)) continue;
+                    if ((points[k].bits & bits) == 0 || used.Contains(k) || HangCars.Covers(points[k].p)) continue;
                     bool u = points[k].p.y < Deep;
                     if (dn ? !u && pass == 0 && r1 < 100f && (bits & 8) == 0 : u) continue;
                     float d = Flat(points[k].p - h);
@@ -243,7 +243,7 @@ namespace Imago
                 float bd = 14f;
                 for (int i = 0; i < points.Count; i++)
                 {
-                    if (used.Contains(i)) continue;
+                    if (used.Contains(i) || HangCars.Covers(points[i].p)) continue;
                     float d = Flat(points[i].p - c) + (Mathf.Abs(points[i].p.y - c.y) > 2f ? 99f : 0f);
                     if (d < bd) { bd = d; b = i; }
                 }
@@ -313,11 +313,18 @@ namespace Imago
                 Enemy e = Enemy.All[i];
                 if (e == null || e.dead || e.boss || e.Rising) continue;
                 bool air = e.flying && !e.low, down = e.low;
-                if (!down && e.Busy && e.lost < 14f) continue;
                 Vector3 ep = e.transform.position;
+                bool clear = Enemy.Clear(e.Eye, hh.Chest), stuck = false;
+                if (!down && Left <= 14)                                  // двадцать секунд топчется на месте и не видит героя — к нему отсюда не пройти
+                {
+                    if (e.stayAt.y < -900f || Flat(ep - e.stayAt) > 2.5f || clear) { e.stayAt = ep; e.stays = 0; }
+                    else stuck = ++e.stays > 20;
+                }
+                if (!stuck && !down && e.Busy && e.lost < 14f) continue;
                 float d = Flat(ep - hh.Feet);
-                bool clear = Enemy.Clear(e.Eye, hh.Chest), cut = dn != ep.y < Deep && !NavGrid.Reach(ep, e.navMask);
-                if (air || down)                                          // летающий за домами — тоже кругом поближе; кто ползает там, откуда не дойти, — истекает кровью
+                bool cut = dn != ep.y < Deep && !NavGrid.Reach(ep, e.navMask);
+                if (stuck) e.lost = 15f;
+                else if (air || down)                                          // летающий за домами — тоже кругом поближе; кто ползает там, откуда не дойти, — истекает кровью
                 {
                     if (Left > 8 && !cut) continue;
                     e.lost = clear ? 0f : e.lost + (dull || cut ? 2f : 1f);

@@ -16,7 +16,7 @@ namespace Imago
         public static GameMenu I;
         /// <summary>Открытый экран; None — идёт бой.</summary>
         public Page page = Page.None;
-        /// <summary>Клавиши проверки (F1–F8, V, R) — только если включены в настройках.</summary>
+        /// <summary>Клавиши проверки (F1–F8, V, R) — только в редакторе Unity и только если включены в настройках. В собранной игре их нет.</summary>
         public static bool TestKeys { get; private set; }
         /// <summary>Сила тряски камеры, 0..1.</summary>
         public static float ShakeK = 1f;
@@ -78,7 +78,7 @@ namespace Imago
         void LoadSettings()
         {
             motor.sensitivity = PlayerPrefs.GetFloat("imago_sens", defSens);
-            TestKeys = PlayerPrefs.GetInt("imago_test", 0) == 1;
+            TestKeys = Application.isEditor && PlayerPrefs.GetInt("imago_test", 0) == 1;
             Snd.Volume = PlayerPrefs.GetFloat("imago_sfx", 0.8f); Snd.MusicVolume = PlayerPrefs.GetFloat("imago_mus", 0.7f);
             Gfx.Load();
         }
@@ -607,7 +607,7 @@ namespace Imago
             Slider(y, "mus", "Музыка", Snd.MusicVolume, 0f, 1f, 0.05f, Pct(Snd.MusicVolume), v => { Snd.MusicVolume = v; PlayerPrefs.SetFloat("imago_mus", v); }, "Громкость музыки"); y += D;
             Choice(y, "lang", "Язык", LangNames, Lang.En ? 0 : 1, i => Lang.Set(i == 0), "Вывески и надписи города тоже на этом языке"); y += D;
             if (!Application.isEditor) { Choice(y, "full", "Во весь экран", OnOff, Screen.fullScreen ? 1 : 0, i => { Screen.fullScreen = i == 1; }, "Окно или весь экран"); y += D; }
-            Choice(y, "test", "Клавиши проверки", OnOff, TestKeys ? 1 : 0, i => { TestKeys = i == 1; PlayerPrefs.SetInt("imago_test", i); }, "Для разработки: V — полёт, R — на старт, F4 — точки карты, F7 — бессмертие, F8 — убить всех, F1 — список");
+            if (Application.isEditor) Choice(y, "test", "Клавиши проверки", OnOff, TestKeys ? 1 : 0, i => { TestKeys = i == 1; PlayerPrefs.SetInt("imago_test", i); }, "Для разработки: V — полёт, R — на старт, F4 — точки карты, F7 — бессмертие, F8 — убить всех, F1 — список");
             Btn(W - M - 250f, 56f, 250f, 50f, "back", "Готово", Back, true);
             Btn(M, 610f, 330f, 42f, "reset", "Вернуть как было", Ask("reset", ResetSettings), false, "Все настройки — как при первом запуске");
         }

@@ -45,7 +45,7 @@ namespace Imago
         // подкат — ещё и на C, пока она свободна: на тачпаде Ctrl с щелчком — это правая кнопка
         public static bool Held(K k) { return RawHeld(Bound(k)) || (k == K.Ctrl && SpareC && RawHeld(K.KC)); }
         public static bool Down(K k) { return RawDown(Bound(k)) || (k == K.Ctrl && SpareC && RawDown(K.KC)); }
-        /// <summary>Клавиши проверки: работают, только если включены в настройках.</summary>
+        /// <summary>Клавиши проверки: только в редакторе Unity и только если включены в настройках.</summary>
         public static bool Test(K k) { return GameMenu.TestKeys && RawDown(k); }
 
         static bool RawHeld(K k)

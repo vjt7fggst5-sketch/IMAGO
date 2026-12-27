@@ -247,6 +247,81 @@ namespace Imago
         static void Two3(int[] t, int o, int a) { t[o] = a; t[o + 1] = a + 1; t[o + 2] = a + 2; t[o + 3] = a; t[o + 4] = a + 2; t[o + 5] = a + 3; }
         static void Two3(ushort[] t, int o, int a) { t[o] = (ushort)a; t[o + 1] = (ushort)(a + 1); t[o + 2] = (ushort)(a + 2); t[o + 3] = (ushort)a; t[o + 4] = (ushort)(a + 2); t[o + 5] = (ushort)(a + 3); }
 
+        /// <summary>Кусок блестящей сетки из отдельного файла (машины на весу): углы, нормали, рисунок, свет, краска и материал.</summary>
+        public class ShinyPart
+        {
+            public Vector3[] verts, norms;
+            public Vector2[] uvs;
+            public Color[] cols;
+            public List<Vector4> paint;
+            public Vector3 Mid { get { Vector3 lo = verts[0], hi = verts[0]; for (int i = 1; i < verts.Length; i++) { lo = Vector3.Min(lo, verts[i]); hi = Vector3.Max(hi, verts[i]); } return (lo + hi) * 0.5f; } }
+        }
+
+        /// <summary>Разбирает файл IMA2, где все куски блестящие (Resources/Arena/arena_cars.bytes). Порядок граней — как в файле.</summary>
+        public static List<ShinyPart> Shiny(byte[] packed)
+        {
+            var list = new List<ShinyPart>();
+            byte[] raw;
+            using (var gz = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress))
+            using (var ms = new MemoryStream()) { gz.CopyTo(ms); raw = ms.ToArray(); }
+            if (raw.Length < 16 || raw[0] != 'I' || raw[1] != 'M' || raw[2] != 'A' || raw[3] != '2') return list;
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            int chunks = System.BitConverter.ToInt32(raw, 4), size = System.BitConverter.ToInt32(raw, 8), total = System.BitConverter.ToInt32(raw, 12);
+            float us = 1f / 16f / (size & 0xFFFF), vs = 1f / 16f / ((size >> 16) & 0xFFFF);
+            int o = 16 + chunks * 52;
+            var P = new int[4]; var U = new int[4]; var K = new int[4];
+            for (int k = 0; k < 4; k++) { P[k] = o; o += total * 6; }
+            for (int k = 0; k < 4; k++) { U[k] = o; o += total * 4; }
+            for (int k = 0; k < 4; k++) { K[k] = o; o += total * 3; }
+            int gn = System.BitConverter.ToInt32(raw, o + 4), gnorm = o + 8, gmat = gnorm + gn * 16, gtint = gmat + gn;
+            if (gn != total || gtint + gn * 3 != raw.Length) return list;
+            var light = new float[256];
+            for (int k = 0; k < 256; k++) light[k] = linear ? Mathf.Pow(k / 127.5f, 2.2f) : k / 127.5f;
+            int q0 = 0;
+            var X = new int[4]; var Y = new int[4]; var Z = new int[4]; var A = new int[4]; var B = new int[4]; var L = new int[4]; var C = new int[4]; var D = new int[4];
+            for (int c = 0; c < chunks; c++)
+            {
+                int h = 16 + c * 52, nq = System.BitConverter.ToInt32(raw, h + 4), start = q0;
+                q0 += nq;
+                float ox = System.BitConverter.ToSingle(raw, h + 8), oy = System.BitConverter.ToSingle(raw, h + 12), oz = System.BitConverter.ToSingle(raw, h + 16), sc = System.BitConverter.ToSingle(raw, h + 20);
+                var part = new ShinyPart { verts = new Vector3[nq * 4], norms = new Vector3[nq * 4], uvs = new Vector2[nq * 4], cols = new Color[nq * 4], paint = new List<Vector4>(nq * 4) };
+                X[0] = Y[0] = Z[0] = A[0] = B[0] = L[0] = C[0] = D[0] = 0;
+                for (int q = 0; q < nq; q++)
+                {
+                    int i = start + q, a = q * 4;
+                    Walk3(raw, P, total * 3, i, X, 65535); Walk3(raw, P, total * 3, total + i, Y, 65535); Walk3(raw, P, total * 3, total * 2 + i, Z, 65535);
+                    Walk3(raw, U, total * 2, i, A, 65535); Walk3(raw, U, total * 2, total + i, B, 65535);
+                    Shade3(raw, K, i, L, false); Shade3(raw, K, total + i, C, true); Shade3(raw, K, total * 2 + i, D, true);
+                    var tint = new Vector4(raw[gtint + i] / 127.5f, raw[gtint + gn + i] / 127.5f, raw[gtint + 2 * gn + i] / 127.5f, raw[gmat + i]);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        part.verts[a + k] = At(ox, oy, oz, sc, X[k], Y[k], Z[k]);
+                        part.uvs[a + k] = new Vector2(A[k] * us, 1f - B[k] * vs);
+                        part.cols[a + k] = Light(light, L[k], C[k], D[k]);
+                        part.norms[a + k] = Octa(System.BitConverter.ToInt16(raw, gnorm + (k * 2 * gn + i) * 2) / 32767f, System.BitConverter.ToInt16(raw, gnorm + ((k * 2 + 1) * gn + i) * 2) / 32767f);
+                        part.paint.Add(tint);
+                    }
+                }
+                list.Add(part);
+            }
+            return list;
+        }
+
+        // четыре угла одного числа грани: первый — от прошлой грани, стороны — от него, у второго угла поправка
+        static void Walk3(byte[] raw, int[] layer, int count, int i, int[] v, int mask)
+        {
+            v[0] = (v[0] + Two(raw, layer[0], count, i)) & mask;
+            int d1 = Two(raw, layer[1], count, i), d3 = Two(raw, layer[2], count, i);
+            v[1] = v[0] + d1; v[3] = v[0] + d3; v[2] = v[0] + d1 + d3 + Two(raw, layer[3], count, i);
+        }
+
+        static void Shade3(byte[] raw, int[] layer, int i, int[] v, bool signed)
+        {
+            v[0] = v[0] + raw[layer[0] + i];
+            if (signed) v[0] = (sbyte)v[0]; else v[0] &= 255;
+            v[1] = v[0] + raw[layer[1] + i]; v[3] = v[0] + raw[layer[2] + i]; v[2] = v[1] + v[3] - v[0] + raw[layer[3] + i];
+        }
+
         /// <summary>Строит сетку уровня и коллайдеры. Свет уже запечён в цвет вершин.</summary>
         public static bool Build(Transform parent, Material mat)
         {

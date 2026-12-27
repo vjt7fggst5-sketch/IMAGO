@@ -31,7 +31,7 @@ namespace Imago
             Shader sh = Shader.Find("IMAGO/Clear");
             var ta = Resources.Load<TextAsset>("Arena/arena_glass");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет прозрачных стёкол (шейдер IMAGO/Clear или Resources/Arena/arena_glass.bytes)"); return; }
-            var mat = new Material(sh) { name = "IMAGO_Clear" };
+            var mat = Look = new Material(sh) { name = "IMAGO_Clear" };
             byte[] raw;
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))
             using (var ms = new MemoryStream()) { gz.CopyTo(ms); raw = ms.ToArray(); }
@@ -39,7 +39,6 @@ namespace Imago
             if (aS + n + n * 2 != raw.Length || n > Side * Side) { Debug.LogError("IMAGO: arena_glass.bytes повреждён, длина не сходится."); return; }
 
             Panes = new CityWindows.Pane[n];
-            var light = new Color32[n];
             var cells = new Dictionary<int, List<int>>();
             for (int i = 0; i < n; i++)
             {
@@ -53,9 +52,6 @@ namespace Imago
                 for (int k = 0; k < 4; k++) p.e[k] = new Vector2(Vector3.Dot(q[k] - mid, u), Vector3.Dot(q[k] - mid, v));
                 p.broken = p.home = p.st == 1;
                 Panes[i] = p;
-                int r = 0, g = 0, b = 0;
-                for (int k = 0; k < 4; k++) { r += raw[aL + i * 12 + k * 3]; g += raw[aL + i * 12 + k * 3 + 1]; b += raw[aL + i * 12 + k * 3 + 2]; }
-                light[i] = new Color32((byte)(r / 4), (byte)(g / 4), (byte)(b / 4), 255);
                 p.sd = p.s2 = (uint)(i * 2654435761L) % 4093 / 7f;
                 p.li = new Color32[4];
                 for (int k = 0; k < 4; k++) p.li[k] = new Color32(raw[aL + i * 12 + k * 3], raw[aL + i * 12 + k * 3 + 1], raw[aL + i * 12 + k * 3 + 2], 255);
@@ -68,24 +64,10 @@ namespace Imago
 
             foreach (List<int> L in cells.Values)
             {
-                int m = L.Count;
-                var pos = new Vector3[m * 4]; var col = new Color32[m * 4]; var t = new int[m * 6];
-                var q0 = new List<Vector4>(m * 4); var q1 = new List<Vector4>(m * 4); var q2 = new List<Vector4>(m * 4); var q3 = new List<Vector4>(m * 4);
-                for (int j = 0; j < m; j++)
-                {
-                    CityWindows.Pane p = Panes[L[j]];
-                    var kind = new Vector4(p.kind, p.st, (uint)(p.id * 2654435761L) % 4093 / 7f, p.id);
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float x = k > 1 ? 1f : 0f, y = k == 1 || k == 2 ? 1f : 0f;
-                        pos[j * 4 + k] = p.q[k]; col[j * 4 + k] = light[p.id];
-                        q0.Add(new Vector4(x, y, p.w, p.h)); q1.Add(kind); q2.Add(Vector3.Lerp(p.q[3] - p.q[0], p.q[2] - p.q[1], y)); q3.Add(Vector3.Lerp(p.q[1] - p.q[0], p.q[2] - p.q[3], x));
-                    }
-                    t[j * 6] = j * 4; t[j * 6 + 1] = j * 4 + 1; t[j * 6 + 2] = j * 4 + 2; t[j * 6 + 3] = j * 4; t[j * 6 + 4] = j * 4 + 2; t[j * 6 + 5] = j * 4 + 3;
-                }
                 var mesh = new Mesh { name = "IMAGO_Clear" };
-                mesh.vertices = pos; mesh.colors32 = col; mesh.SetUVs(0, q0); mesh.SetUVs(1, q1); mesh.SetUVs(2, q2); mesh.SetUVs(3, q3); mesh.triangles = t;
-                mesh.RecalculateBounds();
+                var on = new List<CityWindows.Pane>(L.Count);
+                foreach (int k in L) on.Add(Panes[k]);
+                Fill(mesh, on, 0);
                 mesh.UploadMeshData(true);
                 var go = new GameObject("Clear Glass");
                 go.transform.SetParent(transform, false);
@@ -93,6 +75,35 @@ namespace Imago
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
+        }
+
+        /// <summary>Чем рисуются целые стёкла.</summary>
+        public Material Look { get; private set; }
+
+        /// <summary>Сетка целых стёкол. shift — сдвиг номера в картинке состояния: у стёкол, которые едут с падающей машиной, свои места.</summary>
+        public static void Fill(Mesh mesh, List<CityWindows.Pane> L, int shift)
+        {
+            int m = L.Count;
+            var pos = new Vector3[m * 4]; var col = new Color32[m * 4]; var t = new int[m * 6];
+            var q0 = new List<Vector4>(m * 4); var q1 = new List<Vector4>(m * 4); var q2 = new List<Vector4>(m * 4); var q3 = new List<Vector4>(m * 4);
+            for (int j = 0; j < m; j++)
+            {
+                CityWindows.Pane p = L[j];
+                int r = 0, g = 0, b = 0;
+                for (int k = 0; k < 4; k++) { r += p.li[k].r; g += p.li[k].g; b += p.li[k].b; }
+                var light = new Color32((byte)(r / 4), (byte)(g / 4), (byte)(b / 4), 255);
+                var kind = new Vector4(p.kind, p.st, (uint)(p.id * 2654435761L) % 4093 / 7f, p.id + shift);
+                for (int k = 0; k < 4; k++)
+                {
+                    float x = k > 1 ? 1f : 0f, y = k == 1 || k == 2 ? 1f : 0f;
+                    pos[j * 4 + k] = p.q[k]; col[j * 4 + k] = light;
+                    q0.Add(new Vector4(x, y, p.w, p.h)); q1.Add(kind); q2.Add(Vector3.Lerp(p.q[3] - p.q[0], p.q[2] - p.q[1], y)); q3.Add(Vector3.Lerp(p.q[1] - p.q[0], p.q[2] - p.q[3], x));
+                }
+                t[j * 6] = j * 4; t[j * 6 + 1] = j * 4 + 1; t[j * 6 + 2] = j * 4 + 2; t[j * 6 + 3] = j * 4; t[j * 6 + 4] = j * 4 + 2; t[j * 6 + 5] = j * 4 + 3;
+            }
+            mesh.Clear();
+            mesh.vertices = pos; mesh.colors32 = col; mesh.SetUVs(0, q0); mesh.SetUVs(1, q1); mesh.SetUVs(2, q2); mesh.SetUVs(3, q3); mesh.triangles = t;
+            mesh.RecalculateBounds();
         }
 
         /// <summary>k: 0 — разбито 0…1, 1 и 2 — куда попали.</summary>

@@ -30,6 +30,8 @@ namespace Imago
         [Tooltip("Насколько он кровавый.")] public float blood = 1f;
         /// <summary>Сколько секунд подряд он далеко и не видит героя (для WaveDirector).</summary>
         [System.NonSerialized] public float lost;
+        [System.NonSerialized] public Vector3 stayAt = new Vector3(0f, -999f, 0f);   // где топчется и сколько секунд, не видя героя
+        [System.NonSerialized] public int stays;
         public bool alerted;
 
         // для расталкивания и раскола

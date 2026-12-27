@@ -70,6 +70,9 @@ namespace Imago
                 screens.transform.SetParent(transform, false);
                 screens.Build(broken);
                 gameObject.AddComponent<City>().Build(glass, clear, broken, screens);    // стёкла бьются, экраны и лампы гаснут, бочки взрываются
+                var cars = new GameObject("Hanging Cars").AddComponent<HangCars>();      // машины на стоянке: сбил зажим — падает на врагов
+                cars.transform.SetParent(transform, false);
+                cars.Build(clear);
             }
             SkyBuilder.Build(transform, camT);
             FxBuilder.Build(transform, camT);

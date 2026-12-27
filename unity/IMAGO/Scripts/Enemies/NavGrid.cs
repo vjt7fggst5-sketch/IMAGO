@@ -77,15 +77,8 @@ namespace Imago
             {
                 f.dist = new float[N * N]; f.nextDist = new float[N * N]; f.valid = false;
                 f.way = new byte[N * N];
-                for (int j = 0; j < N; j++)
-                    for (int i = 0; i < N; i++)
-                    {
-                        int w = 0;
-                        for (int e = 0; e < 8; e++)
-                            if (Cross(i + DI[e], j + DJ[e], f.mask) && (e < 4 || (Cross(i + DI[e], j, f.mask) && Cross(i, j + DJ[e], f.mask)))) w |= 1 << e;
-                        f.way[j * N + i] = (byte)w;
-                    }
             }
+            Ways(0, 0, N - 1, N - 1);
             Loaded = true;
             LoadUnder();
             return true;
@@ -98,6 +91,55 @@ namespace Imago
             if (!Loaded) return true;
             if (i < 0 || j < 0 || i >= N || j >= N) return false;
             return (g[j * N + i] & mask) != 0;
+        }
+
+        /// <summary>Занято ли место (x, z) для тела радиусом r.</summary>
+        public delegate bool Shut(float x, float z, float r);
+        static readonly List<int> shut = new List<int>();
+        static readonly int[] order = { Small, Big, Huge };
+        static readonly float[] room = { 0.42f, 0.9f, 1.2f };
+
+        /// <summary>Перекрыть клетки, где лежит упавшая машина.</summary>
+        public static void Block(Shut hit, float x0, float z0, float x1, float z1)
+        {
+            if (!Loaded) return;
+            int i0 = Mathf.Max(0, CellI(x0)), i1 = Mathf.Min(N - 1, CellI(x1)), j0 = Mathf.Max(0, CellJ(z0)), j1 = Mathf.Min(N - 1, CellJ(z1));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    int k = j * N + i, v = g[k];
+                    for (int m = 0; m < 3; m++) if ((v & order[m]) != 0 && hit(X0 + (i + 0.5f) * Cell, Z0 + (j + 0.5f) * Cell, room[m])) v &= ~order[m];
+                    if (v == g[k]) continue;
+                    shut.Add(k); shut.Add(g[k]);
+                    g[k] = (byte)v;
+                }
+            Ways(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
+        }
+
+        /// <summary>Новый бой: дороги снова открыты.</summary>
+        public static void Unblock()
+        {
+            for (int k = shut.Count - 2; k >= 0; k -= 2)
+            {
+                g[shut[k]] = (byte)shut[k + 1];
+                int i = shut[k] % N, j = shut[k] / N;
+                Ways(i - 1, j - 1, i + 1, j + 1);
+            }
+            shut.Clear();
+        }
+
+        // в какие стороны можно шагнуть с клетки
+        static void Ways(int i0, int j0, int i1, int j1)
+        {
+            foreach (Field f in fields)
+                for (int j = Mathf.Max(0, j0); j <= Mathf.Min(N - 1, j1); j++)
+                    for (int i = Mathf.Max(0, i0); i <= Mathf.Min(N - 1, i1); i++)
+                    {
+                        int w = 0;
+                        for (int e = 0; e < 8; e++)
+                            if (Cross(i + DI[e], j + DJ[e], f.mask) && (e < 4 || (Cross(i + DI[e], j, f.mask) && Cross(i, j + DJ[e], f.mask)))) w |= 1 << e;
+                        f.way[j * N + i] = (byte)w;
+                    }
         }
 
         public static int CellI(float x) { return Mathf.FloorToInt((x - X0) / Cell); }
@@ -359,8 +401,8 @@ namespace Imago
                 }
                 lap++;
             }
-            // улица готова: теперь вниз по лестницам, если герой наверху
-            if (un > 0 && f.nextHero < 0)
+            // улица готова: теперь по лестницам в метро и во все дома — если герой сам наверху, то и в соседние: оттуда к нему дорога вниз и снова вверх
+            if (un > 0)
             {
                 seeds.Clear();
                 foreach (int e in doors)

@@ -593,6 +593,23 @@ namespace Imago
             if (Casings.I != null) Casings.I.Eject(Casings.Kind.Hull, c, new Vector3(Random.Range(-2.2f, 2.2f), Random.Range(8f, 11f), Random.Range(-2.2f, 2.2f)), new Vector3(Random.Range(-0.3f, 0.3f), 1f, Random.Range(-0.3f, 0.3f)), 0);
         }
 
+        /// <summary>Стекло машины высыпается целиком: кузов уехал, куски в раме висели бы в воздухе.</summary>
+        public static void BurstPane(CityWindows.Pane p, Vector3 v)
+        {
+            if (I == null || p.gone) return;
+            if (p.f != null) { I.act.Remove(p.f); I.frac.Close(p.f); p.f = null; }
+            p.broken = p.gone = true;
+            I.used.Add(p);
+            I.Show(p, 0, 1f);
+            Snd.At("window", p.c, Mathf.Min(1f, 0.5f + p.w * p.h * 0.3f), Random.Range(0.95f, 1.2f), 0.05f);
+            if ((p.c - Eye).magnitude > 60f) return;
+            for (int i = 0, n = Mathf.RoundToInt(26f * Mathf.Min(1.6f, 0.5f + p.w * p.h)); i < n; i++)
+            {
+                Vector3 land;
+                I.shards.Put(p.c + p.u * ((Random.value - 0.5f) * p.w * 0.9f) + p.v * ((Random.value - 0.5f) * p.h * 0.9f), v * 0.25f + new Vector3(Random.Range(-4f, 4f), Random.Range(-0.5f, 4.5f), Random.Range(-4f, 4f)), Random.Range(0.014f, 0.05f), out land);
+            }
+        }
+
         /// <summary>Новый бой: всё цело.</summary>
         public static void Restore()
         {
@@ -608,6 +625,7 @@ namespace Imago
             foreach (Lamp l in g.lamps) l.hp = Strong(l.f);
             foreach (Barrel b in g.barrels) g.Stand(b);
             g.shards.Clear();
+            HangCars.Restore();
             MageWall.RebuildBoxes();
         }
 

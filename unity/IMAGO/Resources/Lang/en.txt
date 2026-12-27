@@ -231,7 +231,7 @@ IMAGO · Что нового	IMAGO · What's new
 Монорельс	Monorail
 Зал Совета	Council Hall
 Метро	Metro
-Двор	Yard
+Стоянка	Parking
 Спина башни	Tower back
 Ряды	The Rows
 Небесная дорога	Sky Road

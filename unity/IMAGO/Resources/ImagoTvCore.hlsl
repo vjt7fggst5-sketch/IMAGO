@@ -22,7 +22,7 @@ static float3 vW, fX, fY, fL, fZ;
 static float2 vQ;
 static float4 fS, fA, fB, fC, fD, fE;
 
-static const float2 SHEET = float2(4096.0, 2816.0);
+static const float2 SHEET = float2(4096.0, 2944.0);
 float h1(float n){ return frac(sin(n * 12.9898) * 43758.5453); }
 float sq(float x){ return x * x; }                                   // не pow(x, 2): у Apple степень отрицательного числа — не число
 float h2(float2 p){ return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }

@@ -611,6 +611,7 @@ namespace Imago
         {
             HeroMotor.Dynamic.Clear();
             City.AddBoxes(HeroMotor.Dynamic);
+            HangCars.AddBoxes(HeroMotor.Dynamic);
             for (int i = 0; i < Active.Count; i++)
             {
                 MageWall w = Active[i];

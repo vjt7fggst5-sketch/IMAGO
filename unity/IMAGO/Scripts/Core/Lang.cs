@@ -30,7 +30,7 @@ namespace Imago
             if (english == En) return;
             en = english;
             PlayerPrefs.SetInt("imago_lang", en ? 0 : 1);
-            ArenaData.Repaint(); GunModel.Repaint();
+            ArenaData.Repaint(); HangCars.Repaint(); GunModel.Repaint();
         }
 
         static void Load()

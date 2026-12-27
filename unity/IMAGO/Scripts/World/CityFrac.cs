@@ -213,6 +213,9 @@ namespace Imago
             foreach (int k in c.nb) { GlassBreak.Cell d = b.cells[k]; if (d != null && d.st < 2) Bare(s, d); }
         }
 
+        /// <summary>Убрать куски этого стекла.</summary>
+        public void Close(GlassBreak b) { Live s; if (of.TryGetValue(b, out s)) Free(s); }
+
         void Free(Live s) { live.Remove(s); of.Remove(s.b); Destroy(s.go); Destroy(s.mesh); Destroy(s.mat); }
 
         /// <summary>Стекло p теперь бьют по-настоящему: убрать его из заготовок.</summary>
