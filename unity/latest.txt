@@ -1,4 +1,4 @@
-3.9.3
-e8904b1117a3cc5358cd4999af41db10ad1226cbff9412547dc49a4acbc18ede
-Parking lot: the invisible walls are gone, and the letters A, B and C stand in front of every beam.
-Стоянка: невидимых стен больше нет, буквы A, B и C теперь впереди всех балок.
+3.10.0
+94602c711e620a569d34fa7203b7e904f1b9ce2ff92b433b2cfd52acc57ebb3f
+The parking is rebuilt: open decks on round columns, cars stand straight in their bays, five cars stand on tilting pads: shoot a red strut and the car slides down.
+Стоянка построена заново: открытые этажи на круглых колоннах, машины стоят ровно, пять машин на откидных площадках: сбей красный упор, и машина съедет вниз.

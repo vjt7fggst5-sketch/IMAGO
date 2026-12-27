@@ -215,7 +215,10 @@ Shader "IMAGO/Window"
                     col = lerp(col, float3(0.12, 0.125, 0.14) * vLt, bar);
                 }
                 float3 through, air = ImagoAirTint(i.viewWS, dist, through);
-                return half4(ImagoToLinear(col * through + air * (1.0 - through)), 1.0);
+                col = col * through + air * (1.0 - through);
+                float2 far_ = abs(vQ - 0.5);
+                if (max(far_.x, far_.y) > 0.56) col = min(col, float3(0.16, 0.16, 0.16));      // створка ребром к глазу: числа на её краю вылетают за пределы и дают белую точку
+                return half4(ImagoToLinear(col), 1.0);
             }
             ENDHLSL
         }

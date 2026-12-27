@@ -6,15 +6,17 @@ using UnityEngine.Rendering;
 namespace Imago
 {
     /// <summary>
-    /// Машины на весу (Двор, стоянка): держатся на красных зажимах. Сбил зажим — машина съезжает по лотку, переваливается через край, падает и давит тех, кто внизу.
+    /// Машины на весу (Двор, стоянка): стоят на откидных площадках, снизу их держат два красных упора; фургон — на крюке крана. Сбил упор — площадка откидывается, машина съезжает с неё, падает и давит тех, кто внизу.
     /// Послушника плющит, крупных тяжело ранит. В одном бою каждая падает один раз. Место, поворот, зажимы — Resources/Arena/arena_hang.txt, сетка — arena_cars.bytes
-    /// (клетка 24 м по x — машина, по z — строка: 0 вблизи, 1 издали, 2 зажим, 3 и 4 — свет строк 0 и 1, когда машина уже на земле). Рисует шейдер IMAGO/CarBody.
+    /// (клетка 24 м по x — машина, по z — строка: 0 вблизи, 1 издали, 2 упоры, 3 и 4 — свет строк 0 и 1, когда машина уже на земле, 5 — откидная площадка, 6 — машина со среднего расстояния, 7 — она же на земле). Рисует шейдер IMAGO/CarBody.
     /// Перенос js/game/cars.js и js/map/cars.js.
     /// </summary>
     public class HangCars : MonoBehaviour
     {
         public static HangCars I;
         public const float Hp = 30f, BodyPart = 0.30f, BlastPart = 0.8f, Damage = 280f, Speed = 20f, HeroD = 38f, Fall = 32f;
+        // откидная площадка: ширина, длина; упор от нижнего конца к верхнему (вверх, наружу); где на ней стоит машина; на каком угле она повисает. Те же числа — PLATE в js/map/hang.js
+        const float PlateW = 3.44f, PlateL = 5.95f, ProppedY = 1.56f, ProppedZ = 3.43f, PlateAt = 2.98f, PlateStop = 1.42f;
 
         /// <summary>Попадание в кузов (part 0) или в зажим (part 1).</summary>
         public class Part : IDamageable
@@ -46,8 +48,10 @@ namespace Imago
         public class Car
         {
             public int i, kind, state;                         // state: 0 — висит, 1 — падает, 2 — лежит
-            public bool hook, tip, warned, ghost;
-            public Vector3 p, x, y, z, lp, lx, ly, lz, outd, te;      // место и оси машины; начало и оси зажима; куда наружу; край лотка
+            public bool hook, tip, warned, ghost, swing;       // tip — ещё стоит на откидывающейся площадке; swing — площадка качается
+            public Vector3 p, x, y, z, lp, lx, ly, lz, outd;   // место и оси машины; петля площадки и её оси; куда наружу
+            public float th, om, sl, sv;                       // наклон площадки и его скорость; насколько машина сползла и как быстро
+            public int knock;
             public Vector3 p0, x0, y0, z0;
             public Vector3[] locks;
             public float hp, lit, shake, t, still, big, scr;
@@ -61,11 +65,14 @@ namespace Imago
             internal readonly HashSet<Object> hits = new HashSet<Object>();
             internal readonly List<ArenaBox> around = new List<ArenaBox>();      // коробки города, до которых она вообще может долететь
             internal Transform root;
-            internal MeshRenderer near, far;
+            internal MeshRenderer near, mid, far;
             internal MeshRenderer[] lockMr;
             internal Material mat;
             internal Material[] lockMat;
+            internal MeshRenderer plateMr;
+            internal Material plateMat;
             internal BoxCollider[] body, clamps;
+            internal BoxCollider plate;
             internal Mesh pane;
             internal MeshRenderer paneMr;
             public float shadeY = -999f;
@@ -108,7 +115,7 @@ namespace Imago
                 var c = new Car { i = cars.Count, kind = (int)F(t[0]), hook = F(t[1]) > 0.5f, p0 = V(t, 2), x0 = V(t, 5), y0 = V(t, 8), z0 = V(t, 11), lp = V(t, 14), lx = V(t, 17), ly = V(t, 20), lz = V(t, 23), outd = V(t, 26), hp = Hp };
                 c.locks = new Vector3[(int)F(t[35])];
                 for (int k = 0; k < c.locks.Length; k++) c.locks[k] = V(t, 36 + k * 3);
-                c.p = c.p0; c.x = c.x0; c.y = c.y0; c.z = c.z0; c.te = c.p + c.z * 1.08f;
+                c.p = c.p0; c.x = c.x0; c.y = c.y0; c.z = c.z0;
                 Gather(c);
                 Take(c, panes);
                 cars.Add(c);
@@ -135,7 +142,7 @@ namespace Imago
             }
         }
 
-        // коробки города рядом: всё, до чего машина может долететь. Лоток, на котором она стоит, не мешает — она съезжает по его краю
+        // коробки города рядом: всё, до чего машина может долететь
         static void Gather(Car c)
         {
             const float R = 26f;
@@ -145,8 +152,6 @@ namespace Imago
                 if ((b.flags & (ArenaData.NoPlayer | ArenaData.NoLight)) != 0) continue;
                 float ex = Mathf.Abs(b.ax.x) * b.half.x + Mathf.Abs(b.ay.x) * b.half.y + Mathf.Abs(b.az.x) * b.half.z, ez = Mathf.Abs(b.ax.z) * b.half.x + Mathf.Abs(b.ay.z) * b.half.y + Mathf.Abs(b.az.z) * b.half.z;
                 if (Mathf.Abs(b.c.x - c.p.x) > ex + R || Mathf.Abs(b.c.z - c.p.z) > ez + R) continue;
-                Vector3 d = b.c - c.p;
-                if (!c.hook && Mathf.Abs(d.x) + Mathf.Abs(d.y) + Mathf.Abs(d.z) < 1.8f && Mathf.Abs(b.half.x - 0.07f) < 0.01f && Mathf.Abs(b.half.z - 1.5f) < 0.05f) continue;
                 c.around.Add(b);
             }
         }
@@ -171,6 +176,7 @@ namespace Imago
                 List<ArenaData.ShinyPart> land;
                 if (rows.TryGetValue(c.i * 16 + 4, out land)) Sky(c.mat, land);
                 c.near = Part2(c.root, "near", rows, c.i, 0, 3, c.mat);
+                c.mid = Part2(c.root, "mid", rows, c.i, 6, 7, c.mat);
                 c.far = Part2(c.root, "far", rows, c.i, 1, 4, c.mat);
                 int halves = c.hook ? 1 : 2;
                 c.lockMr = new MeshRenderer[halves]; c.lockMat = new Material[halves];
@@ -180,7 +186,8 @@ namespace Imago
                     c.lockMat[k].SetFloat(SideId, c.hook ? 0f : k == 0 ? -1f : 1f);
                     c.lockMr[k] = Part2(transform, "clamp", rows, c.i, 2, 2, c.lockMat[k]);
                 }
-                // твёрдое: кузов и кабина держат пули и героя; зажимы — куда стрелять
+                if (!c.hook) { c.plateMat = Paint(sh); c.plateMat.SetFloat(SideId, 0f); c.plateMr = Part2(transform, "plate", rows, c.i, 5, 5, c.plateMat); }
+                // твёрдое: кузов, кабина и площадка держат пули и героя; упоры — куда стрелять
                 c.body = new BoxCollider[2]; c.clamps = new BoxCollider[c.locks.Length];
                 var on = new Part { car = c }; var at = new Part { car = c, clamp = true };
                 for (int k = 0; k < 2; k++)
@@ -189,6 +196,14 @@ namespace Imago
                     go.transform.SetParent(c.root, false);
                     c.body[k] = go.AddComponent<BoxCollider>();
                     c.body[k].center = Shape[c.kind][k * 2]; c.body[k].size = Shape[c.kind][k * 2 + 1] * 2f;
+                    go.AddComponent<Hitbox>().owner = on;
+                }
+                if (!c.hook)
+                {
+                    var go = new GameObject("plate");
+                    go.transform.SetParent(transform, false);
+                    c.plate = go.AddComponent<BoxCollider>();
+                    c.plate.size = new Vector3(PlateW, 0.20f, PlateL);
                     go.AddComponent<Hitbox>().owner = on;
                 }
                 for (int k = 0; k < c.locks.Length; k++)
@@ -235,7 +250,7 @@ namespace Imago
         public static void Repaint()
         {
             if (I == null) return;
-            foreach (Car c in I.cars) { c.mat.SetTexture("_MainTex", ArenaData.Atlas); foreach (Material m in c.lockMat) m.SetTexture("_MainTex", ArenaData.Atlas); }
+            foreach (Car c in I.cars) { c.mat.SetTexture("_MainTex", ArenaData.Atlas); foreach (Material m in c.lockMat) m.SetTexture("_MainTex", ArenaData.Atlas); if (c.plateMat != null) c.plateMat.SetTexture("_MainTex", ArenaData.Atlas); }
         }
 
         static MeshRenderer Part2(Transform parent, string name, Dictionary<int, List<ArenaData.ShinyPart>> rows, int car, int row, int ground, Material mat)
@@ -275,8 +290,31 @@ namespace Imago
             ArenaBox b;
             b.flags = ArenaData.NoWallRun;
             if (c.hook) { b.c = c.locks[k]; b.ax = Vector3.right; b.ay = Vector3.up; b.az = Vector3.forward; b.half = new Vector3(0.24f, 0.42f, 0.24f); }
-            else { b.c = c.locks[k] + c.lz * 0.62f + Vector3.down * 0.08f; b.ax = c.lx; b.ay = c.ly; b.az = c.lz; b.half = new Vector3(0.17f, 0.36f, 0.86f); }
+            else
+            {
+                float l = Mathf.Sqrt(ProppedY * ProppedY + ProppedZ * ProppedZ);
+                b.c = c.locks[k]; b.ax = c.lx; b.ay = (c.ly * ProppedZ - c.lz * ProppedY) / l; b.az = (c.ly * ProppedY + c.lz * ProppedZ) / l; b.half = new Vector3(0.15f, 0.15f, l * 0.5f - 0.05f);
+            }
             return b;
+        }
+
+        // оси площадки, наклонённой на c.th: вверх и наружу (вправо — c.lx)
+        static Vector3 PlateUp(Car c) { return c.ly * Mathf.Cos(c.th) + c.lz * Mathf.Sin(c.th); }
+        static Vector3 PlateOut(Car c) { return c.lz * Mathf.Cos(c.th) - c.ly * Mathf.Sin(c.th); }
+
+        static ArenaBox Plate(Car c)
+        {
+            ArenaBox b;
+            b.ax = c.lx; b.ay = PlateUp(c); b.az = PlateOut(c); b.c = c.lp + b.az * (PlateL * 0.5f) - b.ay * 0.10f; b.half = new Vector3(PlateW * 0.5f, 0.10f, PlateL * 0.5f); b.flags = ArenaData.NoWallRun;
+            return b;
+        }
+
+        static bool OnPlate(Car c, Vector3 p)
+        {
+            if (c.hook) return false;
+            Vector3 d = p - c.lp;
+            float z = Vector3.Dot(c.lz, d);
+            return Mathf.Abs(Vector3.Dot(c.lx, d)) < PlateW * 0.5f && Mathf.Abs(Vector3.Dot(c.ly, d)) < 0.4f && z > 0f && z < PlateL;
         }
 
         static ArenaBox Box(Car c, int k)
@@ -294,6 +332,7 @@ namespace Imago
             {
                 if (c.state != 1 || !c.ghost) for (int k = 0; k < 2; k++) to.Add(Box(c, k));
                 if (c.state == 0) for (int k = 0; k < c.locks.Length; k++) to.Add(Clamp(c, k));
+                if (!c.hook) to.Add(Plate(c));
             }
         }
 
@@ -303,6 +342,9 @@ namespace Imago
             c.root.SetPositionAndRotation(c.p, Quaternion.LookRotation(c.z, c.y));
             foreach (BoxCollider b in c.body) b.enabled = c.state != 1 || !c.ghost;
             foreach (BoxCollider b in c.clamps) b.enabled = c.state == 0;
+            if (c.plate == null) return;
+            ArenaBox q = Plate(c);
+            c.plate.transform.SetPositionAndRotation(q.c, Quaternion.LookRotation(q.az, q.ay));
         }
 
         // ---------------------------------------------------------------- попадания
@@ -341,7 +383,8 @@ namespace Imago
             c.state = 1; c.t = c.still = c.big = c.scr = 0f; c.tip = !c.hook; c.hits.Clear(); c.dents.Clear();
             c.cm = c.kind == 1 ? 0.72f : 0.58f;
             c.c = c.p + c.y * c.cm;
-            c.v = c.tip ? c.z * 3.6f : Vector3.down * 0.4f;
+            c.v = c.tip ? Vector3.zero : Vector3.down * 0.4f;
+            c.th = c.om = c.sl = c.sv = 0f; c.swing = c.tip; c.knock = 0;
             c.w = c.tip ? Vector3.zero : c.x * Random.Range(-0.9f, 0.9f) + c.z * Random.Range(-0.8f, 0.8f);
             // точки, которыми кузов бьётся о город: углы днища, пояс, крыша
             Vector3 b = S[0], bh = S[1], k = S[2], kh = S[3];
@@ -365,7 +408,7 @@ namespace Imago
                 c.bits.Add(new Bit
                 {
                     side = side, p = c.lp, x = c.lx, y = c.ly, z = c.lz, t = c.lockMr[j].transform,
-                    m = side != 0 ? new Vector3(side * 1.58f, 0.98f, 0.6f) : new Vector3(Vector3.Dot(c.lx, a), Vector3.Dot(c.ly, a), Vector3.Dot(c.lz, a)),
+                    m = side != 0 ? new Vector3(side * 1.25f, -1.02f, 1.73f) : new Vector3(Vector3.Dot(c.lx, a), Vector3.Dot(c.ly, a), Vector3.Dot(c.lz, a)),
                     v = c.outd * Random.Range(1.5f, 3.5f) + c.lx * (side * 1.6f) + Vector3.up * Random.Range(1.5f, 4f), w = new Vector3(Random.Range(-7f, 7f), Random.Range(-5f, 5f), Random.Range(-7f, 7f)),
                 });
             }
@@ -414,7 +457,13 @@ namespace Imago
             float R = 3.3f + c.v.magnitude * dt;
             close.Clear();
             for (int i = 0; i < c.around.Count; i++) if (Gap(c.around[i], c.c) < R) close.Add(c.around[i]);
-            foreach (Car o in cars) if (o != c && (o.state != 1 || !o.ghost)) for (int k = 0; k < 2; k++) { ArenaBox b = Box(o, k); if (Gap(b, c.c) < R) close.Add(b); }
+            foreach (Car o in cars)
+            {
+                if (o == c) continue;
+                if (o.state != 1 || !o.ghost) for (int k = 0; k < 2; k++) { ArenaBox b = Box(o, k); if (Gap(b, c.c) < R) close.Add(b); }
+                if (o.state == 0) for (int k = 0; k < o.locks.Length; k++) { ArenaBox b = Clamp(o, k); if (Gap(b, c.c) < R) close.Add(b); }
+                if (!o.hook) { ArenaBox b = Plate(o); if (Gap(b, c.c) < R) close.Add(b); }
+            }
         }
 
         static float Gap(ArenaBox b, Vector3 p)
@@ -464,29 +513,41 @@ namespace Imago
             return -vn;
         }
 
+        // площадка на петле: откидывается, бьётся о раму под этажом, качается и замирает
+        static void Swing(Car c, float dt)
+        {
+            int n = Mathf.Clamp(Mathf.CeilToInt(dt * 200f), 1, 8);
+            float h = dt / n;
+            for (int i = 0; i < n && c.swing; i++)
+            {
+                c.om += 1.5f * Fall / PlateL * Mathf.Cos(c.th) * h; c.th += c.om * h;
+                if (c.th <= PlateStop) continue;
+                float v = c.om;
+                c.th = PlateStop; c.om = -v * 0.34f;
+                if (v <= 0.8f) { c.om = 0f; c.swing = false; return; }
+                Vector3 p = c.lp + Vector3.down * 1.9f;
+                float k = Mathf.Min(1f, v / 4f);
+                Snd.At(c.knock++ > 0 ? "barrelhit" : "carbump", p, 0.25f + 0.6f * k, Random.Range(0.6f, 0.72f));
+                Fx.Sparks(p, c.outd, Ember, Mathf.RoundToInt(12f * k), 7f);
+                Gore.Puff(p, 0.25f, 1.2f, new Color(0.46f, 0.43f, 0.40f, 0.4f * k), 0.7f, c.outd * 1.4f);
+            }
+        }
+
         void Step(Car c, float h, ref float hitV, ref Vector3 hitAt, ref Vector3 hitN)
         {
-            c.v += Vector3.down * (Fall * h);
-            if (c.tip)                                         // съезжает по лотку и переваливается через его край
+            if (c.tip)                                         // стоит на площадке, пока та откидывается: сползает к краю, а когда площадка уходит из-под неё — летит сама
             {
-                if (Inv(c, c.te - c.p).z < -2.5f || c.t > 2.2f) { c.tip = false; c.w += c.z * Random.Range(-0.8f, 0.8f); }
-                else
-                {
-                    float up = 0f;
-                    for (int k = 0; k < 2; k++)
-                    {
-                        Vector3 e = k == 0 ? c.lp : c.te, o = Inv(c, e - c.p);
-                        if (o.z < -2.6f) continue;
-                        if (o.y > -0.02f) for (int s = -1; s < 2; s += 2) Push(c, e + c.lx * (s * 0.9f) - c.c, c.y, 0.05f, 0f);
-                        up = Mathf.Max(up, o.y);
-                    }
-                    c.w = c.lx * Vector3.Dot(c.lx, c.w) + c.ly * (Vector3.Dot(c.ly, c.w) * 0.9f) + c.lz * (Vector3.Dot(c.lz, c.w) * 0.9f);
-                    if (up > 0.005f) c.c += c.y * Mathf.Min(0.02f, (up - 0.005f) * 0.3f);
-                    c.scr -= h;
-                    if (c.scr <= 0f && c.t > 0.05f) { c.scr = 0.04f; Fx.Sparks(c.te + c.lx * Random.Range(-1f, 1f), (c.outd + Vector3.down * 0.4f).normalized, Ember, 4, 6f); }
-                }
+                Vector3 up = PlateUp(c), of = PlateOut(c);
+                float r = PlateAt + c.sl;
+                c.sv += (Fall * Mathf.Sin(c.th) * 0.9f + c.om * c.om * r) * h; c.sl += c.sv * h;
+                c.x = c.lx; c.y = up; c.z = of; c.p = c.lp + of * r + up * 0.012f; c.c = c.p + c.y * c.cm;
+                c.w = c.lx * c.om; c.v = of * c.sv - up * (c.om * r);
+                if (r > 4.15f || c.th > 1.1f) { c.tip = false; c.w = c.w * Random.Range(0.34f, 0.74f) + of * Random.Range(-0.9f, 0.9f); c.v += c.outd * Random.Range(3.2f, 5.2f); }
+                c.scr -= h;
+                if (c.scr <= 0f) { c.scr = 0.05f; Fx.Sparks(c.lp + c.lx * Random.Range(-1.5f, 1.5f), (c.outd + Vector3.down * 0.6f).normalized, Ember, 3, 5f); }
+                return;
             }
-            else
+            c.v += Vector3.down * (Fall * h);
             {
                 Vector3 outN = Vector3.zero;
                 float od = 0f;
@@ -682,7 +743,7 @@ namespace Imago
             foreach (Car c in I.cars)
             {
                 bool was = c.state != 0;
-                c.state = 0; c.hp = Hp; c.lit = c.shake = 0f; c.warned = c.ghost = c.tip = false; c.dents.Clear(); c.bits.Clear();
+                c.state = 0; c.hp = Hp; c.lit = c.shake = 0f; c.warned = c.ghost = c.tip = c.swing = false; c.th = c.om = c.sl = c.sv = 0f; c.dents.Clear(); c.bits.Clear();
                 c.p = c.p0; c.x = c.x0; c.y = c.y0; c.z = c.z0;
                 if (was) foreach (Glass g in c.glass) { CityWindows.Pane p = g.p; p.c = g.c0; p.u = g.u0; p.v = g.v0; p.n = g.n0; p.o = g.o0; p.q = g.q0; CityGlass.I.Set(p.id, 0, 0f); }
                 Loose(c);
@@ -737,13 +798,14 @@ namespace Imago
             if (dt <= 0f || cars.Count == 0) return;
             HeroHealth h = HeroHealth.Instance;
             HeroMotor m = h != null ? h.Motor : null;
-            if (m != null && (m.Events & HeroMotor.Ev.SlamLand) != 0) foreach (Car c in cars) if (c.state == 0 && Reach(c, h.Feet + Vector3.up * 0.1f) < 0.5f) Release(c);      // удар вниз на саму машину
+            if (m != null && (m.Events & HeroMotor.Ev.SlamLand) != 0) foreach (Car c in cars) if (c.state == 0 && (Reach(c, h.Feet + Vector3.up * 0.1f) < 0.5f || OnPlate(c, h.Feet))) Release(c);      // удар вниз на машину или на её площадку
             bool moved = false;
             for (int i = 0; i < cars.Count; i++)
             {
                 Car c = cars[i];
                 if (c.shake > 0f) c.shake = Mathf.Max(0f, c.shake - dt * 3f);
                 for (int k = 0; k < c.bits.Count; k++) Fly(c.bits[k], dt);
+                if (c.swing && !c.tip) { Swing(c, dt); moved = true; if (c.state != 1) Solid(c); }
                 if (c.state != 1) continue;
                 moved = true;
                 c.t += dt;
@@ -752,7 +814,7 @@ namespace Imago
                 float hitV = 0f;
                 Vector3 at = Vector3.zero, nn = Vector3.up;
                 Close(c, dt);
-                for (int k = 0; k < n; k++) { Step(c, dt / n, ref hitV, ref at, ref nn); Crush(c); }
+                for (int k = 0; k < n; k++) { if (c.tip) Swing(c, dt / n); Step(c, dt / n, ref hitV, ref at, ref nn); Crush(c); }
                 if (hitV > (c.big > 0f ? 3.5f : 7f) && (c.big <= 0f || Time.time - c.big > 0.09f)) Bang(c, hitV, at, nn);
                 if (c.t > 0.35f) c.lit = Mathf.Min(1f, c.lit + dt * 1.6f);
                 Ride(c);
@@ -777,6 +839,7 @@ namespace Imago
                 c.mat.SetVector(DaId[k], d != null ? new Vector4(d.p.x, d.p.y, d.p.z, d.r) : new Vector4(0f, 0f, 0f, 1f));
                 c.mat.SetVector(DbId[k], d != null ? new Vector4(d.d.x, d.d.y, d.d.z, d.k) : Vector4.zero);
             }
+            if (c.plateMr != null) c.plateMr.transform.SetPositionAndRotation(c.lp, Quaternion.LookRotation(PlateOut(c), PlateUp(c)));
             for (int k = 0; k < c.lockMr.Length; k++)
             {
                 Bit b = k < c.bits.Count ? c.bits[k] : null;
@@ -793,10 +856,14 @@ namespace Imago
             foreach (Car c in cars)
             {
                 float d = (c.p - eye).magnitude;
-                bool see = lod == null || lod.Sees(c.p) || lod.Sees(c.p + new Vector3(4f, 0f, 4f)) || lod.Sees(c.p - new Vector3(4f, 0f, 4f)), close2 = d < ArenaLod.NearDistance;
-                if (c.near.enabled != (see && close2)) c.near.enabled = see && close2;
-                if (c.far.enabled != (see && !close2)) c.far.enabled = see && !close2;
-                bool lk = see && d < ArenaLod.NearDistance * 1.6f;
+                bool see = lod == null || lod.Sees(c.p) || lod.Sees(c.p + new Vector3(4f, 0f, 4f)) || lod.Sees(c.p - new Vector3(4f, 0f, 4f)), full = see && d < ArenaLod.NearDistance * 0.45f, half = see && !full && d < ArenaLod.NearDistance * 1.15f;      // вплотную — вся, с салоном; дальше — без него; совсем далеко — самая простая
+                if (c.near.enabled != full) c.near.enabled = full;
+                if (c.mid.enabled != half) c.mid.enabled = half;
+                if (c.far.enabled != (see && !full && !half)) c.far.enabled = see && !full && !half;
+                Vector3 q = c.lp + c.outd * 4f;
+                float d2 = (q - eye).magnitude;
+                bool see2 = lod == null || lod.Sees(c.lp) || lod.Sees(q), lk = c.state == 0 ? (see || see2) && d2 < ArenaLod.NearDistance * 3f : d2 < ArenaLod.NearDistance * 1.6f;
+                if (c.plateMr != null && c.plateMr.enabled != see2) c.plateMr.enabled = see2;
                 foreach (MeshRenderer r in c.lockMr) if (r.enabled != lk) r.enabled = lk;
                 Place(c);
             }

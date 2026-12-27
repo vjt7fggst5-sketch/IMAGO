@@ -437,14 +437,26 @@ namespace Imago
             Vector3 d = b - a; d.y = 0f;
             int c = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / (Cell * 0.4f)));
             float h = a.y;
+            int was = -1;
             for (int s = 0; s <= c; s++)
             {
                 int i = CellI(a.x + d.x * s / c), j = CellJ(a.z + d.z * s / c), k = Node(i, j, h, 0.8f);
-                if (k >= 0 && (ub[k] & mask) != 0) h = uy[k];
-                else if (h > -0.9f && h < 1.05f && Walk(i, j, mask)) h = 0f;
+                if (k >= 0 && (ub[k] & mask) != 0)
+                {
+                    if (was >= 0 && k != was && !Linked(was, k)) return false;
+                    h = uy[k]; was = k;
+                }
+                else if (h > -0.9f && h < 1.05f && Walk(i, j, mask)) { h = 0f; was = -1; }
                 else return false;
             }
             return true;
+        }
+
+        // между клетками есть проход, а не перила соседнего марша
+        static bool Linked(int a, int b)
+        {
+            for (int e = 0; e < 8; e++) if (nb[a * 8 + e] == b) return true;
+            return false;
         }
 
         // дорога, если враг или герой не на улице: спускаемся по расстояниям через оба слоя
