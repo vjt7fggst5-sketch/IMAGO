@@ -1,5 +1,12 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.11.0', date: '28 December 2026', items: [
+    'Ivy all over the city has regrown: it starts on the roof, climbs over the edge and hangs in front of the ledges instead of hiding behind them. Real leaves with gaps instead of green strips.',
+    'Old concrete no longer looks like wooden planks: ceilings, columns, slabs and bridges are repainted.',
+    'Vending machines glow, with cans and bottles behind the glass. The metro has ticket machines with a line map.',
+    'Parked cars wear real covers with straps; the parking booth and the crane cab have real glass and controls.',
+    'Sandbags, energy tanks, rooftop tanks and pipes, puddles and dirt patches are remade.',
+  ]},
   {v: '3.10.0', date: '27 December 2026', items: [
     'The flying car parking is rebuilt: open decks on round columns, no walls, painted bays with numbers and rows of lamps. You can run right through under the towers.',
     'Cars stand straight in their bays, a few of them under covers.',
