@@ -1,4 +1,4 @@
-3.10.0
-94602c711e620a569d34fa7203b7e904f1b9ce2ff92b433b2cfd52acc57ebb3f
-The parking is rebuilt: open decks on round columns, cars stand straight in their bays, five cars stand on tilting pads: shoot a red strut and the car slides down.
-Стоянка построена заново: открытые этажи на круглых колоннах, машины стоят ровно, пять машин на откидных площадках: сбей красный упор, и машина съедет вниз.
+3.11.0
+8832760a42b90c9cca56bf8a39c20bd37fb2db620e3555849ef7d0c872955267
+Ivy now grows over the ledges all over the city, with real leaves. Old concrete no longer looks like planks. New vending and ticket machines, car covers, parking booth, crane cab, sandbags, tanks and puddles.
+Плющ по всему городу висит поверх карнизов, с настоящими листьями. Старый бетон больше не похож на доски. Новые автоматы, чехлы машин, будка, кабина крана, мешки с песком, баки и лужи.
