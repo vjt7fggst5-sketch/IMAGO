@@ -63,8 +63,10 @@ export class Enemy {
     for (const [name, bone, soft] of carve(n, this.headKill)){ const q = at(bone), o = norm(sub(q, add(c, UP, -0.15))), s = range(1.6, 5.8), k = name === 'guts' || name === 'liver' ? 0.7 : 1; g.organ(name, add(q, UP, 0.05), [o[0] * s * k + push[0] * k + range(-1.2, 1.2), o[1] * s * 0.6 + push[1] + range(2, 6) * k, o[2] * s * k + push[2] * k + range(-1.2, 1.2)], Math.pow(scale, 0.62), soft); }
     g.spray(c, UP, 34 * bloody * scale, 6.5, 1.0, 0.055, 1.2); g.spray(c, norm(add(push, UP, 2)), 22 * bloody * scale, 9, 0.6, 0.06, 1.2);
     for (let i = 0; i < 6; i++){ const a = Math.random() * 6.28, d = norm([Math.cos(a), range(-0.5, 0.7), Math.sin(a)]); g.behind(c, d, (0.8 + 0.5 * Math.random()) * scale * bloody, 6); } g.behind(add(c, UP, 0.1), [0, -1, 0], (1.35 + 0.5 * Math.random()) * scale * Math.min(1.4, bloody), 9);
-    for (let i = 0; i < 4; i++) g.puff(add(c, [range(-0.4, 0.4), range(-0.3, 0.5), range(-0.4, 0.4)], scale), 0.45 * scale, 2.3 * scale, [0.38, 0.012, 0.01], 0.85, range(0.55, 0.95), [push[0] * 0.3 + range(-1, 1), 0.8, push[2] * 0.3 + range(-1, 1)]); g.puff(c, 0.6 * scale, 2.6 * scale, [0.62, 0.58, 0.54], 0.4, 0.9, [0, 0.7, 0]);
+    for (let i = 0; i < (bloody < 0.7 ? 1 : 4); i++) g.puff(add(c, [range(-0.4, 0.4), range(-0.3, 0.5), range(-0.4, 0.4)], scale), 0.45 * scale, 2.3 * scale, [0.38, 0.012, 0.01], 0.85, range(0.55, 0.95), [push[0] * 0.3 + range(-1, 1), 0.8, push[2] * 0.3 + range(-1, 1)]); g.puff(c, 0.6 * scale, 2.6 * scale, [0.62, 0.58, 0.54], 0.4, 0.9, [0, 0.7, 0]);
   }
+  /** Смерть под оружие, которым убит (deaths.js); false — обычная. */
+  perish(H){ return !!this.G.deaths && this.G.deaths.start(this, H); }
   die(H){ const p = H.dir.map(x => x * 4); this.gibs(16, 1, p, 1, this.shatter(H, {n: 4, push: p})); this.remove(); }
   /** Убран с карты: лечилки, отметки. */
   remove(drop = true){ if (this.gone) return; this.gone = true; this.dead = true; if (drop) this.G.orbs.drop(this); this.G.onGone(this); }
@@ -80,7 +82,7 @@ export class Enemy {
 
   // ---------------------------------------------------------------- появление, тревога
   /** Раскалён после выхода из провала: 1 — только вышел, 0 — остыл. */
-  get born(){ return this.bornAt === undefined ? 0 : this.rising ? 1 : Math.max(0, 1 - (this.G.t - this.bornAt - this.riseDur) / 1.5); }
+  get born(){ return this.hot > 0 ? this.hot : this.bornAt === undefined ? 0 : this.rising ? 1 : Math.max(0, 1 - (this.G.t - this.bornAt - this.riseDur) / 1.5); }
   emerge(depth, dur){ const r = this.K.clips && this.K.clips.rise; if (r) this.poser.play(r, 0, 0.56 / dur, true); this.bornAt = this.G.t; this.riseTo = this.p.slice(); this.depth = depth; this.riseDur = Math.max(0.05, dur); this.riseT = 0; this.p = add(this.p, UP, -depth); }
   alert(){ if (this.alerted) return; this.alerted = true; this.alertIn = -1; this.onAlert(); for (const e of this.G.enemies){ if (e === this || e.alerted || e.dead) continue; const d = len(sub(e.p, this.p)); if (d < 18 && (e.alertIn < 0 || e.alertIn > 0.25 + d * 0.03)) e.alertIn = 0.25 + d * 0.03; } }
   onAlert(){}
@@ -187,7 +189,7 @@ export class Pawn extends Enemy {
     if (dist < 1 && dy > -1.6 && (dy < 1.6 || !G.nav.high(this.mask))){ this.loco(false); this.turn(to[0], to[2], 540, dt); this.wRun = 0; return; } const s = G.nav.steer(this.p[0], this.p[2], h.feet[0], h.feet[2], this.mask, this.p[1], h.feet[1]); this.run(s.x, s.z, dt, 1);
   }
   run(dx, dz, dt, k){ this.loco(true); const t = this.poser.track(this.gait); if (t) t.speed = this.pace; this.turn(dx, dz, 540, dt); this.wRun += (1 - this.wRun) * Math.min(1, dt * 9); const al = clamp01((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) * 0.5 + 0.6); this.ahead(this.K.runV * this.pace * k * this.wRun * al, dt); }
-  die(H){ const bl = H.kind === 'blast', p = H.dir.map(x => x * (bl ? 7 : 4.5)); this.gibs(H.kind === 'saw' ? 9 : 13, 0.95, p, bl ? 1.25 : 1, this.shatter(H, {n: this.G.coarse ? 3 : 4, push: p.map(x => x * 0.7), p: bl ? 0.7 : 0.42, waist: bl ? 1 : 0.7, pow: bl ? 1.35 : 0.9})); this.G.sfx.play('gib', this.center, 1.2, range(0.86, 1.08), 0.05); this.remove(); }
+  die(H){ if (this.perish(H)) return; const bl = H.kind === 'blast', p = H.dir.map(x => x * (bl ? 7 : 4.5)); this.gibs(H.kind === 'saw' ? 9 : 13, 0.95, p, bl ? 1.25 : 1, this.shatter(H, {n: this.G.coarse ? 3 : 4, push: p.map(x => x * 0.7), p: bl ? 0.7 : 0.42, waist: bl ? 1 : 0.7, pow: bl ? 1.35 : 0.9})); this.G.sfx.play('gib', this.center, 1.2, range(0.86, 1.08), 0.05); this.remove(); }
 }
 
 /** Тяжёлое тело рухнуло: пыль, крошка, дрожь. */
@@ -279,6 +281,7 @@ export class Agnec extends Enemy {
   }
   die(H){
     this.held = null; const G = this.G, near = G.enemies.filter(a => a instanceof Agnec && a !== this && !a.dead && !a.enraged && a.alerted && len(sub(a.p, this.p)) < 70).sort((a, b) => len(sub(a.p, this.p)) - len(sub(b.p, this.p))); for (const a of near.slice(0, 2)) a.enrage();
+    if (this.perish(H)){ G.hero.addShake(0.2); G.sfx.play('agnecdie', this.center, 0.95, this.giant ? 0.75 : 1); return; }
     this.gibs(this.giant ? 44 : 32, this.scale * 1.35, H.dir.map(x => x * 3.5), 2.2, this.shatter(H, {n: this.G.coarse ? 5 : 7, push: H.dir.map(x => x * 3), waist: 0.95, neck: 0.65, p: 0.6})); G.hero.addShake(0.35); G.sfx.play('agnecdie', this.center, 1, this.giant ? 0.75 : 1); G.sfx.play('gibbig', this.center, 1, range(0.92, 1.05)); this.remove();
   }
 }
@@ -344,7 +347,7 @@ export class Mage extends Enemy {
     if (this.healK <= 0.01) return; E.heal(b, this.p, t, this.healK, 2.3, 2.6, PAL.life); if (!this.healing) return; const R = this.world(this.K.handR), L = this.world(this.K.handL); this.targets.forEach((e, i) => { if (e.dead) return; const c = e.center; E.healLink(b, len(sub(R, c)) < len(sub(L, c)) ? R : L, c, t, i * 1.7, PAL.life); });
   }
   punch(){ const G = this.G, h = G.hero, c = this.world(this.K.handR), v = lead(c, h.chest, h.vel, 18, 0.6); new Shot(G, {kind: 'fist', p: c, src: this.center, v, homing: 60, homingT: 1.5, dmg: 30, knock: 8, life: 5, r: 0.45, pal: PAL.ice, shootHp: 20, hitR: 0.85, yaw: this.yaw, hist: []}); const d = norm(v); G.fx.play(0.55, (b, t) => E.burst(b, c, d, t, 0.28, PAL.ice, 3)); G.sfx.play('magefist', c, 1, 1); }
-  die(H){ this.healing = false; this.gibs(34, 1.5, H.dir.map(x => x * 3.2), 1.9, this.shatter(H, {n: this.G.coarse ? 5 : 7, push: H.dir.map(x => x * 2.8), waist: 0.9, neck: 0.65, p: 0.6})); this.G.sfx.play('magedie', this.center, 1, 1); this.G.sfx.play('gibbig', this.center, 1, 1); this.G.hero.addShake(0.25); this.remove(); }
+  die(H){ this.healing = false; if (this.perish(H)){ this.G.sfx.play('magedie', this.center, 0.95, 1); this.G.hero.addShake(0.15); return; } this.gibs(34, 1.5, H.dir.map(x => x * 3.2), 1.9, this.shatter(H, {n: this.G.coarse ? 5 : 7, push: H.dir.map(x => x * 2.8), waist: 0.9, neck: 0.65, p: 0.6})); this.G.sfx.play('magedie', this.center, 1, 1); this.G.sfx.play('gibbig', this.center, 1, 1); this.G.hero.addShake(0.25); this.remove(); }
 }
 /** Красный круг под ногами: сжимается к мигу удара. */
 export function target(b, p, k, t, r, C){ const q = add(p, UP, 0.05), [A, B] = C; b.decal(q, r * (1.55 - 0.55 * smooth(k)), E.K.RUNE, 0.05, 0.35, 0.55 + 0.75 * k, A, B); b.decal(add(p, UP, 0.04), r, E.K.GLOW, 0, 0, 0.35 + 0.8 * k, B, B); b.decal(add(p, UP, 0.06), Math.max(0.05, r * (1 - k)), E.K.RING, 0.15, 0.6, 0.9, A, B, 0.9); }
@@ -448,11 +451,11 @@ export class Archer extends Enemy {
     const C = this.K.clips, P = this.poser, sp = Math.hypot(this.v[0], this.v[2]), goal = this.st === 'fly' ? clamp01((sp - 2) / 4) : 0; this.ww += (goal - this.ww) * Math.min(1, dt * 1.6); const rate = dt > 0 ? angDiff(this.py, this.yaw) / D2R / Math.max(1e-4, dt) : 0; this.py = this.yaw; this.bank += (clamp(rate / 60, -1, 1) - this.bank) * Math.min(1, dt * 3);
     const act = clamp01(P.weight(C.shot) + P.weight(C.volley) + P.weight(C.dashL) + P.weight(C.dashR) + P.weight(C.down) + P.weight(C.dive)), f = 1 - act, bl = Math.max(0, this.bank), br = Math.max(0, -this.bank), tf = (this.phase % 8) * 0.82; P.hold(C.hover, (this.phase % 6) * 1.15, (1 - this.ww) * f + 1e-4); P.hold(C.flyL, tf, this.ww * f * bl); P.hold(C.fly, tf, this.ww * f * (1 - bl - br)); P.hold(C.flyR, tf, this.ww * f * br);
   }
-  die(H){ this.lastH = H; if (this.ground){ this.burst(H.dir.map(x => x * 3.5)); return; } if (H.kind === 'blast' && H.amount >= 60 || H.kind === 'heavy' && H.amount >= 90){ this.burst(H.dir.map(x => x * 4)); return; } this.st = 'fall'; this.inHand = false; this.y0 = this.p[1]; this.poser.play(this.K.clips.down, 0.06, 1, true); this.v = [this.v[0] * 0.5 + H.dir[0] * 2, 0, this.v[2] * 0.5 + H.dir[2] * 2]; this.G.sfx.play('archerdie', this.center, 1, 1); this.G.gore.spray(this.center, H.dir, 26, 7, 0.6, 0.05); this.bl = 0; }
+  die(H){ this.lastH = H; const D = this.G.deaths, down = !!D && !this.ground && D.air(this, H); if (!down && this.perish(H)){ this.G.sfx.play('archerdie', this.center, 0.9, 1); return; } if (this.ground){ this.burst(H.dir.map(x => x * 3.5)); return; } if (!down && (H.kind === 'blast' && H.amount >= 60 || H.kind === 'heavy' && H.amount >= 90)){ this.burst(H.dir.map(x => x * 4)); return; } this.st = 'fall'; this.inHand = false; this.y0 = this.p[1]; this.poser.play(this.K.clips.down, 0.06, 1, true); this.v = [this.v[0] * 0.5 + H.dir[0] * 2, 0, this.v[2] * 0.5 + H.dir[2] * 2]; this.G.sfx.play('archerdie', this.center, 1, 1); this.G.gore.spray(this.center, H.dir, 26, 7, 0.6, 0.05); this.bl = 0; }
   burst(push){ this.gibs(30, 1.25, push, 1.8, this.shatter(this.lastH || {dir: [0, 1, 0]}, {n: this.G.coarse ? 5 : 7, push: push.map(x => x * 0.8), waist: 0.8, p: 0.6})); this.G.sfx.play('gibbig', this.center, 1, 1.05); this.remove(); }
   falling(dt){                                                     // падает, истекая кровью, и разбивается
     const C = this.K.clips.down, K = this.K; let u = this.poser.time(C); if (u < 0) u = C.T; const a = C.aux[Math.min(C.aux.length - 1, Math.round(u * C.fps))], [, fk, bob, g] = a, p = this.p; p[0] += this.v[0] * dt; p[2] += this.v[2] * dt; const s = 1 - Math.min(1, dt * 1.5); this.v[0] *= s; this.v[2] *= s; const gr = this.G.rays.ground(p[0], this.y0 + 1, p[2], 0, 0, 120);
     let y; if (u < K.HIT_T){ y = K.HOVER_Y + bob; this.dy = y; } else if (u < K.LAND){ y = this.dy + (g - this.dy) * fk; p[1] = this.y0 + (gr - this.y0) * fk; } else { y = g; p[1] = gr; } this.lift = y; this.bl -= dt; if (this.bl <= 0 && u < K.LAND){ this.bl = 0.05; this.G.gore.spray(this.center, UP, 3, 2, 0.8, 0.045); }
-    this.loco(dt); this.animate(dt); if (u >= K.LAND + 0.1 && !this.gone){ const c = [p[0], gr, p[2]], sd = Math.random() * 90; this.G.fx.play(1.5, (b, t) => E.slam(b, c, t, 4, 0.6, sd, PAL.dust, 0.9)); const d = len(sub(this.G.hero.feet, c)); if (d < 20) this.G.hero.addShake(0.4 * (1 - d / 20)); this.burst([0, 1, 0]); }
+    this.loco(dt); this.animate(dt); if (u >= K.LAND + 0.1 && !this.gone){ const c = [p[0], gr, p[2]], sd = Math.random() * 90; this.G.fx.play(1.5, (b, t) => E.slam(b, c, t, 4, 0.6, sd, PAL.dust, 0.9)); const d = len(sub(this.G.hero.feet, c)); if (d < 20) this.G.hero.addShake(0.4 * (1 - d / 20)); if (!this.G.deaths || !this.G.deaths.wreck(this)) this.burst([0, 1, 0]); }
   }
 }

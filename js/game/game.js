@@ -13,6 +13,7 @@ import {makeCasings} from './casings.js';
 import {makeCity} from './city.js';
 import {makeCars} from './cars.js';
 import {makeLimbs} from './limbs.js';
+import {makeDeaths} from './deaths.js';
 import {makeChain, makeSlam} from './chain.js';
 
 // Сложность: урон по герою и толпа
@@ -35,7 +36,7 @@ export function createGame(data, ui = {}){
   G.rank = () => { let r = RANKS[0]; for (const q of RANKS) if (G.style >= q[0]) r = q; const i = RANKS.indexOf(r), n = RANKS[i + 1]; return {i, l: r[1], n: r[2], k: n ? (G.style - r[0]) / (n[0] - r[0]) : 1}; };
   G.onGone = e => { const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1); G.guns.onGone(e); };
   for (const n of ['onWave', 'onCleared', 'onWin', 'onDeath', 'onBoss', 'onBossPhase', 'onWeapon']) G[n] = (...a) => { if (n === 'onDeath' || n === 'onWin') G.ended = true; if (ui[n]) ui[n](...a); };
-  G.shells = makeCasings(G); G.limb = data.limbs ? makeLimbs(G, data.limbs) : null; G.parts = G.limb; G.wallAt = i => G.walls.find(q => q.slot === i) || (G.city ? G.city.find(i) : null) || (G.cars ? G.cars.find(i) : null); G.city = makeCity(G, data.city, ui.city); G.cars = makeCars(G, data.cars, data.city ? data.city.clear : [], ui.cars); G.orbs = makeOrbs(G); G.waves = makeWaves(G, G.points, 1, G.coarse ? 46 : 70); G.chain = makeChain(G); G.guns = makeWeapons(G); G.guns.assist = G.coarse ? 0.26 : 0.07; const slam = makeSlam(G);
+  G.shells = makeCasings(G); G.limb = data.limbs ? makeLimbs(G, data.limbs) : null; G.parts = G.limb; G.deaths = makeDeaths(G); G.wallAt = i => G.walls.find(q => q.slot === i) || (G.city ? G.city.find(i) : null) || (G.cars ? G.cars.find(i) : null); G.city = makeCity(G, data.city, ui.city); G.cars = makeCars(G, data.cars, data.city ? data.city.clear : [], ui.cars); G.orbs = makeOrbs(G); G.waves = makeWaves(G, G.points, 1, G.coarse ? 46 : 70); G.chain = makeChain(G); G.guns = makeWeapons(G); G.guns.assist = G.coarse ? 0.26 : 0.07; const slam = makeSlam(G);
   G.nearSprite = (b, p, size, kind, pow, C) => { const v = sub(p, b.cam), f = cross(b.right, b.up), z = Math.abs(v[0] * f[0] + v[1] * f[1] + v[2] * f[2]), k = z > 0.2 ? 0.2 / z : 1; b.sprite(add(b.cam, v, k), size * k * 1.0, kind, kind === E.K.FLASH ? 0.2 : 0, Math.random(), pow, C[0], C[1]); };
 
   G.setAim = (yaw, pitch, eye) => { const h = G.hero, c = Math.cos(pitch), s = Math.sin(pitch), a = Math.sin(yaw), b = Math.cos(yaw); h.yaw = yaw; h.pitch = pitch; h.fwd = [a * c, s, b * c]; h.right = [b, 0, -a]; h.up = [-a * s, c, -b * s]; if (eye) h.eye = eye; };
@@ -53,7 +54,7 @@ export function createGame(data, ui = {}){
     const a = G.hero.alive; step(S, a ? {mx: I.mx, mz: I.mz, yaw: I.yaw, jump: I.jump, dash: I.dash, slide: I.slide, enemyNear: I.jump && !S.grounded && enemyNear()} : {mx: 0, mz: 0, yaw: I.yaw, jump: false, dash: false, slide: false}, dt, W);
     if (S.dead){ S.dead = false; const p = G.safe || [at[0], at[1], at[2]]; Object.assign(S, newState(p[0], p[1] + 0.3, p[2], I.yaw), {stamina: S.stamina}); G.hero.damage(20, null, 0); } else if (S.grounded && S.p[1] > -9) G.safe = S.p.slice();
     look(S, dt); G.hero.tick(dt); if (a){ G.chain.tick(dt, I.chain, I.chainPress); G.guns.tick(dt, I); slam(); } else G.guns.tick(dt, {});
-    G.nav.tick(S.p[0], S.p[2], dt, S.p[1]); G.waves.tick(dt); const ex = G.hero.eye, f = G.hero.fwd; for (const e of G.enemies.slice()){ const v = sub(e.p, ex), l = len(v), behind = v[0] * f[0] + v[1] * f[1] + v[2] * f[2] < -4; e.lod = l > 75 ? 4 : l > 45 || (behind && l > 12) ? 3 : l > 24 ? 2 : 1; e.dist = l; if (!e.gone) e.tick(dt); }
+    G.nav.tick(S.p[0], S.p[2], dt, S.p[1]); G.waves.tick(dt); const ex = G.hero.eye, f = G.hero.fwd; for (const e of G.enemies.slice()){ const v = sub(e.p, ex), l = len(v), behind = v[0] * f[0] + v[1] * f[1] + v[2] * f[2] < -4; e.lod = l > 75 ? 4 : l > 45 || (behind && l > 12) ? 3 : l > 24 ? 2 : 1; e.dist = l; if (!e.gone) if (e.dying) G.deaths.step(e, dt); else e.tick(dt); }
     separate(dt); for (const s of G.shots) s.tick(dt); G.shots = G.shots.filter(s => !s.dead); for (const s of G.waves2) s.tick(dt); G.waves2 = G.waves2.filter(s => !s.dead); for (const w of G.walls) w.tick(dt); G.walls = G.walls.filter(w => !w.dead);
     G.orbs.tick(dt); if (G.limb) G.limb.tick(dt); G.shells.tick(dt); G.city.tick(dt); G.cars.tick(dt); G.gore.tick(dt); G.fx.tick(dt); if (G.comboT > 0){ G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; } G.style = Math.max(0, G.style - dt * (22 + G.style * 0.055)); for (const q of G.feed) q.t += real; G.feed = G.feed.filter(q => q.t < 4);
   };

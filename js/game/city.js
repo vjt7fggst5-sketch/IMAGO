@@ -87,7 +87,7 @@ export function makeCity(G, {panes = [], clear = [], lights = [], tvs = [], spot
   function gone(b){ b.live = false; b.dead = true; setDynBox(G.rays.W, b.slot, null); }
   function boom(b){
     if (!b.live) return; gone(b); const c = add(b.p, UP, 0.55), s = rnd() * 90, C = PAL.ember, h = G.hero; G.fx.play(E.BOOM_T, (B, t) => E.boom(B, c, t, 4.2, C, s, b.p[1])); G.sfx.play('blastbig', c, 0.95, range(1.05, 1.2)); G.gore.mark([b.p[0], b.p[1], b.p[2]], UP, 3.4, 1); for (let i = 0; i < 4; i++) G.gore.puff(add(c, [range(-0.8, 0.8), range(0, 0.8), range(-0.8, 0.8)]), 1.1, 3.6, [0.16, 0.14, 0.13], 0.55, range(1.2, 2.2), [range(-1, 1), range(1.4, 3), range(-1, 1)]);
-    blast(G, c, BARREL.R, BARREL.d, {edge: 0.35}); const v = sub(add(h.feet, UP, 0.9), c), l = len(v); if (h.alive && l < BARREL.R && G.rays.clear(c, h.eye)){ const k = 1 - 0.75 * l / BARREL.R, u = norm(v); h.damage(BARREL.hero * k, c, 0); h.knock([u[0] * 9 * k, 5 * k + 2, u[2] * 9 * k]); } h.addShake(0.8 / (1 + l * 0.09));
+    blast(G, c, BARREL.R, BARREL.d, {edge: 0.35, by: 'barrel'}); const v = sub(add(h.feet, UP, 0.9), c), l = len(v); if (h.alive && l < BARREL.R && G.rays.clear(c, h.eye)){ const k = 1 - 0.75 * l / BARREL.R, u = norm(v); h.damage(BARREL.hero * k, c, 0); h.knock([u[0] * 9 * k, 5 * k + 2, u[2] * 9 * k]); } h.addShake(0.8 / (1 + l * 0.09));
     const q = G.shells.eject('hull', c, [range(-2.2, 2.2), range(8, 11), range(-2.2, 2.2)], [range(-0.3, 0.3), 1, range(-0.3, 0.3)]); if (q) q.t = Math.max(0, q.t);
   }
   function light(b, t){ if (!b.live) return; if (b.fuse > 0) b.fuse = Math.min(b.fuse, t); else { b.fuse = t; b.t = 0; if (t > 0.35) G.sfx.play('vent', b.p, 0.8, 1.35); } }

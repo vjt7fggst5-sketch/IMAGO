@@ -1,5 +1,11 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.13.0', date: '29 December 2026', items: [
+    'Every weapon now kills in its own way: a point-blank shotgun takes off everything above the waist and the legs still take a step; the disc gun saws in half or takes the head off; the beam leaves a red-hot cut; plasma leaves only bones; after the rifle the body stands for a moment, cracks from top to bottom and crumbles',
+    'Big enemies drop to a knee before they die; the Archer hits the ground and breaks his wings',
+    'A barrel tears bodies apart and the pieces burn; the ground slam flattens; a falling car leaves only an arm',
+    'The Shepherd\'s head: once the shell is gone there is real muscle under it, not small shards',
+  ]},
   {v: '3.12.0', date: '29 December 2026', items: [
     'Metro and monorail trains rebuilt from scratch: smooth painted bodies, real glass, a passenger saloon with seats behind it and a driver\'s cab with a full console. The windows break.',
     'Weapon marks: chipped bullet pits, molten burns, blast craters and deep cuts from discs. The bottom glows at first, then cools down.',

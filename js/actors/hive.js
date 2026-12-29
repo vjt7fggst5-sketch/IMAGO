@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import {A, BONES, hover1, hover2, temples, armUp, hit, transition, lean, act, ROCK_AT} from '../anim/hive-anim.js';
 import * as E from '../fx/energy.js';
 import {makeLayer, V} from '../fx/layer.js';
-import {loadModel, loadTexture, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
+import {loadModel, applyPoses, jointOpen, restDirs, smooth} from '../shared.js';
+import {headTex, headNormals, HEAD_VERT, HEAD_GLSL} from '../game/head-flesh.js';
 
 const DUR = {temples: [2.6, 1.5], up: [1.9, 1.05], beam: [3.3, 2.7], clap: [2.0, 1.5], rocks: [4.6, 3.8], rain: [2.6, 2.6], dive: [2.9, 2.9]};          // длительность атаки: фаза 1, фаза 2
 const FLY = [[0, 0, 0], [2.0, 0, 0], [-2.0, 0, 0], [0, 0, 0], [0, 0, 1.6], [0, 0, -1.6], [0, 0.9, 0], [0, 0, 0]];
@@ -27,40 +28,13 @@ export async function create(ctx, onProgress){
     if (o.isMesh && o.name === 'Hive_Flesh') flesh = o;
   });
   const chunkDir = [0, 1, 2].map(k => (shells.find(s => s.chunk === k) || {dir: new THREE.Vector3(...A.CHUNK_DIRS[k])}).dir);
-  const fleshTex = (await loadTexture('models/flesh.png')).clone();
-  fleshTex.needsUpdate = true;
-  fleshTex.wrapS = fleshTex.wrapT = THREE.RepeatWrapping;
   const FU = {uTime: {value: 0}, uOpen: {value: new THREE.Vector3()}, uAll: {value: 0}, uIn: {value: A.FLESH_IN},
               uC: {value: new THREE.Vector3(...A.BALL_C)}, uD0: {value: chunkDir[0]}, uD1: {value: chunkDir[1]}, uD2: {value: chunkDir[2]}};
   if (flesh){
     flesh.geometry.setAttribute('rad', flesh.geometry.getAttribute('_rad') || flesh.geometry.getAttribute('_RAD'));
-    const m = new THREE.MeshBasicMaterial({map: fleshTex});
-    m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, FU);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>
-          attribute float rad;
-          uniform float uTime, uAll, uIn;
-          uniform vec3 uOpen, uC, uD0, uD1, uD2;
-          varying float vShade, vPulse;`)
-        .replace('#include <begin_vertex>', `
-          vec3 dir = normalize(normal);
-          float ex = uOpen.x * smoothstep(0.80, 0.97, dot(dir, uD0)) + uOpen.y * smoothstep(0.80, 0.97, dot(dir, uD1))
-                   + uOpen.z * smoothstep(0.80, 0.97, dot(dir, uD2));
-          ex = clamp(ex, 0.0, 1.0);
-          float e = max(ex, uAll);
-          float w1 = sin(uTime * 5.0 + dot(dir, vec3(3.1, 2.3, 1.7)) * 2.5);
-          float w2 = sin(uTime * 2.3 + dot(dir, vec3(-1.3, 2.9, 0.7)) * 3.0);
-          float pulse = (0.6 * w1 + 0.4 * w2) * (0.008 + 0.03 * e);
-          float f = mix(uIn + (0.975 - uIn) * ex, 1.02, uAll) + pulse;
-          vec3 transformed = uC + dir * rad * f;
-          vec3 nv = normalize(normalMatrix * dir);
-          vShade = 0.5 + 0.6 * max(dot(nv, normalize(vec3(0.35, 0.7, 0.6))), 0.0);
-          vPulse = 0.5 + 0.5 * w1;`);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vShade, vPulse;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vShade * (0.85 + 0.3 * vPulse);');
-    };
+    headNormals(flesh.geometry, flesh.geometry.getAttribute('rad'));
+    const m = new THREE.ShaderMaterial({uniforms: {...FU, map: {value: headTex()}}, vertexShader: HEAD_VERT,
+      fragmentShader: `${HEAD_GLSL} void main(){ gl_FragColor = vec4(headFlesh(normalize(vec3(0.35, 0.7, 0.6)), vec3(0.42, 0.34, 0.29), vec3(0.42, 0.35, 0.33), vec3(0.74, 0.75, 0.82), vec3(0.0)), 1.0); }`});
     flesh.material = m;
     flesh.frustumCulled = false;
   }

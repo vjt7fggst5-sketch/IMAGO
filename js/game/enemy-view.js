@@ -1,5 +1,6 @@
 // Картинка врагов: каждый вид рисуется одним вызовом на всю толпу. Позы костей всех видимых врагов лежат в текстуре, видеокарта сама гнёт модели.
 // Свет — как в игре: рисунок мрамора почти как есть, солнце и небо чуть подкрашивают; в тени и в метро темнее. Раненый трескается: в трещинах видно мясо.
+import {headTex, headNormals, HEAD_VERT, HEAD_GLSL} from './head-flesh.js';
 import * as THREE from 'three';
 import {FOG_GLSL} from '../map/sky.js';
 import {LIVE_GLSL} from '../map/glow.js';
@@ -157,13 +158,10 @@ async function bossParts(group, U, g, K, D, fleshTex){
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; group.add(m); shells.push(m);
   }
   const fn = J.nodes.find(n => n.name === 'Hive_Flesh'), A = J.meshes[fn.mesh].primitives[0].attributes, fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(g.acc(A.POSITION), 3)); fg.setAttribute('normal', new THREE.BufferAttribute(g.acc(A.NORMAL), 3)); fg.setAttribute('uv', new THREE.BufferAttribute(g.acc(A.TEXCOORD_0), 2)); fg.setAttribute('rad', new THREE.BufferAttribute(g.acc(A._RAD), 1));
-  const {A: HA} = await import('../anim/hive-anim.js'), ft = fleshTex.clone(); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.magFilter = THREE.LinearFilter; ft.needsUpdate = true; const dir = k => new THREE.Vector3(...(K.shells.find(s => s.chunk === k) || {dir: norm(HA.CHUNK_DIRS[k])}).dir);
+  const {A: HA} = await import('../anim/hive-anim.js'); headNormals(fg, fg.getAttribute('rad')); const dir = k => new THREE.Vector3(...(K.shells.find(s => s.chunk === k) || {dir: norm(HA.CHUNK_DIRS[k])}).dir);
   const FU = {uOpen: {value: new THREE.Vector3()}, uAll: {value: 0}, uIn: {value: HA.FLESH_IN}, uC: {value: new THREE.Vector3(...HA.BALL_C)}, uD0: {value: dir(0)}, uD1: {value: dir(1)}, uD2: {value: dir(2)}};
-  const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({uniforms: {...U, ...FU, map: {value: ft}, uFlash}, vertexShader: `attribute float rad; uniform float uTime, uAll, uIn; uniform vec3 uOpen, uC, uD0, uD1, uD2; varying float vShade, vPulse; varying vec2 vUv; varying vec3 vW;
-      void main(){ vec3 d = normalize(normal); float ex = clamp(uOpen.x * smoothstep(0.80, 0.97, dot(d, uD0)) + uOpen.y * smoothstep(0.80, 0.97, dot(d, uD1)) + uOpen.z * smoothstep(0.80, 0.97, dot(d, uD2)), 0.0, 1.0), e = max(ex, uAll);
-        float w1 = sin(uTime * 5.0 + dot(d, vec3(3.1, 2.3, 1.7)) * 2.5), w2 = sin(uTime * 2.3 + dot(d, vec3(-1.3, 2.9, 0.7)) * 3.0), pulse = (0.6 * w1 + 0.4 * w2) * (0.008 + 0.03 * e), f = mix(uIn + (0.975 - uIn) * ex, 1.02, uAll) + pulse;
-        vec4 w = modelMatrix * vec4(uC + d * rad * f, 1.0); vec3 n = normalize(mat3(modelMatrix) * d); vShade = 0.5 + 0.6 * max(dot(n, normalize(vec3(0.35, 0.7, 0.6))), 0.0); vPulse = 0.5 + 0.5 * w1; vUv = uv; vW = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D map; uniform float uFlash; ${base} varying float vShade, vPulse; varying vec2 vUv; varying vec3 vW; ${FOG_GLSL} void main(){ vec3 c = mix(texture2D(map, vUv).rgb * vShade * (0.85 + 0.3 * vPulse), vec3(1.0, 0.7, 0.62), uFlash * 0.4); gl_FragColor = vec4(throughAir(c, vW, length(vW)), 1.0); }`}));
+  const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({uniforms: {...U, ...FU, map: {value: headTex()}, uFlash, uLit}, vertexShader: HEAD_VERT,
+    fragmentShader: `uniform float uFlash; uniform vec2 uLit; ${base} ${FOG_GLSL} ${LIVE_GLSL} ${HEAD_GLSL} void main(){ vec3 c = headFlesh(uSun, uSunC * uLit.x, vec3(0.38, 0.31, 0.29) * mix(0.55, 1.0, uLit.y), vec3(0.70, 0.73, 0.84) * mix(0.55, 1.0, uLit.y), live(vW, normalize(vN))); gl_FragColor = vec4(throughAir(mix(c, vec3(1.0, 0.7, 0.62), uFlash * 0.4), vW, length(vW)), 1.0); }`}));
   fm.frustumCulled = false; fm.matrixAutoUpdate = false; fm.visible = false; group.add(fm);
   const root = M4(), head = M4(), rest = M4().makeTranslation(...at), spin = M4(), t1 = M4(), t2 = M4(), ax = new THREE.Vector3(), rootOf = (yaw, p, s) => { const C = Math.cos(yaw) * s, Q = Math.sin(yaw) * s; return root.set(-C, 0, Q, p[0], 0, s, 0, p[1], -Q, 0, -C, -p[2], 0, 0, 0, 1); }, headOf = (M, o) => head.set(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5], M[o + 6], M[o + 7], M[o + 8], M[o + 9], M[o + 10], M[o + 11], 0, 0, 0, 1);
   let last = null;

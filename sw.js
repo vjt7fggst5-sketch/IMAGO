@@ -1,7 +1,7 @@
 // IMAGO — офлайн и обновления. Новая версия = новая строка VERSION: телефон сам скачает её в фоне,
 // а приложение предложит перезапуститься. Модели и карта лежат в отдельном кэше DATA: у каждого файла
 // свой отпечаток (REVS, пишет tools/revs.py), и заново качаются только изменившиеся файлы.
-const VERSION = '3.12.0';
+const VERSION = '3.13.0';
 const SHELL = 'imago-shell-' + VERSION;
 const DATA = 'imago-data-2';
 const CDN = 'imago-cdn-three-0.160.0';
@@ -100,6 +100,7 @@ const REVS = {
  "models/guns/zalp-n.webp": "de8a3e299f4f",
  "models/guns/zhernova-c.webp": "4147eaeccb13",
  "models/guns/zhernova-n.webp": "b72f7578db9b",
+ "models/head-flesh.webp": "df314bb31a03",
  "models/hero-chain.bin": "9ba010d53fe0",
  "models/hero-chain.jpg": "a773783302eb",
  "models/hero-fp.json": "2147931f1f15",
@@ -158,6 +159,8 @@ const SHELL_FILES = [
   'js/game/limb-glsl.js',
   'js/game/limb-view.js',
   'js/game/limbs.js',
+  'js/game/deaths.js',
+  'js/game/head-flesh.js',
   'js/game/ragdoll.js',
   'js/map/hero-view.js', 'js/map/glow.js', 'js/map/glass.js', 'js/map/marble.js', 'js/map/probes.js', 'js/map/windows.js', 'js/map/panes.js', 'js/map/clear.js', 'js/map/frac.js', 'js/map/tv.js', 'js/map/tvdata.js', 'js/game/shatter.js', 'js/map/gloss.js', 'js/map/cars.js', 'js/map/hang.js', 'js/game/cars.js', 'js/game/gun-mat.js', 'js/game/casings.js', 'js/game/city.js', 'js/game/shade.js',
   'js/game/audio.js', 'js/game/chain.js', 'js/game/combat.js', 'js/game/enemies.js', 'js/game/enemy-view.js', 'js/game/fx.js', 'js/game/game.js', 'js/game/gore.js', 'js/game/blood.js', 'js/game/scars.js', 'js/game/gore-view.js',
