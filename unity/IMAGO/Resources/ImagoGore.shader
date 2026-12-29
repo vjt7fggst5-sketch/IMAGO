@@ -1,5 +1,5 @@
 // IMAGO — кровь: капли, пятна, клубы. Записи делает Gore.cs, а летит, растекается и сохнет всё здесь, по времени _ImagoGoreT.
-// _Kind: 0 — капли (штрих вдоль полёта), 1 — пятна (кровь, копоть, разрез от диска, потёк по стене), 2 — клубы. Рисунок — тот же, что в приложении (js/game/blood.js, gore-view.js).
+// _Kind: 0 — капли (штрих вдоль полёта), 1 — пятна (кровь, потёк по стене); следы оружия — в ImagoScars.shader, 2 — клубы. Рисунок — тот же, что в приложении (js/game/blood.js, gore-view.js).
 Shader "IMAGO/Gore"
 {
     Properties
@@ -202,20 +202,6 @@ Shader "IMAGO/Gore"
                     uv.y = run > 0.5 ? (514.0 + 508.0 * (d0 < H ? 1.0 - d0 / max(i.S.y * 8.19, 0.001) : 0.70 * P.y / max(i.S.x - H, 0.001))) / 2048.0 : uv.y;
                     float4 B = SAMPLE_TEXTURE2D(_ImagoBlood, sampler_ImagoBlood, float2(uv.x, 1.0 - uv.y));      // выборки и производные — до ветвлений
                     float edge = max(fwidth(B.r) * 0.75, 0.012), g = (SAMPLE_TEXTURE2D(_ImagoGrain, sampler_ImagoGrain, g2 * 0.83).r - 0.52) * smoothstep(16.0, 10.0, far);
-                    if (kind > 1.5 && kind < 2.5)               // разрез от диска: сначала раскалён
-                    {
-                        float w = 0.10 * sqrt(max(0.0, 1.0 - P.x * P.x)), d = abs(P.y + 0.05 * sin(P.x * 9.0 + sd));
-                        m = smoothstep(w, w * 0.4, d) * step(abs(P.x), 1.0) * 0.9 * (1.0 - gone);
-                        c = lerp(float3(0.03, 0.03, 0.03), float3(1.0, 0.45, 0.12), exp(-T * 1.6));
-                        clip(m - 0.02);
-                    }
-                    else if (kind > 0.5 && kind < 1.5)          // копоть
-                    {
-                        m = smoothstep(1.0, 0.15, r + (gn(P * 3.0 + sd) - 0.5) * 0.6) * 0.72 * (1.0 - gone);
-                        c = float3(0.025, 0.02, 0.02) + float3(0.9, 0.30, 0.06) * exp(-T * 3.0) * smoothstep(0.6, 0.0, r);
-                        clip(m - 0.02);
-                    }
-                    else                                        // кровь
                     {
                         float top = run > 0.5 ? 1.0 - smoothstep(0.0, 0.10, P.y) : 0.0;      // потёк выходит из пятна, а не начинается поверх него
                         clip(B.r - 0.2);

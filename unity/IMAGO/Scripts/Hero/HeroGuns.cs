@@ -764,6 +764,17 @@ namespace Imago
             return b != null && b.limb == id && !b.Keeps(p.At, at);
         }
 
+        /// <summary>Рез в стене: лежит в плоскости диска; чем острее угол, тем длиннее.</summary>
+        void Slit(Disc d, Vector3 q, Vector3 n, Vector3 dir)
+        {
+            Vector3 ax = d.axSet ? d.ax : Vector3.Cross(d.side, d.v.normalized).normalized, t = Vector3.Cross(ax, n);
+            if (t.magnitude < 0.3f) t = dir - n * Vector3.Dot(dir, n);
+            if (t.magnitude < 0.05f) t = cam.right;
+            if (Vector3.Dot(t, dir) < 0f) t = -t;
+            float s = 1f - Mathf.Abs(Vector3.Dot(dir, n));
+            Gore.Mark(q, n, (d.kind == 2 ? 0.56f : 0.34f) * (1f + (d.kind == 1 ? 1.3f : 0.5f) * s * s), Gore.Spot.Cut, 0f, 1f, Gore.Along(n, t));
+        }
+
         static void Loose(Disc d)
         {
             d.st = Ds.Loose; d.t = 0f; d.e = null; d.v = new Vector3(Random.Range(-3f, 3f), Random.Range(3f, 6.5f), Random.Range(-3f, 3f));
@@ -903,7 +914,7 @@ namespace Imago
                     Vector3 q = d.p + dir * Mathf.Max(0f, w.t - 0.02f), n = w.n;
                     if (w.box != null) HeroAim.Strike(w, d.d, dir, HitKind.Bullet); else City.Impact(q, n, d.d, true, dir);
                     SparksAt(q, n, pal, 9, 8f);
-                    Gore.Mark(q, n, 0.55f * d.size, Gore.Spot.Cut);
+                    Slit(d, q, n, dir);
                     if (d.st == Ds.Back) { d.p += dir * left; left = 0f; break; }                       // на обратном пути стены не держат
                     if (d.kind == 1 && d.bounces < RicoMax)
                     {

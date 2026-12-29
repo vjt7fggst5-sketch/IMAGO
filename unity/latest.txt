@@ -1,4 +1,4 @@
-3.11.0
-8832760a42b90c9cca56bf8a39c20bd37fb2db620e3555849ef7d0c872955267
-Ivy now grows over the ledges all over the city, with real leaves. Old concrete no longer looks like planks. New vending and ticket machines, car covers, parking booth, crane cab, sandbags, tanks and puddles.
-Плющ по всему городу висит поверх карнизов, с настоящими листьями. Старый бетон больше не похож на доски. Новые автоматы, чехлы машин, будка, кабина крана, мешки с песком, баки и лужи.
+3.12.0
+3524973ca824aca447c21c37c30a0a6a0d85bad69bfb8237dcfc4c67beabbd6b
+Trains rebuilt with real glass and interiors, realistic weapon marks, new cracks and puddle reflections, a properly broken tower, clean fire escapes, arch and ivy, smooth lifts, new barrier, no loose parts on weapons.
+Поезда заново: настоящие стёкла и салон. Настоящие следы от выстрелов и дисков. Новые трещины и отражения в лужах. Башня сломана по-настоящему. Лестницы, арка и плющ стоят ровно. Плавные лифты, новое защитное поле, оружие без висящих деталей.

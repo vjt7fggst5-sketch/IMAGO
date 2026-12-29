@@ -92,16 +92,19 @@ namespace Imago
             int n = ArenaData.Shields.Count;
             if (n == 0) return;
             var verts = new Vector3[n * 4];
+            var low = new Vector2[n * 4];                                  // низ щита: от него поле поднимается
             var tris = new int[n * 6];
             for (int k = 0; k < n; k++)
             {
                 ShieldDef def = ArenaData.Shields[k];
                 int v = k * 4, t = k * 6;
                 verts[v] = def.a; verts[v + 1] = new Vector3(def.a.x, def.top, def.a.z); verts[v + 2] = new Vector3(def.b.x, def.top, def.b.z); verts[v + 3] = def.b;
+                low[v] = low[v + 1] = low[v + 2] = low[v + 3] = new Vector2(def.a.y, 0f);
                 tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2; tris[t + 3] = v; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
             }
             var m = new Mesh { name = "IMAGO_Shield" };
             m.vertices = verts;
+            m.uv = low;
             m.triangles = tris;
             m.RecalculateBounds();
             var go = new GameObject("Quarantine Shield");

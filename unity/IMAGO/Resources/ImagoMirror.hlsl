@@ -33,13 +33,29 @@ float3 ImagoReflection(float3 posWS, float4 scr, float3 view, float wave)
     for (int s = 0; s < steps; s++)
     {
         float4 c = c0 + cr * t;
-        if (c.w < 0.2) break;
-        float2 u = ScreenOf(c);
-        if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
-        float z = EyeAt(u), over = z < 0.6 ? 0.0 : c.w - z;      // руки и оружие в лужах не отражаем
+        float2 u = ScreenOf(float4(c.xyz, max(c.w, 0.01)));
+        if (c.w < 0.2 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) { hit = 0.0; break; }      // луч ушёл за край кадра — там небо; место последнего шага брать нельзя: рвётся на куски
+        float z = EyeAt(u), over = z < 0.6 || z > 1200.0 ? 0.0 : c.w - z;      // руки и оружие в лужах не отражаем
         uv = u;
         hit = z > 1200.0 ? 0.6 : (over > 0.02 ? 0.5 : 0.0);
-        if (over > 0.02 && over < 0.35 + dt * 2.0)
+        if (t > 6.0)
+        {
+            // вдали шаг длиннее самих вещей: где луч на глубине того, что видно в этой точке, — считаем сразу и проверяем, там ли оно
+            if (z < 1200.0 && cr.w > 0.02)
+            {
+                float a = (z - c0.w) / cr.w;
+                if (a > t - dt && a < t + dt * _ImagoMirror.y)
+                {
+                    float4 c2 = c0 + cr * a;
+                    float z2 = EyeAt(ScreenOf(c2));
+                    a = clamp((z2 - c0.w) / cr.w, t - dt, t + dt * _ImagoMirror.y);
+                    c2 = c0 + cr * a;
+                    float2 u2 = ScreenOf(c2);
+                    if (abs(EyeAt(u2) - c2.w) < 0.06 + 0.006 * c2.w) { uv = u2; hit = 1.0; break; }
+                }
+            }
+        }
+        else if (over > 0.02 && over < 0.35 + dt * 2.0)
         {
             float a = t - dt, b = t;
             for (int q = 0; q < 4; q++)

@@ -104,6 +104,7 @@ namespace Imago
             Gore.Puff(at, 0.1f, 0.2f, new Color(0.5f, 0f, 0f, 1f), 0.5f, Vector3.zero);
             Gore.Drop(at, Vector3.zero, 0.03f, 0f);
             Gore.Mark(at, Vector3.up, 0.2f);
+            Gore.Mark(at, Vector3.up, 0.12f, Gore.Spot.Soot);
             Gore.Throw(at, Vector3.zero, 0.1f, Gore.Bit.Stone);
             Gore.Throw(at, Vector3.zero, 0.1f, Gore.Bit.Meat);
             Gore.Organ("heart", true, at, Vector3.zero, 0.3f);
