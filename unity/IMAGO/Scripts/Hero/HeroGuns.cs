@@ -50,6 +50,7 @@ namespace Imago
 
         /// <summary>Цвет плазмы по видам: голубая, янтарная, пурпурная; зелёная — у винтовки.</summary>
         public static readonly EnergyPal[] Tint = { new EnergyPal(0.80f, 0.97f, 1f, 0.12f, 0.62f, 1f), new EnergyPal(1f, 0.95f, 0.72f, 1f, 0.50f, 0.08f), new EnergyPal(1f, 0.84f, 1f, 0.78f, 0.14f, 0.95f), new EnergyPal(0.86f, 1f, 0.90f, 0.05f, 0.92f, 0.40f) };
+        static readonly string[] Sawn = { "pila", "rikoshet", "melnica" };      // чем пилит диск — для смертей (Deaths.cs)
         public static readonly string[] SlotNames = { "ПИСТОЛЕТ", "ДРОБОВИК", "ПУЛЕМЁТЫ", "ДИСКОМЁТ", "ПЛАЗМА", "СНАЙПЕРКА" };
         /// <summary>Сколько слотов и сколько видов в слоте: у винтовки вид один.</summary>
         public const int Slots = 6;
@@ -287,7 +288,7 @@ namespace Imago
             var h = HeroAim.Scan(o, d, 400f, assist);
             Kick(0.55f, 0.05f); Sfx1("falcon", 0.8f); MuzzleFx(0, 0.46f, Tint[0]); SmokeOut(0, 1f);
             Tracer(From(0), h.ok ? h.p : o + d * 120f, Tint[0]);
-            if (h.ok) { HeroAim.Strike(h, FalconD * Mul, d, HitKind.Bullet, true); Plink(h, Tint[0]); } else City.Sky(o, d, FalconD);
+            if (h.ok) { HeroAim.Strike(h, FalconD * Mul, d, HitKind.Bullet, true, "sokol"); Plink(h, Tint[0]); } else City.Sky(o, d, FalconD);
         }
 
         bool Fan()
@@ -315,7 +316,7 @@ namespace Imago
             Kick(0.3f, 0.03f); Sfx1("needle", 0.6f); MuzzleFx(0, 0.26f, Tint[1]);
             Tracer(From(0), h.ok ? h.p : o + d * 120f, Tint[1], 0.6f, 260f);
             if (!h.ok) { City.Sky(o, d, NeedleD); return; }
-            HeroAim.Strike(h, NeedleD * Mul, d, HitKind.Bullet, true);
+            HeroAim.Strike(h, NeedleD * Mul, d, HitKind.Bullet, true, "igla");
             if (h.enemy != null && !h.enemy.dead)
             {
                 List<Needle> l;
@@ -340,8 +341,8 @@ namespace Imago
                 Gore.Puff(c, 0.4f, 2.2f, new Color(0.5f, 0.3f, 0.16f, 0.6f), 0.5f, Vector3.zero);
                 int cnt = kv.Value.Count;
                 n += cnt;
-                e.TakeHit(new Hit { amount = NeedleBoom * cnt, point = c, dir = (e.Center - Eye).normalized, kind = HitKind.Blast }, 1f, false);
-                HeroAim.Blast(c, NeedleR, NeedleBoom * 0.6f * cnt, 0.4f, e, false);
+                e.TakeHit(new Hit { amount = NeedleBoom * cnt, point = c, dir = (e.Center - Eye).normalized, kind = HitKind.Blast, by = "igla" }, 1f, false);
+                HeroAim.Blast(c, NeedleR, NeedleBoom * 0.6f * cnt, 0.4f, e, false, null, "igla");
             }
             if (n == 0) { Sfx1("dry", 0.6f); return false; }
             Blast1("blast", 0.7f, 1.2f); Shake(0.25f); if (gv != null) gv.Kick(0.5f);
@@ -372,7 +373,7 @@ namespace Imago
             if (!h.ok) return;
             Plink(h, c, 0.8f);
             Enemy e = h.enemy;
-            HeroAim.Strike(h, SparkD * Mul, d, HitKind.Bullet, true);
+            HeroAim.Strike(h, SparkD * Mul, d, HitKind.Bullet, true, "razryad");
             if (e != null) Jump(h.p, 2, new HashSet<Enemy> { e }, c);
         }
 
@@ -393,7 +394,7 @@ namespace Imago
             float s = Rnd();
             seen.Add(b);
             Energy.Play(0.18f, (B, t) => B.Ribbon(EnergyFx.BoltPath(a, to, s + Mathf.Floor(t * 28f), 0.16f, 4), q => 0.065f * (1f - t / 0.18f), EnergyBatch.Bolt, t / 0.2f, s - Mathf.Floor(s), 1f, c.a, c.b));
-            b.TakeHit(new Hit { amount = SparkArc * Mul, point = to, dir = (to - a).normalized, kind = HitKind.Bullet }, 1f, false);
+            b.TakeHit(new Hit { amount = SparkArc * Mul, point = to, dir = (to - a).normalized, kind = HitKind.Bullet, by = "razryad" }, 1f, false);
             Jump(to, n - 1, seen, c);
         }
 
@@ -407,7 +408,7 @@ namespace Imago
             Kick(1.1f, 0.2f); Sfx1("stun"); MuzzleFx(0, 0.8f, c);
             Energy.Play(0.5f, (b, t) => EnergyFx.Lightning(b, a, end, t, s, c, 0.55f));
             if (!h.ok) return true;
-            HeroAim.Strike(h, StunD, d, HitKind.Heavy);
+            HeroAim.Strike(h, StunD, d, HitKind.Heavy, false, "razryad");
             if (h.enemy != null && !h.enemy.dead)
             {
                 h.enemy.Stun(h.enemy.boss ? 0.7f : StunT);
@@ -484,7 +485,7 @@ namespace Imago
                 Enemy e = kv.Key;
                 if (e == null) continue;
                 Lot a = kv.Value;
-                e.TakeHit(new Hit { amount = a.d, point = a.m.p, dir = a.dir, kind = a.d > 40f ? HitKind.Heavy : HitKind.Bullet, limbs = a.parts }, 1f, a.head * 3 > a.n);
+                e.TakeHit(new Hit { amount = a.d, point = a.m.p, dir = a.dir, kind = a.d > 40f ? HitKind.Heavy : HitKind.Bullet, limbs = a.parts, by = "zalp" }, 1f, a.head * 3 > a.n);
                 float near = 1f - Mathf.Clamp01((a.m.t - 3f) / 9f);
                 if (e == null || e.dead || e.boss || near <= 0f || (e is AgnecAI && e.height > 4f)) continue;
                 Vector3 flat = new Vector3(a.dir.x, 0f, a.dir.z).normalized;
@@ -501,7 +502,7 @@ namespace Imago
                     Energy.Play(0.55f, (b, t) => EnergyFx.Burst(b, p, md, t, 0.6f, s, Tint[1]));
                     Snd.At("blast", p, 0.9f, 1.35f);
                     alt[1, 1] = MarkAlt;
-                    e.TakeHit(new Hit { amount = n * dmg, point = p, dir = (e.Center - p).normalized, kind = HitKind.Heavy }, 1f, false);
+                    e.TakeHit(new Hit { amount = n * dmg, point = p, dir = (e.Center - p).normalized, kind = HitKind.Heavy, by = "metka" }, 1f, false);
                 }
             }
         }
@@ -533,7 +534,7 @@ namespace Imago
             Vector3 end = wall ? w.p : o + d * 200f, n = wall ? w.n : Vector3.up, a = From(0);
             float s = Rnd();
             var l = new List<HeroAim.Mark>(HeroAim.Enemies(o, d, wall ? w.t : 400f, 0.22f));
-            foreach (var h in l) HeroAim.Strike(h, dmg, d, HitKind.Heavy);
+            foreach (var h in l) HeroAim.Strike(h, dmg, d, HitKind.Heavy, false, "serdechnik");
             Kick(1.2f + k, 0.35f + 0.3f * k); Sfx1("slug", 1f, 1.1f - 0.2f * k); MuzzleFx(0, 1.6f, c); SmokeOut(0, 2f, 2);
             Energy.Play(0.6f, (b, t) =>
             {
@@ -561,7 +562,7 @@ namespace Imago
             float s = Rnd();
             Energy.Play(1.5f, (b, t) => EnergyFx.Slam(b, at + Vector3.up * 0.05f, t, 7f, 0.4f, s, Tint[2], 1.3f, true));
             Blast1("blastbig", 1f, 1.1f);
-            HeroAim.Blast(Eye + f * 0.8f, 6.5f, 150f, 0.5f);
+            HeroAim.Blast(Eye + f * 0.8f, 6.5f, 150f, 0.5f, null, true, null, "barrel");
             if (Hero != null) Hero.Damage(25f, Eye + f, 0f);
             Knock(new Vector3(-f.x * 8f, 13f, -f.z * 8f)); Shake(0.8f);
         }
@@ -595,7 +596,7 @@ namespace Imago
                 Vector3 end = wall ? w.p : o + d * 120f;
                 foreach (var h in l)
                 {
-                    HeroAim.Strike(h, c.d * mul * FarK(h.t), d, h.enemy is PawnAI ? HitKind.Heavy : HitKind.Bullet);
+                    HeroAim.Strike(h, c.d * mul * FarK(h.t), d, h.enemy is PawnAI ? HitKind.Heavy : HitKind.Bullet, false, "zhernova");
                     if (++n >= 2) { end = h.p; break; }
                 }
                 if (n < 2 && wall) { Plink(w, pal, 0.9f); HeroAim.Strike(w, c.d * mul, d, HitKind.Bullet); }
@@ -607,7 +608,7 @@ namespace Imago
             if (!g.ok) City.Sky(o, d, c.d);
             if (g.ok)
             {
-                HeroAim.Strike(g, c.d * mul * FarK(g.t), d, HitKind.Bullet);
+                HeroAim.Strike(g, c.d * mul * FarK(g.t), d, HitKind.Bullet, false, "shkval");
                 if (g.world)
                 {
                     if (shots % 2 == 0) Fx.Sparks(g.p, g.n, new Color(1f, 0.8f, 0.5f, 1f), 2, 5f);
@@ -640,7 +641,7 @@ namespace Imago
                 Vector3 t = e.Center - o, u = t.normalized;
                 float l = t.magnitude - e.radius;
                 if (l > VentR || Vector3.Dot(u, f) < 0.55f || !Enemy.Clear(o, e.Center)) continue;
-                e.TakeHit(new Hit { amount = VentD * k * (1f - 0.4f * Mathf.Clamp01(l / VentR)), point = e.Center - u * e.radius, dir = u, kind = HitKind.Blast }, 1f, false);
+                e.TakeHit(new Hit { amount = VentD * k * (1f - 0.4f * Mathf.Clamp01(l / VentR)), point = e.Center - u * e.radius, dir = u, kind = HitKind.Blast, by = "zhernova" }, 1f, false);
             }
             for (int m = 0; m < 2; m++)
             {
@@ -810,7 +811,7 @@ namespace Imago
                     {
                         d.acc -= 0.1f;
                         Vector3 o = (d.p - e.Center).normalized;
-                        e.TakeHit(new Hit { amount = d.dps * 0.1f, point = d.p, dir = -o, kind = HitKind.Saw }, 1f, d.weak);
+                        e.TakeHit(new Hit { amount = d.dps * 0.1f, point = d.p, dir = -o, kind = HitKind.Saw, by = Sawn[d.kind] }, 1f, d.weak);
                         if (Random.value < 0.35f) SparksAt(d.p, o, pal, 3, 5f);
                     }
                     if (d.t > d.T && d.st == Ds.Stuck) Loose(d);
@@ -835,7 +836,7 @@ namespace Imago
                             Vector3 v = e.Center - d.p, u = v.normalized;
                             if (Mathf.Abs(v.y) > e.height * 0.7f + 1f || new Vector2(v.x, v.z).magnitude - e.radius > GrindR) continue;
                             Vector3 at = e.Center;
-                            e.TakeHit(new Hit { amount = GrindDps * 0.15f, point = d.p + u * Mathf.Max(0.2f, v.magnitude - e.radius), dir = u, kind = HitKind.Saw, blast = true, from = d.p }, 1f, false);
+                            e.TakeHit(new Hit { amount = GrindDps * 0.15f, point = d.p + u * Mathf.Max(0.2f, v.magnitude - e.radius), dir = u, kind = HitKind.Saw, blast = true, from = d.p, by = Sawn[2] }, 1f, false);
                             Gore.Spray(at + Vector3.down * 0.4f, (u + Vector3.up * 0.6f).normalized, 5f, 6f, 0.6f);
                         }
                     }
@@ -898,7 +899,7 @@ namespace Imago
                     if (h.shot != null) { h.shot.TakeHit(new Hit { amount = 999f, point = h.p, dir = dir, kind = HitKind.Heavy }, 1f, false); continue; }
                     Enemy e = h.enemy;
                     d.weak = h.weak;
-                    e.TakeHit(new Hit { amount = d.d * Mul * (d.st == Ds.Back ? DiscBack / Saws[0].d : 1f), point = h.p, dir = dir, kind = d.kind == 2 || d.st == Ds.Back ? HitKind.Heavy : HitKind.Bullet, box = h.box }, 1f, h.weak);
+                    e.TakeHit(new Hit { amount = d.d * Mul * (d.st == Ds.Back ? DiscBack / Saws[0].d : 1f), point = h.p, dir = dir, kind = d.kind == 2 || d.st == Ds.Back ? HitKind.Heavy : HitKind.Bullet, box = h.box, by = Sawn[d.kind] }, 1f, h.weak);
                     Gore.Spray(h.p, dir, 14f, 9f, 0.35f, 0.05f, 1.2f);
                     d.hits++;
                     Snd.At("sawhit", h.p, 0.8f, Random.Range(0.9f, 1.15f), 0.03f);
@@ -970,7 +971,7 @@ namespace Imago
                 d.e = null; d.st = Ds.Back; d.t = 0f; d.v = (back + Vector3.up * 0.6f).normalized * 24f; d.seen.Clear(); d.trail.Clear(); d.trail.Add(p); n++;
                 if (e != null && !e.dead)
                 {
-                    e.TakeHit(new Hit { amount = DiscBack * 0.7f, point = p, dir = back, kind = HitKind.Heavy }, 1f, d.weak);
+                    e.TakeHit(new Hit { amount = DiscBack * 0.7f, point = p, dir = back, kind = HitKind.Heavy, by = Sawn[0] }, 1f, d.weak);
                     Gore.Spray(p, back, 26f, 9f, 0.45f, 0.055f, 1.3f);
                 }
             }
@@ -1014,9 +1015,9 @@ namespace Imago
             Knock(-Aim * 5f);
         }
 
-        void BoomSun(Bolt b) { b.dead = true; Explode(b.p, SunR, SunB, Tint[0], 1.5f, b.weakOn); }
+        void BoomSun(Bolt b) { b.dead = true; Explode(b.p, SunR, SunB, Tint[0], 1.5f, b.weakOn, "solnce"); }
 
-        void Explode(Vector3 q, float R, float dmg, EnergyPal c, float size, Enemy weakOn = null)
+        void Explode(Vector3 q, float R, float dmg, EnergyPal c, float size, Enemy weakOn = null, string by = "sverhnovaya")
         {
             float s = Rnd();
             RaycastHit gh;
@@ -1033,7 +1034,7 @@ namespace Imago
             if (ground) Gore.Mark(gh.point, gh.normal, R * 0.8f, Gore.Spot.Soot);
             for (int i = 0; i < 3; i++) Gore.Puff(q + new Vector3(Random.Range(-1f, 1f), Random.Range(-0.5f, 1f), Random.Range(-1f, 1f)) * (R * 0.3f), R * 0.25f, R * 0.9f, new Color(0.3f, 0.26f, 0.25f, 0.4f), Random.Range(0.8f, 1.4f), new Vector3(Random.Range(-1f, 1f), Random.Range(0.5f, 2f), Random.Range(-1f, 1f)));
             Snd.At("blastbig", q, 1f, Random.Range(0.95f, 1.05f));
-            HeroAim.Blast(q, R, dmg, 0.45f, null, true, weakOn);
+            HeroAim.Blast(q, R, dmg, 0.45f, null, true, weakOn, by);
             if (Hero == null) return;
             float l = (Hero.Feet - q).magnitude;
             if (l < 30f) Shake(0.8f * (1f - l / 30f));
@@ -1063,7 +1064,7 @@ namespace Imago
             Vector3 end = wall ? w.p : o + d * 250f, n = wall ? w.n : Vector3.up;
             float s = Rnd();
             var hits = new List<HeroAim.Mark>(HeroAim.Enemies(o, d, wall ? w.t : 400f, 0.35f));
-            foreach (var h in hits) HeroAim.Strike(h, LanceD * Mul, d, HitKind.Heavy);
+            foreach (var h in hits) HeroAim.Strike(h, LanceD * Mul, d, HitKind.Heavy, false, "kopyo");
             Kick(2.2f, 0.6f); Sfx1("lance"); MuzzleFx(0, 2.2f, c); SmokeOut(0, 2.4f, 2);
             Energy.Play(EnergyFx.LanceT, (b, t) => EnergyFx.Lance(b, a, end, t, s, c));
             if (wall) { Vector3 at = end + n * 0.3f; Energy.Play(EnergyFx.BoomT, (b, t) => EnergyFx.Boom(b, at, t, 1.9f, c, s, -1e9f)); Gore.Mark(end, n, 1.8f, Gore.Spot.Soot); Snd.At("blast", end, 0.8f); }
@@ -1090,7 +1091,7 @@ namespace Imago
                 if (e == null || e.dead) continue;
                 Vector3 p = h.p;
                 float size = Mathf.Min(1.25f, 0.45f + e.height * 0.16f);
-                e.TakeHit(new Hit { amount = SnipeD * Mul, point = p, dir = d, kind = HitKind.Heavy, precise = true, heal = 0.08f, box = h.box }, h.weak ? (e.boss ? SnipeBoss : quiet ? SnipeHeadQ : SnipeHead) : 1f, h.weak);
+                e.TakeHit(new Hit { amount = SnipeD * Mul, point = p, dir = d, kind = HitKind.Heavy, precise = true, heal = 0.08f, box = h.box, by = "prigovor" }, h.weak ? (e.boss ? SnipeBoss : quiet ? SnipeHeadQ : SnipeHead) : 1f, h.weak);
                 if (h.weak && !e.dead) e.Knee(SnipeKnee);
                 if (h.weak) { head = true; Energy.Play(EnergyFx.PierceT, (b, t) => EnergyFx.Pierce(b, p, d, t, size, c, s)); }
                 if (!e.dead) { end = p; stop = true; break; }
@@ -1189,7 +1190,7 @@ namespace Imago
             EnergyPal c = b.c;
             Energy.Play(0.4f, (B, t) => EnergyFx.Burst(B, p, n, t, r, s, c));
             Snd.At("popblast", p, b.kind == Bk.Swarm ? 0.4f : 0.6f, Random.Range(0.9f, 1.2f), 0.03f);
-            if (b.kind == Bk.Swarm) HeroAim.Blast(p, SwarmR, SwarmSplash, 0.4f, null, false);
+            if (b.kind == Bk.Swarm) HeroAim.Blast(p, SwarmR, SwarmSplash, 0.4f, null, false, null, "roy");
         }
 
         void TickBolt(Bolt b, float dt)
@@ -1227,13 +1228,13 @@ namespace Imago
                 if (h.shot != null) h.shot.TakeHit(new Hit { amount = 999f, point = h.p, dir = d, kind = HitKind.Heavy }, 1f, false);
                 if (b.kind == Bk.Sun)
                 {
-                    if (h.enemy != null) { if (h.weak) b.weakOn = h.enemy; h.enemy.TakeHit(new Hit { amount = SunD, point = h.p, dir = d, kind = HitKind.Heavy, box = h.box }, 1f, h.weak); }
+                    if (h.enemy != null) { if (h.weak) b.weakOn = h.enemy; h.enemy.TakeHit(new Hit { amount = SunD, point = h.p, dir = d, kind = HitKind.Heavy, box = h.box, by = "solnce" }, 1f, h.weak); }
                     b.p = h.p; BoomSun(b);
                 }
                 else if (b.kind == Bk.Nova) Explode(h.p, b.R, b.d, b.c, 1f + b.k, h.weak ? h.enemy : null);
                 else
                 {
-                    if (h.enemy != null) h.enemy.TakeHit(new Hit { amount = b.kind == Bk.Fan ? FanD : b.d, point = h.p, dir = d, kind = b.kind == Bk.Lock ? HitKind.Heavy : HitKind.Bullet, box = h.box }, 1f, b.kind == Bk.Fan || h.weak);
+                    if (h.enemy != null) h.enemy.TakeHit(new Hit { amount = b.kind == Bk.Fan ? FanD : b.d, point = h.p, dir = d, kind = b.kind == Bk.Lock ? HitKind.Heavy : HitKind.Bullet, box = h.box, by = b.kind == Bk.Fan ? "sokol" : "roy" }, 1f, b.kind == Bk.Fan || h.weak);
                     Small(h.p, -d, b);
                 }
                 return;

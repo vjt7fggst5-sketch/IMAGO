@@ -617,7 +617,7 @@ namespace Imago
                 float v = SpeedAt(c, P);
                 if (v < 5f) continue;
                 c.hits.Add(e);
-                e.TakeHit(new Hit { amount = e is PawnAI ? 999f : Damage * Mathf.Clamp(v / Speed, 0.3f, 1f), point = P, dir = c.v.normalized, kind = HitKind.Heavy }, 1f, false);
+                e.TakeHit(new Hit { amount = e is PawnAI ? 999f : Damage * Mathf.Clamp(v / Speed, 0.3f, 1f), point = P, dir = c.v.normalized, kind = HitKind.Heavy, from = c.c, by = "car" }, 1f, false);
                 if (!e.dead) continue;
                 var g = new Vector3(P.x, Enemy.GroundY(P, P.y - 1f, 0.5f, 6f) + 0.25f, P.z);
                 for (int k = 0; k < 7; k++) { float a = k * 0.9f; Gore.Spray(g, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)), 6f, 9f, 0.3f, 0.05f, 1.2f); }

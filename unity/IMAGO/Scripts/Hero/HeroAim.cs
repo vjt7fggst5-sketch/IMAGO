@@ -71,15 +71,15 @@ namespace Imago
         }
 
         /// <summary>Нанести урон тому, что нашёл Scan.</summary>
-        public static void Strike(Mark m, float dmg, Vector3 d, HitKind kind, bool precise = false)
+        public static void Strike(Mark m, float dmg, Vector3 d, HitKind kind, bool precise = false, string by = null)
         {
             if (m.t > 0.5f) City.Pass(m.p, d, m.t, dmg);
             if (m.world && m.box == null) City.Impact(m.p, m.n, dmg, kind != HitKind.Bullet, d);
-            if (m.box != null) m.box.owner.TakeHit(new Hit { amount = dmg, point = m.p, dir = d, kind = kind, precise = precise, box = m.box }, m.mult, m.weak);
+            if (m.box != null) m.box.owner.TakeHit(new Hit { amount = dmg, point = m.p, dir = d, kind = kind, precise = precise, box = m.box, by = by }, m.mult, m.weak);
         }
 
         /// <summary>Взрыв: урон всем в радиусе, к краю слабеет до edge. weakOn — кому прямо в голову.</summary>
-        public static int Blast(Vector3 p, float R, float dmg, float edge = 0.4f, Enemy skip = null, bool los = true, Enemy weakOn = null)
+        public static int Blast(Vector3 p, float R, float dmg, float edge = 0.4f, Enemy skip = null, bool los = true, Enemy weakOn = null, string by = null)
         {
             int n = 0;
             City.Boom(p, R, dmg);
@@ -95,7 +95,7 @@ namespace Imago
                 if (l > R || (los && !Enemy.Clear(p + Vector3.up * 0.15f, c))) continue;
                 Vector3 d = v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.up;
                 n++;
-                e.TakeHit(new Hit { amount = dmg * (1f - (1f - edge) * l / R), point = c - d * e.radius, dir = d, kind = HitKind.Blast, blast = true, from = p }, 1f, e == weakOn);
+                e.TakeHit(new Hit { amount = dmg * (1f - (1f - edge) * l / R), point = c - d * e.radius, dir = d, kind = HitKind.Blast, blast = true, from = p, by = by }, 1f, e == weakOn);
             }
             for (int i = MageWall.Active.Count - 1; i >= 0; i--)
             {

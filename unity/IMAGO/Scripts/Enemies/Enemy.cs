@@ -163,6 +163,26 @@ namespace Imago
             Destroy(gameObject);
         }
 
+        // ---------------------------------------------------------------- смерть под оружие, которым убит (Deaths.cs)
+
+        /// <summary>Как он сейчас умирает; null — ещё жив или уже всё.</summary>
+        [System.NonSerialized] public Deaths.Scene dying;
+        /// <summary>Раскалён изнутри: 0…1.</summary>
+        [System.NonSerialized] public float hot;
+        public bool HeadKill { get { return headKill; } }
+        public PosePlayer Pose { get { return pose; } }
+        /// <summary>Падает на колено — есть у крупных.</summary>
+        public virtual PoseClip KneeClip { get { return null; } }
+        /// <summary>Ноги бегут дальше сами.</summary>
+        public virtual void RunOn() { }
+        public void Walk(Vector3 d) { MoveGround(d); }
+        /// <summary>Затрясло: T секунд, без оглушения.</summary>
+        public void Shiver(float T) { stunT = Mathf.Max(stunT, T); }
+        /// <summary>Осесть на то, что осталось от ног.</summary>
+        public void Sink(float dt) { if (limb != null && pose != null) pose.lift += (-limb.Lowest(this is MageAI) / Mathf.Max(0.01f, transform.lossyScale.y) - pose.lift) * Mathf.Min(1f, dt * 16f); }
+        /// <summary>В какую часть пришёл удар.</summary>
+        public bool HitLimb(Hit h, out int id, out int seg, out float at) { return Where(h, out id, out seg, out at); }
+
         // ---------------------------------------------------------------- без руки, без ноги, без крыла (Limbs.cs)
 
         /// <summary>Части тела: null — этого врага на куски не разобрать (Пастырь).</summary>
@@ -430,6 +450,7 @@ namespace Imago
         /// <summary>Общий такт: вспышка, остывание урона, тревога. Возвращает false — сегодня не думаем (пауза).</summary>
         protected bool BaseTick(float dt)
         {
+            if (dying != null) Deaths.Step(this, dt);
             life += dt;
             if (lively != null)
             {
@@ -455,6 +476,7 @@ namespace Imago
                 if (bornT >= 0f) bornT += dt;
                 float born = bornT < 0f ? 0f : Mathf.Clamp01(1f - (bornT - riseDur) / 1.5f);      // только из провала: мрамор ещё раскалён
                 if (born <= 0f) bornT = -1f;
+                born = Mathf.Max(born, hot);
                 float hurt = maxHp > 60f ? Mathf.Pow(Mathf.Clamp01(1f - hp / maxHp), 0.8f) : 0f;        // раненый трескается и весь в крови
                 rageK += (RageLook - rageK) * Mathf.Min(1f, dt * 5f);
                 var fx = new Vector4(flash, rageK, stunT > 0f ? 1f : 0f, 0f);      // вспышка от попадания, ярость, оглушение

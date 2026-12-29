@@ -758,9 +758,11 @@ namespace Imago
         protected override void Die(Hit h)
         {
             fatal = h;
+            bool later = !ground && Deaths.Air(this, h);      // ещё в воздухе: что с ним случилось — сейчас, что от него останется — на земле
+            if (!later && Deaths.Start(this, h)) { Snd.At("archerdie", Center, 0.9f); return; }
             // на земле, от взрыва или от тяжёлого удара — разлетается сразу; иначе падает с неба и разбивается
             if (ground) { Burst(h.dir * 3.5f); return; }
-            if ((h.kind == HitKind.Blast && h.amount >= 60f) || (h.kind == HitKind.Heavy && h.amount >= 90f)) { Burst(h.dir * 4f); return; }
+            if (!later && ((h.kind == HitKind.Blast && h.amount >= 60f) || (h.kind == HitKind.Heavy && h.amount >= 90f))) { Burst(h.dir * 4f); return; }
             st = St.Fall;
             landed = false;
             inHand = false;
@@ -809,7 +811,7 @@ namespace Imago
                     float d = (hh.Feet - c).magnitude;
                     if (d < 20f) hh.AddShake(0.4f * (1f - d / 20f));
                 }
-                Burst(Vector3.up);
+                if (!Deaths.Wreck(this, vel)) Burst(Vector3.up);
             }
         }
     }

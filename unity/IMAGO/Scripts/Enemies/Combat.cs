@@ -22,6 +22,8 @@ namespace Imago
         /// <summary>Взрыв или диск: blast — рвёт то, что ближе всего к from.</summary>
         public bool blast;
         public Vector3 from;
+        /// <summary>Чем ударили — для смертей (Deaths.cs). null — обычная смерть.</summary>
+        public string by;
     }
 
     public interface IDamageable
@@ -580,7 +582,7 @@ namespace Imago
                 Gore.Behind(c, new Vector3(Mathf.Cos(a), Random.Range(-0.5f, 0.7f), Mathf.Sin(a)).normalized, (0.8f + 0.5f * Random.value) * scale * bloody, 6f);
             }
             Gore.Behind(c + Vector3.up * 0.1f, Vector3.down, (1.35f + 0.5f * Random.value) * scale * Mathf.Min(1.4f, bloody), 9f);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < (bloody < 0.7f ? 1 : 4); i++)
                 Gore.Puff(c + new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.3f, 0.5f), Random.Range(-0.4f, 0.4f)) * scale, 0.45f * scale, 2.3f * scale, new Color(0.38f, 0.012f, 0.01f, 0.85f), Random.Range(0.55f, 0.95f), new Vector3(push.x * 0.3f + Random.Range(-1f, 1f), 0.8f, push.z * 0.3f + Random.Range(-1f, 1f)));
             Gore.Puff(c, 0.6f * scale, 2.6f * scale, new Color(0.62f, 0.58f, 0.54f, 0.4f), 0.9f, Vector3.up * 0.7f);
         }

@@ -576,7 +576,7 @@ namespace Imago
             Snd.At("blastbig", c, 0.95f, Random.Range(1.05f, 1.2f));
             Gore.Mark(b.p + Vector3.up * 0.02f, Vector3.up, 3.4f, Gore.Spot.Soot);
             for (int i = 0; i < 4; i++) Gore.Puff(c + new Vector3(Random.Range(-0.8f, 0.8f), Random.Range(0f, 0.8f), Random.Range(-0.8f, 0.8f)), 1.1f, 3.6f, new Color(0.16f, 0.14f, 0.13f, 0.55f), Random.Range(1.2f, 2.2f), new Vector3(Random.Range(-1f, 1f), Random.Range(1.4f, 3f), Random.Range(-1f, 1f)));
-            HeroAim.Blast(c, BlastR, BlastD, 0.35f);
+            HeroAim.Blast(c, BlastR, BlastD, 0.35f, null, true, null, "barrel");
             var h = HeroHealth.Instance;
             if (h != null)
             {

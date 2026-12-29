@@ -52,7 +52,7 @@ namespace Imago
                 d.y = 0f;
                 if (d.magnitude > e.radius + 0.75f || dy > e.height * 0.55f + 1.1f) continue;
                 hit.Add(e);
-                e.TakeHit(new Hit { amount = Power(h), point = new Vector3(p.x, c.y, p.z), dir = Vector3.down, kind = HitKind.Heavy }, 1f, false);
+                e.TakeHit(new Hit { amount = Power(h), point = new Vector3(p.x, c.y, p.z), dir = Vector3.down, kind = HitKind.Heavy, by = "slam" }, 1f, false);
                 if (e.dead)
                 {
                     // расплющило: кровь веером по полу
@@ -75,7 +75,7 @@ namespace Imago
                 Vector3 away = e.transform.position - p; away.y = 0f;
                 away = away.sqrMagnitude > 0.01f ? away.normalized : transform.forward;
                 bool light = e is PawnAI;
-                e.TakeHit(new Hit { amount = light ? LightDamage : Power(h) * 0.5f, point = e.Center, dir = away, kind = HitKind.Bullet }, 1f, false);
+                e.TakeHit(new Hit { amount = light ? LightDamage : Power(h) * 0.5f, point = e.Center, dir = away, kind = HitKind.Bullet, by = "slam" }, 1f, false);
                 if (light && !e.dead) e.Launch(Mathf.Lerp(9.5f, 13f, k), away * 2.5f);
             }
         }

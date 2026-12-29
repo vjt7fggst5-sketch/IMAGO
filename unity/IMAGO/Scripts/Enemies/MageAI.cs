@@ -444,9 +444,12 @@ namespace Imago
             Snd.At("magefist", c);
         }
 
+        public override PoseClip KneeClip { get { return knee; } }
+
         protected override void Die(Hit h)
         {
             healing = false;
+            if (Deaths.Start(this, h)) { Snd.At("magedie", Center, 0.95f); if (Hero != null) Hero.AddShake(0.15f); return; }
             Shatter.Body(bones, Center, 1.5f, 34, h.dir * 3.2f, 1.9f, headKill, Break(h, new Limbs.Fate { n = 7, push = h.dir * 2.8f, waist = 0.9f, neck = 0.65f, part = 0.6f, pow = 1f }));
             Snd.At("magedie", Center);
             Snd.At("gibbig", Center);

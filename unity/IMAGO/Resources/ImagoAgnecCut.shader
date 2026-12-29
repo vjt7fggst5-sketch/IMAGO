@@ -282,9 +282,10 @@ Shader "IMAGO/AgnecCut"
                 float rm = 1.0 - abs(dot(n, e)), rim = rm * rm;
                 c = lerp(c, float3(1.0, 0.10, 0.05) * (0.35 + 0.9 * dot(c, float3(0.33, 0.33, 0.33))), _Fx.y * 0.42) + float3(1.0, 0.08, 0.03) * rim * _Fx.y * 0.7;      // ярость
                 c = lerp(c, float3(1.0, 0.86, 0.80), _Fx.x * 0.55) + float3(0.62, 0.20, 0.95) * rim * _Fx.z;      // попадание; оглушение
-                if (_Born > 0.004)   // только что из провала: мрамор раскалён докрасна и остывает пятнами
+                float hot = max(_Born, -i.cs.w);      // у куска — из его ряда (меньше нуля: раскалён, больше: истлевает)
+                if (hot > 0.004)   // только что из провала: мрамор раскалён докрасна и остывает пятнами
                 {
-                    float b = _Born, k = n3(i.rest * 6.0 + 2.0) * 0.62 + n3(i.rest * 15.0) * 0.38 + 0.12, at = 1.05 - b * 1.15;
+                    float b = hot, k = n3(i.rest * 6.0 + 2.0) * 0.62 + n3(i.rest * 15.0) * 0.38 + 0.12, at = 1.05 - b * 1.15;
                     float h = smoothstep(at, at + 0.40, k), ed = smoothstep(0.10, 0.0, abs(k - at)) * smoothstep(0.0, 0.2, b);
                     float3 g = lerp(float3(0.80, 0.045, 0.012), float3(1.20, 0.46, 0.13), h * b);
                     c = lerp(c, g * (0.35 + 0.95 * dot(c, float3(0.33, 0.33, 0.33)) + 0.5 * h * (0.4 + n3(i.rest * 9.0 + 7.0))), saturate(max(h, b * 0.55) * 1.1) * smoothstep(0.0, 0.25, b)) + float3(1.2, 0.32, 0.08) * (ed * 0.8 + rim * b * 0.9);

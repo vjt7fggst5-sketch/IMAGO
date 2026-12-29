@@ -492,6 +492,8 @@ namespace Imago
             if (Done(charge)) { st = St.Engage; glide = false; chargeCd = Random.Range(4f, 5.5f) * CdK * (Has(0) || Has(1) ? 1f : 0.55f); }
         }
 
+        public override PoseClip KneeClip { get { return knee; } }
+
         protected override void Die(Hit h)
         {
             DropHeld();
@@ -509,6 +511,7 @@ namespace Imago
                 }
                 if (near != null) near.Enrage();
             }
+            if (Deaths.Start(this, h)) { Snd.At("agnecdie", Center, 0.95f, giant ? 0.75f : 1f); if (Hero != null) Hero.AddShake(0.2f); return; }
             Shatter.Body(bones, Center, scale * 1.35f, giant ? 44 : 32, h.dir * 3.5f, 2.2f, headKill, Break(h, new Limbs.Fate { n = 7, push = h.dir * 3f, waist = 0.95f, neck = 0.65f, part = 0.6f, pow = 1f }));
             Snd.At("agnecdie", Center, 1f, giant ? 0.75f : 1f);
             Snd.At("gibbig", Center, 1f, Random.Range(0.92f, 1.05f));

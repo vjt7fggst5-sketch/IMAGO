@@ -381,8 +381,11 @@ namespace Imago
             MoveGround(transform.forward * Speed * k * wRun * align * dt);
         }
 
+        public override void RunOn() { Loco(true); }
+
         protected override void Die(Hit h)
         {
+            if (Deaths.Start(this, h)) return;
             bool blast = h.kind == HitKind.Blast;
             Shatter.Body(bones, Center, 0.95f, h.kind == HitKind.Saw ? 9 : 13, h.dir * (blast ? 7f : 4.5f), blast ? 1.25f : 1f, headKill,
                 Break(h, new Limbs.Fate { n = 4, push = h.dir * (blast ? 4.9f : 3.15f), waist = blast ? 1f : 0.7f, neck = 0.5f, part = blast ? 0.7f : 0.42f, pow = blast ? 1.35f : 0.9f }));

@@ -1,4 +1,4 @@
-3.12.0
-3524973ca824aca447c21c37c30a0a6a0d85bad69bfb8237dcfc4c67beabbd6b
-Trains rebuilt with real glass and interiors, realistic weapon marks, new cracks and puddle reflections, a properly broken tower, clean fire escapes, arch and ivy, smooth lifts, new barrier, no loose parts on weapons.
-Поезда заново: настоящие стёкла и салон. Настоящие следы от выстрелов и дисков. Новые трещины и отражения в лужах. Башня сломана по-настоящему. Лестницы, арка и плющ стоят ровно. Плавные лифты, новое защитное поле, оружие без висящих деталей.
+3.13.0
+113260e5e65975e43ef0e7a725d96b9b640477aefb2921aa2772f51f257328d1
+Every weapon now kills in its own way: shotgun, disc gun, beam, plasma, rifle and the rest; big enemies drop to a knee, the Archer breaks his wings on the ground. The Shepherd's head: real muscle under the shell instead of leftover shards
+У каждого оружия своя смерть: дробовик, дискомёт, луч, плазма, винтовка и остальные; большие падают на колено, Лучник ломает крылья об землю. Голова Пастыря: под скорлупой настоящие мышцы, а не остатки осколков

@@ -312,10 +312,14 @@ namespace Imago
 
         // ---------------------------------------------------------------- отлетевшие куски
 
-        class Tail { public Ragdoll.Body b; public Vector3 l, d, p; public float r, slid; public bool seen; }
+        public class Tail { public Ragdoll.Body b; public Vector3 l, d, p; public float r, slid; public bool seen; }
 
-        class Chunk
+        /// <summary>Кусок тела на свободе. Смерти (Deaths.cs) могут его раскалить, велеть истлеть раньше или узнать, когда он ударится.</summary>
+        public class Chunk
         {
+            public float born, hot;                                   // раскалён: сколько сейчас и как быстро стынет
+            public bool soon;                                         // истлеть, не дожидаясь, пока ляжет
+            public System.Func<Vector3, float, bool> onHit;           // ударился: место, скорость; true — больше не звать
             public int row = -1;                                      // ряд в LimbRows: границы частей и кости
             public readonly List<Mesh> skin = new List<Mesh>(); public readonly List<Material> mats = new List<Material>();
             public readonly List<LimbLook.Cap> caps = new List<LimbLook.Cap>();
@@ -348,7 +352,7 @@ namespace Imago
         }
 
         /// <summary>Кусок модели врага: lim — что от неё осталось, v — скорость, w — кувырок.</summary>
-        void Spawn(LimbState s, LimbSpan[] lim, Vector3 v, float w)
+        Chunk Spawn(LimbState s, LimbSpan[] lim, Vector3 v, float w, Vector3 axis = default(Vector3))
         {
             LimbData.Kind K = s.K;
             LimbData.Group[] G = K.groups;
@@ -382,7 +386,7 @@ namespace Imago
                 P.mass += m; of[i] = P.B.Count;
                 P.B.Add(new Ragdoll.Body(pts, rad, m));
             }
-            if (P.B.Count == 0) return;
+            if (P.B.Count == 0) return null;
             for (int i = 0; i < ng; i++)
             {
                 int p = G[i].parent;
@@ -393,7 +397,7 @@ namespace Imago
                 P.J.Add(new Ragdoll.Joint { a = a, b = b, la = j - a.x, lb = j - b.x, max = n[0] == 'w' ? 0.55f : n == "head" ? 0.6f : n == "chest" ? 0.7f : n.StartsWith("ha") || n.StartsWith("ft") ? 0.75f : 0.95f });
             }
             // скорость: удар, ход самого врага, кувырок вокруг середины
-            Vector3 ev = s.e.Going * 0.5f, ax = new Vector3(S1, S1 * 0.5f, S1).normalized * w, c0 = Vector3.zero;
+            Vector3 ev = s.e.Going * 0.5f, ax = (axis != Vector3.zero ? axis : new Vector3(S1, S1 * 0.5f, S1).normalized) * w, c0 = Vector3.zero;
             for (int i = 0; i < P.B.Count; i++) c0 += P.B[i].x / P.B.Count;
             for (int i = 0; i < P.B.Count; i++) { Ragdoll.Body b = P.B[i]; b.v = v + ev + Vector3.Cross(ax, b.x - c0); b.w = ax + new Vector3(S1, S1, S1) * (w * 0.35f); }
             for (int id = 0; id < LimbData.Count; id++)
@@ -416,6 +420,8 @@ namespace Imago
                 for (int i = 0; i < parts.Count; i++) if (parts[i].rest && !Seen(parts[i])) { k = i; break; }
                 Remove(k);
             }
+            if (made != null) made.Add(P);
+            return P;
         }
 
         // мёртвые звенья едут вместе с ближайшим живым
@@ -574,7 +580,8 @@ namespace Imago
         bool Tick(Chunk P, float dt, int num)
         {
             P.t += dt;
-            if (P.t > P.life && (P.ash > 0f || P.rest || P.t > P.life + 4f))      // отлежал своё: истлевает весь сразу и пропадает
+            if (P.born > 0f && P.ash <= 0f) { P.born = Mathf.Max(0f, P.born - dt * P.hot); if (P.row >= 0) LimbRows.Head(P.row, -P.born); }      // меньше нуля — раскалён, больше — истлевает
+            if (P.t > P.life && (P.ash > 0f || P.rest || P.soon || P.t > P.life + 4f))      // отлежал своё: истлевает весь сразу и пропадает
             {
                 P.ash += dt / Ash;
                 if (P.ash >= 1f || !Seen(P)) return false;
@@ -587,6 +594,7 @@ namespace Imago
             float hit = Ragdoll.Step(P.B, P.J, Mathf.Min(dt, 0.034f), Time.frameCount + num, out at);
             Pose(P);
             if (P.c.y < -40f) return false;
+            if (hit > 1.6f && P.onHit != null && P.onHit(at, hit)) P.onHit = null;
             if (hit > 1.6f && P.n < 5 && P.t > P.last + 0.09f)
             {
                 P.last = P.t; P.n++;
@@ -657,7 +665,7 @@ namespace Imago
             for (int id = 0; id < 6; id++)
             {
                 LimbPart a = s.L[id];
-                if (a == null) continue;
+                if (a == null || s.e.dying != null) continue;
                 if (Mathf.Abs(a.crack - a.show) > 0.002f) { a.show += (a.crack - a.show) * Mathf.Min(1f, dt * 14f); s.dirty = true; }
                 if (a.crack > 0f) { s.lim[id].crack = a.show; s.lim[id].at = a.at; }
                 else if (s.lim[id].hi < LimbData.Far) { s.lim[id].at = s.lim[id].hi; s.lim[id].crack = 0.55f; }
@@ -684,7 +692,8 @@ namespace Imago
         // ---------------------------------------------------------------- смерть: тело распадается на свои настоящие части
 
         /// <summary>Как разлететься: n — сколько кусков можно, push — куда несёт, доля разрывов пополам, шеи и рук-ног, сила.</summary>
-        public struct Fate { public int n; public Vector3 push; public float waist, neck, part, pow; }
+        /// low и calm — насколько не подбрасывать и не кувыркать (1 — осыпается вниз).
+        public struct Fate { public int n; public Vector3 push; public float waist, neck, part, pow, low, calm; }
 
         /// <summary>Рассыпались все разом — настоящие куски только у первых семи. Возвращает, сколько кусков вышло.</summary>
         public static int Shatter(LimbState s, Fate o, bool head, int id, int seg, float at) { return s != null ? I.Burst(s, o, head, id, seg, at) : 0; }
@@ -746,9 +755,45 @@ namespace Imago
                 while (id < LimbData.Count - 1 && f[id].Empty) id++;
                 float m = w == Low ? 0.55f : w == Top ? 0.9f : w == Whole ? 0.6f : 1.15f, k = R(2.2f, 4.8f) * m * o.pow;
                 Vector3 l = w == Part || w == Head ? End(s, id, f[id].lo).p : c + Vector3.up * (w == Low ? -0.5f : 0.5f), u = (l - c + Vector3.up * 0.3f + new Vector3(S1, S1, S1) * 0.25f).normalized;
-                Spawn(s, f, new Vector3(u.x * k + o.push.x * m, Mathf.Abs(u.y) * k * 0.5f + R(1.6f, 4.2f) * m + o.push.y, u.z * k + o.push.z * m), R(3f, 8f) * m);
+                Spawn(s, f, new Vector3(u.x * k + o.push.x * m, (Mathf.Abs(u.y) * k * 0.5f + R(1.6f, 4.2f) * m) * (1f - o.low) + o.push.y, u.z * k + o.push.z * m), R(3f, 8f) * m * (1f - o.calm));
             }
             return all.Count;
+        }
+
+        // ---- для смертей под оружие (Deaths.cs)
+
+        static List<Chunk> made;
+        /// <summary>Есть ли в этом кадре место ещё для одного тела (не больше семи); занимает его.</summary>
+        public static bool Room()
+        {
+            if (I.burstFrame != Time.frameCount) { I.burstFrame = Time.frameCount; I.burstN = 0; }
+            if (I.burstN >= 7) return false;
+            I.burstN++;
+            return true;
+        }
+        /// <summary>Враг сейчас изменится: переодеть в шейдер со срезами.</summary>
+        public static void Ready(LimbState s) { Need(s); }
+        /// <summary>Место at на части id: середина, наружу, радиус — в мире.</summary>
+        public static Vector3 At(LimbState s, int id, float at, out Vector3 d, out float r) { EndAt q = End(s, id, at); d = q.d; r = q.r; return q.p; }
+        /// <summary>Отпустить кусок: lim — что от модели в нём есть, v — скорость, w — кувырок вокруг axis (ноль — как придётся).</summary>
+        public static Chunk Fling(LimbState s, LimbSpan[] lim, Vector3 v, float w, Vector3 axis) { return I.Spawn(s, lim, v, w, axis); }
+        /// <summary>Осыпаться на настоящие куски и вернуть их. Место в кадре уже занято (Room).</summary>
+        public static List<Chunk> Crumble(LimbState s, Fate f, bool head, int id, int seg, float at)
+        {
+            var L = made = new List<Chunk>();
+            if (I.burstFrame == Time.frameCount) I.burstN = Mathf.Min(I.burstN - 1, 6);
+            I.Burst(s, f, head, id, seg, at);
+            made = null;
+            return L;
+        }
+        /// <summary>Рана на упавшем целом теле: с неё капает, под ней натекает лужа.</summary>
+        public static void Bleed(Chunk P, Vector3 p, Vector3 d, float r)
+        {
+            if (P == null) return;
+            Ragdoll.Body b = P.B[0];
+            float m = 1e9f;
+            for (int i = 0; i < P.B.Count; i++) { float l = (P.B[i].x - p).magnitude - P.B[i].size * 0.5f; if (l < m) { m = l; b = P.B[i]; } }
+            P.tails.Add(new Tail { b = b, l = p - b.x, d = d, r = r });
         }
 
         /// <summary>Затих: остаётся лежать как был, целиком.</summary>

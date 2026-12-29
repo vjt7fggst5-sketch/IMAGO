@@ -49,11 +49,7 @@ namespace Imago
         // скорлупа и мясо
         class Shell { public Transform tr; public int chunk; public Vector3 dir; public float breakAt = -1f; public bool broken; public MeshRenderer mr; }
         readonly List<Shell> shells = new List<Shell>();
-        Mesh fleshMesh;
         Renderer fleshRenderer;
-        Vector3[] fDir, fPos, fNrm;
-        float[] fRad;
-        Color[] fCol;
         Vector3 ballC;
         float fleshIn = FLESH_IN_DEFAULT, ballR = 0.3f;
         readonly Vector3[] chunkDir = new Vector3[3];
@@ -112,7 +108,8 @@ namespace Imago
             Texture tex = ImagoModel.Tex("Hive/hive_tex", false), flesh = ImagoModel.Tex("Hive/hive_flesh", true);
             bodyMat = ImagoModel.MarbleMat("IMAGO_Hive", tex, flesh, true, 0.42f, 5f / 16f);
             shellMat = ImagoModel.MarbleMat("IMAGO_HiveShell", tex, flesh, true, 0.42f, 0f);
-            fleshMat = ImagoModel.MarbleMat("IMAGO_HiveFlesh", flesh, null, false, 0f, 0f);      // светотень — в цветах вершин (UpdateFlesh)
+            fleshMat = new Material(Shader.Find("IMAGO/HeadFlesh") ?? Resources.Load<Shader>("ImagoHeadFlesh")) { name = "IMAGO_HiveFlesh" };      // мышцы, жилы, мокрый блеск; шар двигает видеокарта
+            fleshMat.SetTexture("_MainTex", FleshTex());
             var mats = new Material[6];
             mats[ImagoModel.MatMarble] = bodyMat; mats[ImagoModel.MatVColor] = shellMat;
             mats[ImagoModel.MatFlesh] = fleshMat; mats[ImagoModel.MatShell] = shellMat;
@@ -138,24 +135,27 @@ namespace Imago
                 chunkDir[k] = cd != null && cd.Length >= 9 ? new Vector3(cd[k * 3], cd[k * 3 + 1], cd[k * 3 + 2]).normalized : Vector3.up;
                 foreach (var s in shells) if (s.chunk == k) chunkDir[k] = s.dir;
             }
-            // мясо под скорлупой: своя копия сетки, вершины считаем каждый кадр
+            // мясо под скорлупой: своя копия сетки с гладкими нормалями; дышит и вспухает в шейдере (ImagoHeadFlesh)
             Transform fl;
             if (rig.partObjects.TryGetValue("Flesh", out fl))
             {
                 var mf = fl.GetComponent<MeshFilter>();
                 fleshRenderer = fl.GetComponent<MeshRenderer>();
-                fleshMesh = Instantiate(mf.sharedMesh);
-                fleshMesh.MarkDynamic();
+                var fleshMesh = Instantiate(mf.sharedMesh);
                 mf.sharedMesh = fleshMesh;
-                int n = fleshMesh.vertexCount;
-                fDir = fleshMesh.normals;
+                Vector3[] fDir = fleshMesh.normals;
                 var uv2 = new List<Vector2>();
                 fleshMesh.GetUVs(1, uv2);
-                fRad = new float[n];
-                for (int i = 0; i < n; i++) { fRad[i] = i < uv2.Count ? uv2[i].x : 0.25f; ballR = Mathf.Max(ballR, fRad[i]); }
-                fPos = new Vector3[n]; fNrm = new Vector3[n]; fCol = new Color[n];
+                var fRad = new float[fDir.Length];
+                for (int i = 0; i < fRad.Length; i++) { fRad[i] = i < uv2.Count ? uv2[i].x : 0.25f; ballR = Mathf.Max(ballR, fRad[i]); }
+                fleshMesh.tangents = SmoothNormals(fDir, fRad, fleshMesh.triangles);
                 fleshMesh.bounds = new Bounds(ballC, Vector3.one * 1.2f);
             }
+            fleshMat.SetFloat("_In", fleshIn);
+            fleshMat.SetVector("_C", ballC);
+            fleshMat.SetVector("_D0", chunkDir[0]);
+            fleshMat.SetVector("_D1", chunkDir[1]);
+            fleshMat.SetVector("_D2", chunkDir[2]);
             var jc = gameObject.AddComponent<JointCracks>();
             jc.Init(lite, new[] { bodyMat });
             AddTint(bodyMat); AddTint(shellMat); AddTint(fleshMat);
@@ -246,6 +246,7 @@ namespace Imago
             Vector3 d = lite.Head != null ? lite.Head.TransformDirection(s.dir) : s.dir;
             s.tr.SetParent(Fx.Root, true);
             s.tr.gameObject.layer = 2;
+            Physics.IgnoreLayerCollision(2, Layers.Body); Physics.IgnoreLayerCollision(2, 2);      // куски не цепляются ни за него самого, ни друг за друга — сразу разлетаются
             var mf = s.tr.GetComponent<MeshFilter>();
             var bc = s.tr.gameObject.AddComponent<BoxCollider>();
             if (mf != null && mf.sharedMesh != null) { bc.center = mf.sharedMesh.bounds.center; bc.size = Vector3.Max(mf.sharedMesh.bounds.size, Vector3.one * 0.05f); }
@@ -1019,42 +1020,42 @@ namespace Imago
             }
         }
 
-        static readonly Vector3 W1 = new Vector3(-3.1f, 2.3f, 1.7f), W2 = new Vector3(1.3f, 2.9f, 0.7f);   // как в просмотрщике (x зеркален)
+        /// <summary>Гладкие нормали помятого шара: в normals лежит направление из середины, а не наклон поверхности.</summary>
+        static Vector4[] SmoothNormals(Vector3[] dir, float[] rad, int[] tri)
+        {
+            var sum = new Dictionary<long, Vector3>();
+            var key = new long[dir.Length];                      // одинаковые точки сетки: направление с точностью до 1/4000
+            for (int i = 0; i < dir.Length; i++) key[i] = (Mathf.RoundToInt(dir[i].x * 4000f) + 5000L) * 100000000L + (Mathf.RoundToInt(dir[i].y * 4000f) + 5000L) * 10000L + Mathf.RoundToInt(dir[i].z * 4000f) + 5000L;
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                Vector3 a = dir[tri[i]] * rad[tri[i]], b = dir[tri[i + 1]] * rad[tri[i + 1]], c = dir[tri[i + 2]] * rad[tri[i + 2]], n = Vector3.Cross(b - a, c - a);
+                if (Vector3.Dot(n, a) < 0f) n = -n;
+                for (int k = 0; k < 3; k++) { Vector3 q; if (!sum.TryGetValue(key[tri[i + k]], out q)) q = Vector3.zero; sum[key[tri[i + k]]] = q + n; }
+            }
+            var r = new Vector4[dir.Length];
+            for (int i = 0; i < r.Length; i++) { Vector3 q; if (!sum.TryGetValue(key[i], out q)) q = dir[i]; q = q.sqrMagnitude > 1e-12f ? q.normalized : dir[i]; r[i] = new Vector4(q.x, q.y, q.z, 1f); }
+            return r;
+        }
 
-        static readonly Vector3 Glint = new Vector3(0.35f, 0.7f, -0.6f).normalized;      // откуда блестит мясо
+        static Texture2D fleshTex;
+
+        static Texture2D FleshTex()
+        {
+            if (fleshTex != null) return fleshTex;
+            var ta = Resources.Load<TextAsset>("Hive/head_flesh");
+            if (ta == null) { Debug.LogError("IMAGO: не найдена текстура Resources/Hive/head_flesh.bytes"); return Texture2D.whiteTexture; }
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "head_flesh", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };      // цвета «как на экране», без пересчёта
+            tex.LoadImage(ta.bytes, true);
+            fleshTex = tex;
+            return tex;
+        }
 
         void UpdateFlesh()
         {
-            if (fleshMesh == null || fDir == null) return;
-            if (fleshRenderer != null && !fleshRenderer.isVisible) return;     // не видно — не считаем
-            int n = fDir.Length;
-            Vector3 d0 = chunkDir[0], d1 = chunkDir[1], d2 = chunkDir[2];
-            Quaternion toRoot = fleshRenderer != null ? fleshRenderer.transform.rotation : Quaternion.identity;
-            for (int i = 0; i < n; i++)
-            {
-                Vector3 dir = fDir[i];
-                float ex = open[0] * SmoothStep(0.80f, 0.97f, Vector3.Dot(dir, d0)) + open[1] * SmoothStep(0.80f, 0.97f, Vector3.Dot(dir, d1))
-                         + open[2] * SmoothStep(0.80f, 0.97f, Vector3.Dot(dir, d2));
-                ex = Mathf.Clamp01(ex);
-                float e = Mathf.Max(ex, all);
-                float w1 = Mathf.Sin(t * 5f + Vector3.Dot(dir, W1) * 2.5f);
-                float w2v = Mathf.Sin(t * 2.3f + Vector3.Dot(dir, W2) * 3f);
-                float pulse = (0.6f * w1 + 0.4f * w2v) * (0.008f + 0.03f * e);
-                float f = Mathf.Lerp(fleshIn + (0.975f - fleshIn) * ex, 1.02f, all) + pulse;
-                fPos[i] = ballC + dir * fRad[i] * f;
-                fNrm[i] = dir;
-                float c = (0.85f + 0.3f * (0.5f + 0.5f * w1)) * (0.5f + 0.6f * Mathf.Max(0f, Vector3.Dot(toRoot * dir, Glint)));
-                fCol[i] = new Color(c, c, c, 1f);
-            }
-            fleshMesh.vertices = fPos;
-            fleshMesh.normals = fNrm;
-            fleshMesh.colors = fCol;
-        }
-
-        static float SmoothStep(float a, float b, float x)
-        {
-            float k = Mathf.Clamp01((x - a) / (b - a));
-            return k * k * (3f - 2f * k);
+            if (fleshMat == null) return;
+            fleshMat.SetVector("_Open", new Vector4(open[0], open[1], open[2], 0f));
+            fleshMat.SetFloat("_All", all);
+            fleshMat.SetFloat("_T", t);
         }
     }
 }
