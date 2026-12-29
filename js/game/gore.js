@@ -37,16 +37,18 @@ export function makeGore(rays, big = true){
   let K = big ? 1 : 0.6, KEEP = 9;                              // сколько крови и сколько секунд лежат куски (настройки графики)
   // капли: p0.xyz, t0 · v0.xyz, tEnd · размер, зерно, вид (0 кровь, 1 мраморная крошка), g
   const drops = new Ring(4500, 12);
-  // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 1 копоть, 2 разрез, 3 потёк по стене; дробь — насколько закрыто небо)
+  // пятна: p.xyz, t0 · n.xyz, размер · зерно, вытянутость, угол, вид (0 кровь, 3 потёк по стене; дробь — насколько закрыто небо)
   const marks = new Marks(4500);
+  // следы оружия: та же запись; вид 1 — скол, прожог или подрыв (что из них — по размеру), 2 — рез диском (размер — полдлины, угол — куда шёл диск). Лежат дольше крови и её не вытесняют
+  const scars = new Marks(1400);
   // клубы: p.xyz, t0 · v.xyz, жизнь · r, g, b, a · s0, s1, зерно, 0
   const puffs = new Ring(700, 16);
   const gibs = []; let MAXG = big ? 260 : 150;                     // куски: летят по дугам, отскакивают
-  const g = {drops, marks, puffs, gibs, splats: [], slap: null, time: 0, count: 0, get max(){ return MAXG; }, get keep(){ return KEEP; },
+  const g = {drops, marks, scars, scarT: -9, puffs, gibs, splats: [], slap: null, time: 0, count: 0, get max(){ return MAXG; }, get keep(){ return KEEP; }, get keepScar(){ return Math.max(60, KEEP); },
     /** Настройка: доля крови, сколько кусков и пятен держать, сколько секунд куски лежат. */
     set(blood, pieces, keep){ K = blood; MAXG = pieces; KEEP = keep; drops.limit(1200 + 2400 * blood); marks.limit(1400 + 1400 * blood); puffs.limit(220 + 240 * blood); while (gibs.length > MAXG * 1.2) gibs.shift(); },
     puff(p, s0, s1, col, a, life, v = [0, 0, 0]){ puffs.put(p[0], p[1], p[2], g.time, v[0], v[1], v[2], life, col[0], col[1], col[2], a, s0, s1, rnd() * 90, 0); },
-    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ const i = kind === 2 ? -1 : marks.room(p, n, size, g.time, KEEP); if (kind === 2) marks.room(p, n, 0.01, g.time, KEEP); if (i === -2) return; if (kind < 2 && size > 0.22) size = fit(p, n, size); marks.set(i, at, p, kind === 2 ? 0.01 : size, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind ? kind : shut(p, n)]);
+    mark(p, n, size, kind = 0, at = g.time, stretch = 1, ang = rnd() * 6.28){ const scar = kind === 1 || kind === 2, M = scar ? scars : marks; if (kind !== 3 && size > 0.22) size = fit(p, n, size); const i = M.room(p, n, size, g.time, scar ? g.keepScar : KEEP); if (i === -2) return; if (scar) g.scarT = g.time; M.set(i, at, p, size, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012, at, n[0], n[1], n[2], size, rnd() * 90, stretch, ang, kind ? kind : shut(p, n)]);
       if (kind === 0 && size > 0.15 && Math.abs(n[1]) < 0.6) for (let k = 1 + Math.floor(rnd() * 1.4 + Math.min(4, size * 5.5)); k > 0; k--) drip(p, n, size, at); },
     /** Одна капля: летит, шлёпается пятном. */
     drop(p, v, size, spot = 1, kind = 0){
@@ -79,7 +81,7 @@ export function makeGore(rays, big = true){
     along: (n, v) => along(n, v),
     /** Дуга до первого столкновения: {t, p, n, v} или null. */
     arc: (p, v, gr = G, T = 2.4) => arc(p, v, gr, T),
-    clear(){ drops.clear(); marks.clear(); puffs.clear(); gibs.length = 0; },
+    clear(){ drops.clear(); marks.clear(); scars.clear(); g.scarT = -9; puffs.clear(); gibs.length = 0; },
   };
   // места больше нет: самый старый кусок не пропадает разом, а съёживается
   function spare(){ if (gibs.length < MAXG) return; for (const q of gibs) if (q.end > g.time + 1.2){ q.end = g.time + 1.2; break; } while (gibs.length > MAXG * 1.2) gibs.shift(); }

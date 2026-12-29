@@ -1,5 +1,14 @@
 // «Что нового» по-английски: те же версии, коротко.
 export const CHANGES_EN = [
+  {v: '3.12.0', date: '29 December 2026', items: [
+    'Metro and monorail trains rebuilt from scratch: smooth painted bodies, real glass, a passenger saloon with seats behind it and a driver\'s cab with a full console. The windows break.',
+    'Weapon marks: chipped bullet pits, molten burns, blast craters and deep cuts from discs. The bottom glows at first, then cools down.',
+    'Every weapon: hoses and rods that hung in the air are now attached or gone.',
+    'Cracks in the asphalt and paving redrawn. The torn yellow stripes in puddles are gone and reflections are more accurate.',
+    'The second tall tower is properly broken now: torn floors, rebar, hanging slabs and rubble.',
+    'Yellow fire escapes moved clear of the walls, the arch at the start has clean joints, ivy on the roofs lies flush on the concrete.',
+    'Blue lifts move smoothly; the barrier around the map and the mage\'s circles are redrawn.',
+  ]},
   {v: '3.11.0', date: '28 December 2026', items: [
     'Ivy all over the city has regrown: it starts on the roof, climbs over the edge and hangs in front of the ledges instead of hiding behind them. Real leaves with gaps instead of green strips.',
     'Old concrete no longer looks like wooden planks: ceilings, columns, slabs and bridges are repainted.',

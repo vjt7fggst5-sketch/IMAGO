@@ -7,6 +7,7 @@ import {add, sub, dot, len, norm, WALL} from './combat.js';
 import {imgTex} from './enemy-view.js';
 import {LIVE_GLSL, LAMPS} from '../map/glow.js';
 import {bloodTex, markVert, markFrag, dropVert, dropFrag} from './blood.js';
+import {scarTex, scarVert, scarFrag} from './scars.js';
 import {SHADOW_GLSL, DEPTH_FRAG} from '../map/sunshade.js';
 import {slabGeo, marbleTex, slabFrag, SLAB_VERT, STONE} from '../map/marble.js';
 import {fetchBuffer} from '../shared.js';
@@ -56,6 +57,9 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
   // ---- пятна: растекаются, на стенах текут вниз, сохнут и под конец впитываются от краёв к середине (blood.js)
   // в прозрачность кадра кровь пишет 3: по этому числу последний проход узнаёт мокрую кровь и отражает в ней город (glow.js); кто не умеет больше единицы — просто не отражает
   const marks = ringMesh(G.gore.marks, ['a', 'b', 'c'], markVert(LIVE_GLSL, SHADOW_GLSL), markFrag(FOG, LAMPS), {...UU, uBl, uKeep}, 1, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, blendAlpha: 3});
+  // ---- следы оружия: первый проход умножает цвет стены, второй — светится раскалённое дно, только первые секунды (scars.js)
+  const uSc = {value: await scarTex(G.coarse)}, uKeepS = {value: 60}, scars = ringMesh(G.gore.scars, ['a', 'b', 'c'], scarVert(SHADOW_GLSL, false), scarFrag(FOG, false), {...UU, uSc, uKeep: uKeepS}, 0.5, {polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor});
+  const glowS = new THREE.Mesh(scars.geometry, new THREE.ShaderMaterial({uniforms: {...UU, uSc, uKeep: uKeepS}, vertexShader: scarVert('', true), fragmentShader: scarFrag(FOG, true), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor})); glowS.frustumCulled = false; glowS.renderOrder = 1.5; group.add(scars, glowS);
   // ---- клубы
   const puffs = ringMesh(G.gore.puffs, ['a', 'b', 'c', 'd'], `attribute vec4 a, b, c, d; uniform float uT; varying vec2 vP; varying vec4 vC; varying float vK; varying float vS; varying float vD; varying float vR;
     void main(){ float t = uT - a.w, k = t / max(b.w, 0.001); vP = position.xy; vC = c; vK = k; vS = d.z; if (t < 0.0 || k > 1.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = a.xyz + b.xyz * t * (1.0 - 0.4 * k); p.z = -p.z; float s = mix(d.x, d.y, 1.0 - pow(1.0 - k, 2.0)) * 0.5, an = d.z + t * 0.4; vec4 v = viewMatrix * vec4(p, 1.0); vec2 q = vec2(position.x * cos(an) - position.y * sin(an), position.x * sin(an) + position.y * cos(an)); v.xy += q * s; vD = -v.z; vR = min(s, 1.2); gl_Position = projectionMatrix * v; }`,
@@ -93,7 +97,7 @@ export async function makeGoreView(scene, U, G, fistBuf, sunMap = null){
     group, batch: B, uT, fx, uBl, warm: false, show(on){ group.visible = on; }, stone, meat, organs,
     /** extra(b, T) — оружие и всё, что рисует своё свечение. */
     update(cam, dt, extra){
-      const T = uT.value = G.gore.time, gore = G.gore, warm = this.warm; uKeep.value = gore.keep; if (warm){ gore.puff([0, -99, 0], 0.01, 0.01, [0, 0, 0], 0.01, 9); gore.mark([0, -99, 0], UP, 0.01, 1); gore.drops.put(0, -99, 0, T, 0, 0, 0, T + 9, 0.001, 1, 0, 0); } drops.sync(); marks.sync(); puffs.sync(); meat.begin(); stone.begin(); bone.begin(); organs.begin();
+      const T = uT.value = G.gore.time, gore = G.gore, warm = this.warm; uKeep.value = gore.keep; if (warm){ gore.puff([0, -99, 0], 0.01, 0.01, [0, 0, 0], 0.01, 9); gore.mark([0, -99, 0], UP, 0.01, 1); gore.drops.put(0, -99, 0, T, 0, 0, 0, T + 9, 0.001, 1, 0, 0); } drops.sync(); marks.sync(); uKeepS.value = gore.keepScar; scars.sync(); glowS.visible = scars.visible && (warm || T - gore.scarT < 2.6); puffs.sync(); meat.begin(); stone.begin(); bone.begin(); organs.begin();
       for (const q of gore.gibs){ if (q.o){ const k = Math.max(0, Math.min(1, (q.end - T) / 1.2)); organs.put(q.o, q.p, q.size * Math.sqrt(k), q.Q, q.seed, q.soft ? 1 : 0.85, q.sq * (0.4 + 0.6 * k)); continue; }      // под конец съёживается и впитывается
         const s = q.size * Math.min(1, (q.end - T) * 2) * (q.kind === 0 ? 0.62 : q.kind === 1 ? 0.62 : 0.8); (q.kind === 0 ? meat : q.kind === 1 ? stone : bone).put(q.p, s, quatAxis(q.ax, q.a), q.shape * 1.7 + q.a0, q.slab ? 2 : 1); }
       if (warm){ const o = [0, -99, 0], q = [0, 0, 0, 1]; for (const c of [meat, stone, bone]) c.put(o, 0, q, 1); for (const n of organs.names) organs.put(n, o, 0, q, 1); }

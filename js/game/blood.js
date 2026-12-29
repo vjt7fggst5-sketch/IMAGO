@@ -41,7 +41,7 @@ export const dropFrag = FOG => `uniform sampler2D uBl; uniform vec3 uSun; unifor
     vec3 c = bloodTone(h * vK.y, 0.0) * (mix(vec3(0.42, 0.36, 0.33), vec3(0.68, 0.71, 0.80), n.y * 0.5 + 0.5) + uSunC * 0.9 * max(dot(n, uSun), 0.0) + vL) + vec3(0.42, 0.018, 0.008) * uSunC * (back * back * exp(-h * 2.2) * 0.55); vec3 wet = bloodWet(n, v, uSun, uSunC, 1.0, 1.0); c += wet / (1.0 + 0.5 * max(wet.r, max(wet.g, wet.b)));      // на просвет против солнца тонкая кровь загорается алым
     float a = m * (1.0 - 0.45 * exp(-h * 7.0)); gl_FragColor = vec4(haze(c, far) * a, a); }`;
 const NOISE = `float gh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`;
-/* Пятно. a: место, когда · b: куда смотрит поверхность, размер · c: зерно, вытянутость, угол, вид: 0 — кровь (дробь — насколько закрыто небо), 1 — копоть, 2 — разрез, 3 — потёк по стене (размер — полширины, вытянутость — длина).
+/* Пятно. a: место, когда · b: куда смотрит поверхность, размер · c: зерно, вытянутость, угол, вид: 0 — кровь (дробь — насколько закрыто небо), 3 — потёк по стене (размер — полширины, вытянутость — длина).
    Какой рисунок: большие — лужи, средние — шлепки, мелкие — капли; летело вбок — вытянутый с хвостом. */
 export const markVert = (LIVE, SHADOW) => `attribute vec4 a, b, c; uniform float uT; uniform float uKeep; uniform vec3 uSun; uniform vec3 uSunC; varying vec2 vP; varying vec2 vUV; varying vec3 vW; varying vec3 vL; varying vec2 vG; varying float vSun; flat varying vec4 vC; flat varying vec4 vK; flat varying vec3 vN; flat varying vec3 vX; flat varying vec3 vY; flat varying vec2 vS; ${LIVE} ${SHADOW}
   void main(){
@@ -62,11 +62,7 @@ export const markVert = (LIVE, SHADOW) => `attribute vec4 a, b, c; uniform float
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); gl_Position.z -= 0.00035 * gl_Position.w; }`;
 export const markFrag = (FOG, LAMPS) => `uniform sampler2D uBl; uniform sampler2D uGrain; uniform vec3 uSun; uniform vec3 uSunC; uniform vec4 uLP[${LAMPS}]; uniform vec3 uLC[${LAMPS}]; uniform int uLN; varying vec2 vP; varying vec2 vUV; varying vec3 vW; varying vec3 vL; varying vec2 vG; varying float vSun; flat varying vec4 vC; flat varying vec4 vK; flat varying vec3 vN; flat varying vec3 vX; flat varying vec3 vY; flat varying vec2 vS; ${FOG} ${NOISE} ${BLOOD_GLSL}
   void main(){
-    float far = length(vW), m, gone = vK.x; vec3 c;
-    if (vC.w > 0.5 && vC.w < 2.5){ float sd = vC.x * 7.0;
-      if (vC.w > 1.5){ float w = 0.10 * sqrt(max(0.0, 1.0 - vP.x * vP.x)), d = abs(vP.y + 0.05 * sin(vP.x * 9.0 + sd)); m = smoothstep(w, w * 0.4, d) * step(abs(vP.x), 1.0); c = mix(vec3(0.03), vec3(1.0, 0.45, 0.12), exp(-vK.y * 1.6)); m *= 0.9 * (1.0 - gone); }      // разрез от диска
-      else { float r = length(vP); m = smoothstep(1.0, 0.15, r + (gn(vP * 3.0 + sd) - 0.5) * 0.6) * 0.72 * (1.0 - gone); c = vec3(0.025, 0.02, 0.02) + vec3(0.9, 0.30, 0.06) * exp(-vK.y * 3.0) * smoothstep(0.6, 0.0, r); }      // копоть
-      if (m < 0.02) discard; gl_FragColor = vec4(haze(c, far) * m, m); return; }
+    float far = length(vW), m, gone = vK.x; vec3 c;      // следы оружия рисует scars.js
     vec2 uv = vUV; if (vC.w > 2.5){ float s = vP.y, H = vS.y * 2.46, d = vS.x - s; uv.y = (514.0 + 508.0 * (d < H ? 1.0 - d / (vS.y * 8.19) : 0.70 * s / max(vS.x - H, 0.001))) / 2048.0; }      // след тянется, капля на конце — нет
     vec4 B = texture2D(uBl, uv); float fw = fwidth(B.r); if (B.r < 0.2) discard; float top = vC.w > 2.5 ? 1.0 - smoothstep(0.0, 0.10, vP.y) : 0.0;      /* потёк выходит из пятна, а не начинается поверх него */ float g = 0.0, lo = 0.5 + 0.17 * sin(vG.x * 5.3 + 2.1 * sin(vG.y * 3.7)) + 0.13 * sin(vG.y * 9.1 + 1.7 * sin(vG.x * 6.3)); if (far < 16.0) g = (texture2D(uGrain, vG * 0.83).r - 0.52) * smoothstep(16.0, 10.0, far); float w = max(fw * 0.75, 0.012);
     float h0 = B.g * B.g, q = max(1.0 - h0, 0.0), qk = vK.z > 1.0 ? pow(q, vK.z - 1.0) : 1.0, h = 1.0 - qk * q, left = h - gone * 1.12;      // большая лужа не толще малой: валик у берега той же ширины в метрах

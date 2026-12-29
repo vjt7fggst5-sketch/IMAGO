@@ -99,11 +99,14 @@ const FINAL = `uniform sampler2D tA; uniform sampler2D tB; uniform float uBloom;
     vec3 n = normalize(vec3(rp.x * 0.075, 1.0, rp.y * 0.075)), r = normalize(reflect(normalize(mat3(uCam) * v), n)); vec3 rv = normalize((vec4(r, 0.0) * uCam).xyz); if (r.y < 0.01) return base;
     float t = 0.12, dt = 0.16, hit = 0.0, was = 0.0; vec2 uv = vUv; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t += dt * j * 0.6; vec2 pj = 0.5 * vec2(uProj[0][0], uProj[1][1]);
     for (int i = 0; i < STEPS; i++){
-      vec3 q = p + rv * t; if (q.z > -0.2) break; vec2 u = q.xy * pj / -q.z + 0.5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
-      float s = texture2D(tD, u).x; uv = u; if (s >= 1.0){ hit = 0.6; } else { hit = 0.0; float z = zAt(s), over = z > -0.5 ? 0.0 : z - q.z;      // руки и оружие в лужах не отражаем
-         if (over > 0.02) hit = 0.5; float in2 = over > 0.02 ? 1.0 : 0.0, th = was > 0.5 ? 0.35 + dt * 1.2 : 0.5 + dt * 3.2; was = in2; if (in2 > 0.5 && over < th){
-        float a = t - dt, b = t; for (int k2 = 0; k2 < 4; k2++){ float m = (a + b) * 0.5; vec3 q2 = p + rv * m; vec2 u2 = q2.xy * pj / -q2.z + 0.5; if (zAt(texture2D(tD, u2).x) > q2.z){ b = m; uv = u2; } else a = m; }
-        hit = 1.0; break; } }
+      vec3 q = p + rv * t; vec2 u = q.xy * pj / -min(q.z, -0.01) + 0.5; if (q.z > -0.2 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0){ hit = 0.0; break; }      // луч ушёл за край кадра — там небо; место последнего шага брать нельзя: рвётся на куски
+      float s = texture2D(tD, u).x, z = zAt(s), over = s >= 1.0 || z > -0.5 ? 0.0 : z - q.z; uv = u; hit = s >= 1.0 ? 0.6 : over > 0.02 ? 0.5 : 0.0;      // руки и оружие в лужах не отражаем
+      if (t > 6.0){                                                 // вдали шаг длиннее самих вещей: где луч на глубине того, что видно в этой точке, — считаем сразу и проверяем, там ли оно (иначе кольцо Ковчега в луже рвалось на куски)
+        if (s < 1.0 && rv.z < -0.02){ float a = (z - p.z) / rv.z; if (a > t - dt && a < t + dt * GROW){
+          vec3 q2 = p + rv * a; vec2 u2 = q2.xy * pj / -q2.z + 0.5; float z2 = zAt(texture2D(tD, u2).x); a = clamp((z2 - p.z) / rv.z, t - dt, t + dt * GROW); q2 = p + rv * a; u2 = q2.xy * pj / -q2.z + 0.5; z2 = zAt(texture2D(tD, u2).x);
+          if (abs(z2 - q2.z) < 0.06 - 0.006 * q2.z){ uv = u2; hit = 1.0; break; } } }
+      } else { float in2 = over > 0.02 ? 1.0 : 0.0, th = was > 0.5 ? 0.35 + dt * 1.2 : 0.5 + dt * 3.2; was = in2;
+        if (in2 > 0.5 && over < th){ float a = t - dt, b = t; for (int k2 = 0; k2 < 4; k2++){ float m = (a + b) * 0.5; vec3 q2 = p + rv * m; vec2 u2 = q2.xy * pj / -q2.z + 0.5; if (zAt(texture2D(tD, u2).x) > q2.z){ b = m; uv = u2; } else a = m; } hit = 1.0; break; } }
       dt *= GROW; t += dt;
     }
     vec2 e = smoothstep(vec2(0.0), vec2(0.10, 0.12), uv) * smoothstep(vec2(0.0), vec2(0.10, 0.06), 1.0 - uv); float in_ = hit > 0.0 ? e.x * e.y : 0.0; float s = 0.006 + 0.012 * min(t / 20.0, 1.0);
