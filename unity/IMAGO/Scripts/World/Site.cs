@@ -14,6 +14,8 @@ namespace Imago
         /// <summary>Пришли в бой прямо из штаба: главное меню не показывать.</summary>
         public static bool Straight;
         public static bool AtBase { get { return Now == Base; } }
+        /// <summary>Костюм на герое. Начало игры, где по штабу ходят без него, поставит false — и он появится в доке.</summary>
+        public static bool SuitOn = true;
 
         static readonly string[] Dirs = { "Arena/", "Base/" };
         // чего у места нет, того и быть не должно: дороги врагов, машины на весу, карта солнца чужого города

@@ -151,7 +151,7 @@ namespace Imago
         static readonly int[] Empty = new int[0];
 
         // контакты последнего шага
-        bool oGround, oCeil, oSide, oWall;
+        bool oGround, oCeil, oSide, oWall, oLow;
         float oGny, oSnx, oSnz, oWnx, oWnz;
         Vector3 oPush;
 
@@ -173,7 +173,7 @@ namespace Imago
 
         public void Place(Vector3 pos, float yawDeg)
         {
-            p = pos + Vector3.up * 0.1f;
+            p = pos + Vector3.up * 0.1f; firm = firmNew = pos; firmT = 0.4f;
             v = Vector3.zero; fly = false; Frozen = false; telePoint = 0;
             yaw = yawDeg; pitch = 0f;
             grounded = false; onWall = false; inLift = false; dead = false;
@@ -184,6 +184,17 @@ namespace Imago
             wallJumps = 0; airJumps = AirJumps; clingT = 0f; clinging = false; padT = 0f;
             eyeOff = Eye; dip = 0f; kick = 0f; stepLag = 0f; stepUp = 0f; tether = false;
             Apply();
+        }
+
+        Vector3 firm, firmNew; float firmT, deepT;             // где герой только что твёрдо стоял
+        // Сетка безопасности штаба: там подвалов нет, и если герой всё-таки оказался под землёй — ставим его туда, где он только что стоял.
+        void Catch(float dt)
+        {
+            if (grounded && !inLift && oGny > 0.9f) { firmT -= dt; if (firmT <= 0f) { firmT = 0.4f; firm = firmNew; firmNew = p; } }
+            if (p.y > -0.3f || !Site.AtBase) { deepT = 0f; return; }
+            deepT += dt; if (p.y > -1.5f && deepT < 0.15f) return;
+            deepT = 0f;
+            float y0 = yaw, p0 = pitch; Place(firm, y0); pitch = p0;
         }
 
         void Respawn()
@@ -274,6 +285,7 @@ namespace Imago
                     if (wy > oGny) oGny = wy;
                 }
                 else if (wy < -0.5f) oCeil = true;
+                else if (wy >= 0.35f) oLow = true;                    // кромка низкой вещи: ни пол, ни стена
                 else if (Mathf.Abs(wy) < 0.35f)
                 {
                     float l = Mathf.Sqrt(wx * wx + wz * wz);
@@ -311,6 +323,7 @@ namespace Imago
             oPush.x += w.x * pen; oPush.z += w.z * pen;
             if (w.y > 0.7f) { oGround = true; if (w.y > oGny) oGny = w.y; }
             else if (w.y < -0.5f) oCeil = true;
+            else if (w.y >= 0.35f) oLow = true;
             else if (Mathf.Abs(w.y) < 0.35f)
             {
                 float l = Mathf.Sqrt(w.x * w.x + w.z * w.z);
@@ -587,7 +600,7 @@ namespace Imago
             p += v * h;
 
             // столкновения: три сферы, два прохода
-            oGround = false; oCeil = false; oSide = false; oWall = false; oGny = 0f; oPush = Vector3.zero;
+            oGround = false; oCeil = false; oSide = false; oWall = false; oLow = false; oGny = 0f; oPush = Vector3.zero;
             for (int it = 0; it < 2; it++)
             {
                 for (int k = 0; k < 3; k++)
@@ -661,17 +674,19 @@ namespace Imago
 
             // шаг на бордюр/ступеньку до 0.55 м: упёрлись в стенку, а впереди по ходу есть низкая опора
             float mvx = sliding ? sdx : ux, mvz = sliding ? sdz : uz;
-            if (grounded && oSide && (wl > 0.1f || sliding))
-            {
-                float ax = p.x + mvx * (R + 0.18f), az = p.z + mvz * (R + 0.18f);
-                float ny;
-                float gy = RayDown(ax, p.y + 0.62f, az, 0.6f, out ny);
-                if (gy > p.y + 0.04f && ny > 0.7f && !Overlaps(ax, gy + R + 0.06f, az, R - 0.05f) && !Overlaps(ax, gy + H - R, az, R - 0.05f))
+            if (grounded && (oSide || oLow) && (wl > 0.1f || sliding))
+                for (int i = 0; i < 7; i++)                      // пробуем дальше и ближе: опора бывает узкой — труба, порог, балка
                 {
-                    stepUp += gy + 0.02f - p.y;
-                    p.y = gy + 0.02f; p.x += mvx * (R + 0.06f); p.z += mvz * (R + 0.06f); Fire(Ev.Step);
+                    float d = R + 0.18f - i * 0.065f, ax = p.x + mvx * d, az = p.z + mvz * d;
+                    float ny;
+                    float gy = RayDown(ax, p.y + 0.62f, az, 0.6f, out ny);
+                    if (gy > p.y + 0.04f && ny > 0.7f && !Overlaps(ax, gy + R + 0.06f, az, R - 0.05f) && !Overlaps(ax, gy + H - R, az, R - 0.05f))
+                    {
+                        stepUp += gy + 0.02f - p.y;
+                        p.y = gy + 0.02f; p.x += mvx * (d - 0.12f); p.z += mvz * (d - 0.12f); Fire(Ev.Step);
+                        break;
+                    }
                 }
-            }
             if (p.y < KillY) dead = true;
         }
 
@@ -802,7 +817,7 @@ namespace Imago
             else
             {
                 Step(mx, mz, !Frozen && Inp.Down(K.Space), !Frozen && Inp.Down(K.Shift), !Frozen && Inp.Held(K.Ctrl), dt);
-                if (dead) Respawn();
+                if (dead) Respawn(); else Catch(dt);
             }
             Feel(mx, dt);
             Apply();

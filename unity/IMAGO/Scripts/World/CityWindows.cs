@@ -59,6 +59,7 @@ namespace Imago
             var ta = Site.Load("windows");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет окон города (шейдер IMAGO/Window или Resources/Arena/windows.bytes)"); return; }
             mat = new Material(sh) { name = "IMAGO_Windows" };
+            Shader.SetGlobalFloat("_ImagoMil", Site.AtBase ? 1f : 0f);
             mat.SetTexture("_RoomL", CityProbes.Picture("Arena/rooms_l", true)); mat.SetTexture("_RoomS", CityProbes.Picture("Arena/rooms_s", true)); mat.SetTexture("_Pan", Pan = CityProbes.Picture("Arena/panos", false));
 
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))

@@ -61,6 +61,21 @@ namespace Imago
 
         static float F(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
 
+        /// <summary>Где луч из o по d пробивает щит над оградой (не дальше max). Щит — стоячие полотна между точками a и b.</summary>
+        public static bool ShieldHit(Vector3 o, Vector3 d, float max, out float t)
+        {
+            t = max; bool hit = false;
+            for (int i = 0; i < Shields.Count; i++)
+            {
+                ShieldDef q = Shields[i];
+                float ex = q.b.x - q.a.x, ez = q.b.z - q.a.z, det = d.x * ez - d.z * ex;
+                if (Mathf.Abs(det) < 1e-6f) continue;
+                float wx = q.a.x - o.x, wz = q.a.z - o.z, k = (wx * ez - wz * ex) / det, u = (wx * d.z - wz * d.x) / det, y = o.y + d.y * k;
+                if (k > 0f && k < t && u >= -0.01f && u <= 1.01f && y > q.a.y && y < q.top) { t = k; hit = true; }
+            }
+            return hit;
+        }
+
         // рисунок карты и маска свечения: вывески и флаги — на языке игры
         static void Pictures()
         {

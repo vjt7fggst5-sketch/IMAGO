@@ -50,6 +50,7 @@ Shader "IMAGO/Window"
             #include "ImagoLive.hlsl"
             #include "ImagoCity.hlsl"
 
+            float _ImagoMil;                                  // 1 — штаб: казармы, склады и кабинеты, без домашних штор
             TEXTURE2D(_RoomL);
             SAMPLER(sampler_RoomL);
             TEXTURE2D(_RoomS);
@@ -111,7 +112,7 @@ Shader "IMAGO/Window"
                 float dist = max(length(i.viewWS), 0.01);
                 float3 fX = i.ax.xyz, fN = i.n, e = -i.viewWS / dist, Y = cross(fX, fN), vLt = i.light, sun = _ImagoSun;
                 float2 vQ = i.q.xy, vP = i.q.zw, fS = i.s.xy;
-                float fT = i.s.z, sd = i.room.z, st = i.room.w, W = i.room.x, H = i.room.y, D = W * (1.05 + 0.5 * h1(sd + 3.0));
+                float fT = i.s.z, sd = i.room.z, st = _ImagoMil > 0.5 && i.room.w > 2.5 && i.room.w < 3.5 ? 4.0 : i.room.w, W = i.room.x, H = i.room.y, D = W * (1.05 + 0.5 * h1(sd + 3.0));
                 float3 d = float3(dot(-e, fX), dot(-e, Y), dot(-e, -fN));
                 d.z = max(d.z, 0.02);
                 float fp = dist * _ImagoPx / max(0.25, dot(e, fN)), broke = i.hit.x, pre = st > 4.5 ? 1.0 : 0.0, seed2 = sd * 7.0 + i.ax.w * 31.0;      // fp — метров в точке экрана
@@ -159,14 +160,14 @@ Shader "IMAGO/Window"
                     float w = i.hit.w;
                     on *= w > 0.99 ? 0.94 + 0.06 * sin(_Time.y * 9.0 + sd) * step(0.8, h1(sd + 2.0)) : w < 0.01 ? 0.0 : step(0.45, frac(sin(floor(_Time.y * 22.0) + sd) * 43.7));
                 }
-                float3 tintL = st > 1.5 && st < 2.5 ? float3(0.62, 0.92, 1.25) : (id > 2.5 && id < 5.0) || id > 6.5 ? float3(0.95, 1.0, 1.05) : float3(1.22, 0.95, 0.62);
+                float3 tintL = st > 1.5 && st < 2.5 ? float3(0.62, 0.92, 1.25) : (id > 2.5 && id < 5.0) || id > 6.5 ? float3(0.95, 1.0, 1.05) : _ImagoMil > 0.5 ? float3(1.08, 1.0, 0.86) : float3(1.22, 0.95, 0.62);
                 float3 room = sr + min(rl * 1.55, 1.0) * tintL * (on * 1.15);
 
                 // ---- шторы и жалюзи сразу за стеклом
                 float2 c = p.xy + d.xy / d.z * 0.10;
                 float cx = c.x / W, cv = 0.0, glow = on * (0.55 + 0.45 * smoothstep(1.0, 0.0, abs(cx - 0.5) * 1.6));
                 float3 cc = float3(0.0, 0.0, 0.0);
-                if ((st > 2.5 && st < 3.5) || (st < 1.5 && h1(sd + 31.0) < 0.45))
+                if (_ImagoMil < 0.5 && ((st > 2.5 && st < 3.5) || (st < 1.5 && h1(sd + 31.0) < 0.45)))
                 {
                     float gap = st > 2.5 ? 0.03 : 0.16 + 0.24 * h1(sd + 32.0), sag = 0.02 * sin(c.y * 3.0 + sd), x = abs(cx - 0.5) + sag;
                     cv = smoothstep(gap, gap + 0.012 + lod * 0.006, x);

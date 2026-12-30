@@ -52,7 +52,7 @@ namespace Imago
                 mr.sharedMaterial = m; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false; mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 guns.Add(new Gun { d = d, mat = m, tr = go.transform, look = d.pos });
             }
-            for (int i = 0; i < ArenaData.Suits.Count; i++) Suit(ArenaData.Suits[i]);
+            if (!Site.SuitOn) for (int i = 0; i < ArenaData.Suits.Count; i++) Suit(ArenaData.Suits[i]);      // костюм на герое — значит, в доке пусто
         }
 
         // запасной костюм стоит в доке, как его вылепили: руки вниз

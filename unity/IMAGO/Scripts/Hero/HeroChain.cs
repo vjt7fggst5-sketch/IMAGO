@@ -159,6 +159,9 @@ namespace Imago
                     a.enemy = e; a.miss = false; a.target = hit.point; Stick(a, hit.transform);
                 }
             }
+            // в штабе щит над оградой цепь не пропускает: за ним чужой город, туда не попасть
+            float sh;
+            if (Site.AtBase && ArenaData.ShieldHit(o, d, Mathf.Min(Range, (a.target - o).magnitude), out sh)) { a.miss = true; a.enemy = null; a.stuck = null; a.hasStuck = false; a.target = o + d * sh; }
             a.rate = 1f / (a.miss ? MissRecharge : Recharge);
             a.st = St.Fly; a.wave = 1f; a.aim = Mathf.Max(a.aim, 0.6f);
             a.tip = view != null ? view.Launch(side) : o;

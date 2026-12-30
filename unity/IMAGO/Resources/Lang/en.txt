@@ -154,7 +154,7 @@ F7 — бессмертие   F8 — убить всех	F7 — god mode   F8 �
 весь город	whole city
 Штаб	Headquarters
 Пройтись по генеральскому штабу: твоя комната, арсенал, ангары, зал генерала	Walk around the general's headquarters: your room, the armory, the hangars, the general's hall
-Штаб Голиада	Holyad headquarters
+Штаб Голиада	Goliad headquarters
 пауза, оттуда в бой	pause, the battle starts from there
 В штабе не стреляют	No shooting at headquarters
 теперь с тобой	now with you
