@@ -7,6 +7,9 @@ namespace Imago
     /// <summary>Что выставлено в штабе: оружие на стойке (kind — номер вида, как в HeroGuns) или запасной костюм.</summary>
     public struct StandDef { public string name; public Vector3 pos; public float yaw, scale, roll; public int kind; public bool rack; }
 
+    /// <summary>Запасная часть костюма: имя куска модели героя, где стоит, поворот и середина куска в осях модели.</summary>
+    public struct SpareDef { public string name; public Vector3 pos, mid; public float yaw; }
+
     /// <summary>
     /// Арсенал штаба: настоящие модели игры на стойках, запасной костюм в доке. Подошёл к стойке, нажал E — оружие твоё.
     /// Места — строки stand и suit в Resources/Base/arena_meta.txt (кладёт base/export_unity.py).

@@ -1,4 +1,4 @@
-3.15.0
-acd67ac0b386ae1da31da27e1bd170083a80c55479306aee3de1eabdc5483ee3
-The headquarters rebuilt: an open yard, a new main hall, no more falling through or getting stuck
-Штаб заново: просторный двор, новый главный зал, больше не проваливаешься и не застреваешь
+3.16.0
+3e8b10ed490b79c7b2c5a53d8d303df2a99f0698e40437b19268f2c9215b0079
+Headquarters finished: a real wall around the gate, solid fence, barracks stairs and rails, unbreakable windows, robot arms in the suit dock - stand in the middle
+Штаб доведён: ворота со стенами по бокам, сплошная ограда, лестницы казармы, окна больше не бьются, роборуки в доке - встань в середину

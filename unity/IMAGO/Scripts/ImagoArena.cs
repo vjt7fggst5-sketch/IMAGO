@@ -76,6 +76,9 @@ namespace Imago
                     var stands = new GameObject("Stands").AddComponent<Stands>();        // штаб: оружие на стойках, костюм в доке
                     stands.transform.SetParent(transform, false);
                     stands.Build(hero.GetComponent<HeroGuns>());
+                    var dock = new GameObject("Dock").AddComponent<DockArms>();          // роборуки дока и запасные части костюма
+                    dock.transform.SetParent(transform, false);
+                    dock.Build(hero.transform);
                 }
                 else
                 {

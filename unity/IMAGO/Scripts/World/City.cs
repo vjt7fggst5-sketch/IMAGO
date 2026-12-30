@@ -189,7 +189,7 @@ namespace Imago
         /// <summary>Удар по стеклу p в точку at вдоль d. mode: 0 — пуля, 1 — тяжёлое, 2 — тело, 3 — взрыв.</summary>
         void Strike(CityWindows.Pane p, Vector3 at, Vector3 d, float force, int mode)
         {
-            if (p.gone || frac.Pats == null) return;
+            if (p.gone || frac.Pats == null || Site.AtBase) return;                       // в штабе стёкла не бьются ни от чего
             Vector3 r = at - p.c, eye = Eye;
             float x = Mathf.Clamp(Vector3.Dot(r, p.u), -p.w * 0.5f + 0.01f, p.w * 0.5f - 0.01f), y = Mathf.Clamp(Vector3.Dot(r, p.v), -p.h * 0.5f + 0.01f, p.h * 0.5f - 0.01f);
             Vector3 hit = p.c + p.u * x + p.v * y;
@@ -343,7 +343,7 @@ namespace Imago
 
         void Out(Lamp l, Vector3 p)
         {
-            if (!l.on) return;
+            if (!l.on || Site.AtBase) return;
             l.on = false; dead.Add(l); SetLamp(l, 0.5f);
             Later(Random.Range(0.18f, 0.55f), () => SetLamp(l, l.on ? 1f : 0f));
             Color c = l.f.c;
@@ -365,7 +365,7 @@ namespace Imago
 
         void Telly(CityTv.Tv p, Vector3 at, float dmg, bool big)
         {
-            if (p.shot == shot && dmg < 40f) return;
+            if (Site.AtBase || p.shot == shot && dmg < 40f) return;
             p.shot = shot;
             Vector3 r = at - p.c;
             float x = Mathf.Clamp(Vector3.Dot(r, p.u), -p.w * 0.5f + 0.03f, p.w * 0.5f - 0.03f), y = Mathf.Clamp(Vector3.Dot(r, p.v), -p.h * 0.5f + 0.03f, p.h * 0.5f - 0.03f);
@@ -407,6 +407,7 @@ namespace Imago
 
         void Knock(Lamp l, Vector3 p, Vector3 n, float dmg)
         {
+            if (Site.AtBase) return;
             l.shot = shot; l.hp -= dmg;
             if (l.hp <= 0f) { Out(l, p); return; }
             SetLamp(l, 0.5f);
