@@ -335,7 +335,8 @@ namespace Imago
             {
                 int s = weapons.slot, v = weapons.kinds[s];
                 string kind = HeroGuns.KindNames[s, v];
-                Say(0.85f, 3.12f, HeroGuns.ShortNames[s, v].ToUpper(), 3.55f, CreamL); Say(W - 0.95f - Wide(kind, 2f, 0.04f), 3.12f, kind, 2f, SoftL, 0f, 0.8f, 0.04f);
+                if (weapons.Away) Say(0.85f, 3.12f, "ОРУЖИЕ УБРАНО", 2.6f, SoftL, 0f, 0.8f);
+                else { Say(0.85f, 3.12f, HeroGuns.ShortNames[s, v].ToUpper(), 3.55f, CreamL); Say(W - 0.95f - Wide(kind, 2f, 0.04f), 3.12f, kind, 2f, SoftL, 0f, 0.8f, 0.04f); }
                 Put(2f, W * 0.5f, 4.98f, W * 0.5f - 0.75f, 1.22f, new Vector3(gauge, hot, shot), Plasma[s == 5 ? 4 : s == 2 && v == 0 ? 3 : v]);
                 bool ready = abil >= 1f;
                 Key(2f, Inp.Name(K.E).ToUpper(), abil, abilF); Say(3.85f, 8.55f, weapons.AbilityName.ToUpper(), 2.05f, ready ? CreamL : DimL, 0f, ready ? 0.9f : 0.35f);
@@ -345,11 +346,12 @@ namespace Imago
             }
             // верхнее табло: сколько врагов
             glow = Power(0.6f); px = Screen.width * 0.5f + CockpitData.Top[0] * u + ox; py = Yt(CockpitData.Top[3]) + oy;
-            if (waves == null) waves = FindAnyObjectByType<WaveDirector>();
-            string num = (waves != null ? (waves.Fighting ? waves.Left : 0) : Enemy.All.Count).ToString();
-            float tw = CockpitData.Top[2] - CockpitData.Top[0], th = CockpitData.Top[3] - CockpitData.Top[1], wa = Wide("ВРАГОВ", 1.95f, 0.05f), xa = (tw - wa - Wide(num, 2.9f) - 1.3f) * 0.5f;
+            if (waves == null && !Site.AtBase) waves = FindAnyObjectByType<WaveDirector>();
+            string num = Site.AtBase ? "" : (waves != null ? (waves.Fighting ? waves.Left : 0) : Enemy.All.Count).ToString();
+            string top = Site.AtBase ? "ШТАБ" : "ВРАГОВ";
+            float tw = CockpitData.Top[2] - CockpitData.Top[0], th = CockpitData.Top[3] - CockpitData.Top[1], wa = Wide(top, 1.95f, 0.05f), xa = (tw - wa - (num == "" ? 0f : Wide(num, 2.9f) + 1.3f)) * 0.5f;
             Put(7f, tw * 0.5f, th * 0.5f, tw * 0.5f, th * 0.5f, new Vector3(refl, 0f, 0f), CreamL, 0f);
-            Say(xa, th * 0.5f + 0.72f, "ВРАГОВ", 1.95f, SoftL, 0f, 0.8f, 0.05f); Say(xa + wa + 1.3f, th * 0.5f + 1.03f, num, 2.9f, CreamL);
+            Say(xa, th * 0.5f + 0.72f, top, 1.95f, SoftL, 0f, 0.8f, 0.05f); if (num != "") Say(xa + wa + 1.3f, th * 0.5f + 1.03f, num, 2.9f, CreamL);
             glow = 1f;
             GL.End();
             GL.PopMatrix();

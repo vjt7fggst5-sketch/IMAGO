@@ -25,7 +25,7 @@ namespace Imago
             pic = Picture("Arena/probes", false);
             Shader.SetGlobalTexture(PrId, pic);
             Shader.SetGlobalVector(PmId, Vector4.zero);
-            var ta = Resources.Load<TextAsset>("Arena/city");
+            var ta = Site.Load("city");
             if (ta == null) { Debug.LogError("IMAGO: нет Resources/Arena/city.bytes — город не будет отвечать на бой."); return; }
             byte[] d = ta.bytes;
             int o = 4, n = I(d, ref o);
@@ -59,7 +59,7 @@ namespace Imago
         /// <summary>Картинка из Resources (.bytes, JPG или PNG) «как есть», без перевода цветов: считает шейдер.</summary>
         public static Texture2D Picture(string path, bool mips)
         {
-            var ta = Resources.Load<TextAsset>(path);
+            var ta = path.StartsWith("Arena/") ? Site.Load(path.Substring(6)) : Resources.Load<TextAsset>(path);
             if (ta == null) { Debug.LogError("IMAGO: нет картинки Resources/" + path + ".bytes"); return Texture2D.grayTexture; }
             var t = new Texture2D(2, 2, TextureFormat.RGB24, mips, true);
             t.LoadImage(ta.bytes, true);

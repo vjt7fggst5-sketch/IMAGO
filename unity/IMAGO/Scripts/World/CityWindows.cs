@@ -56,7 +56,7 @@ namespace Imago
             stateTex.SetPixels32(state); stateTex.Apply(false);
             Shader.SetGlobalTexture(StateId, stateTex);
             Shader sh = Shader.Find("IMAGO/Window");
-            var ta = Resources.Load<TextAsset>("Arena/windows");
+            var ta = Site.Load("windows");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет окон города (шейдер IMAGO/Window или Resources/Arena/windows.bytes)"); return; }
             mat = new Material(sh) { name = "IMAGO_Windows" };
             mat.SetTexture("_RoomL", CityProbes.Picture("Arena/rooms_l", true)); mat.SetTexture("_RoomS", CityProbes.Picture("Arena/rooms_s", true)); mat.SetTexture("_Pan", Pan = CityProbes.Picture("Arena/panos", false));

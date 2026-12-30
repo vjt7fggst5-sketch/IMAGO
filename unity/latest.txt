@@ -1,4 +1,4 @@
-3.13.0
-113260e5e65975e43ef0e7a725d96b9b640477aefb2921aa2772f51f257328d1
-Every weapon now kills in its own way: shotgun, disc gun, beam, plasma, rifle and the rest; big enemies drop to a knee, the Archer breaks his wings on the ground. The Shepherd's head: real muscle under the shell instead of leftover shards
-У каждого оружия своя смерть: дробовик, дискомёт, луч, плазма, винтовка и остальные; большие падают на колено, Лучник ломает крылья об землю. Голова Пастыря: под скорлупой настоящие мышцы, а не остатки осколков
+3.14.0
+a9d37682f9328cec4bc52b36b695a8e4fec100eb99acbff603d5595de9bd84cd
+The general's headquarters: walk around it from the main menu, take weapons from the racks
+Штаб генерала: зайди в него из главного меню, походи, возьми оружие со стоек

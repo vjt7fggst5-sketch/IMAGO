@@ -24,6 +24,8 @@ namespace Imago
         /// <summary>Дуло (в осях Unity), второе дуло и сила отдачи: назад (м), вверх (градусы).</summary>
         public Vector3 muzzle, muzzle2;
         public Vector2 kick;
+        /// <summary>Середина модели (в осях Unity): за неё модель вешают на стойку.</summary>
+        public Vector3 Middle;
         /// <summary>Откуда вылетает гильза (в осях Unity); hasEject — указано ли у модели.</summary>
         public Vector3 eject;
         public bool hasEject;
@@ -76,7 +78,7 @@ namespace Imago
                     for (int q = 0; q < 9; q++) p.m[q] = F(d, ref o);
                     g.parts[k] = p;
                 }
-                g.mesh = Build(d, ref o, nv, ni, g.name);
+                g.mesh = Build(d, ref o, nv, ni, g.name, out g.Middle);
                 all[g.name] = g;
             }
         }
@@ -85,13 +87,15 @@ namespace Imago
         static Vector3 V3(byte[] d, ref int o) { float x = F(d, ref o), y = F(d, ref o); return new Vector3(x, y, F(d, ref o)); }
         static Vector3 Mirror(Vector3 v) { return new Vector3(-v.x, v.y, v.z); }
 
-        static Mesh Build(byte[] d, ref int o, int nv, int ni, string name)
+        static Mesh Build(byte[] d, ref int o, int nv, int ni, string name, out Vector3 middle)
         {
+            Vector3 lo = Vector3.one * 1e6f, hi = -lo;
             var v = new Vector3[nv]; var n = new Vector3[nv]; var c = new Color32[nv]; var uv = new Vector2[nv]; var ext = new List<Vector4>(nv); var t = new int[ni];
             int p = o, q = p + nv * 6, a = q + nv * 3, e = a + nv * 4, u = e + nv * 4, ix = u + nv * 4;
             for (int i = 0; i < nv; i++)
             {
                 v[i] = new Vector3(System.BitConverter.ToInt16(d, p + i * 6) / 20000f, System.BitConverter.ToInt16(d, p + i * 6 + 2) / 20000f, System.BitConverter.ToInt16(d, p + i * 6 + 4) / 20000f);
+                lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]);
                 n[i] = new Vector3((sbyte)d[q + i * 3] / 127f, (sbyte)d[q + i * 3 + 1] / 127f, (sbyte)d[q + i * 3 + 2] / 127f);
                 c[i] = new Color32(d[a + i * 4], d[a + i * 4 + 1], d[a + i * 4 + 2], d[a + i * 4 + 3]);
                 ext.Add(new Vector4(d[e + i * 4] / 255f, d[e + i * 4 + 1] / 255f, d[e + i * 4 + 2], d[e + i * 4 + 3]));
@@ -99,7 +103,7 @@ namespace Imago
                 uv[i].y = 1f - uv[i].y;                                       // у Unity картинка снизу вверх
             }
             for (int i = 0; i < ni; i++) t[i] = System.BitConverter.ToInt32(d, ix + i * 4);
-            o = ix + ni * 4;
+            o = ix + ni * 4; middle = Mirror((lo + hi) * 0.5f);
             var m = new Mesh { name = "IMAGO_" + name };
             if (nv > 65535) m.indexFormat = IndexFormat.UInt32;
             m.vertices = v; m.normals = n; m.colors32 = c; m.uv = uv; m.SetUVs(1, ext); m.triangles = t;
@@ -193,7 +197,7 @@ namespace Imago
         public static void Keep(HashSet<string> need)
         {
             var gone = new List<string>();
-            foreach (var k in skins) if (!need.Contains(k.Key)) gone.Add(k.Key);
+            foreach (var k in skins) if (!need.Contains(k.Key) && !Stands.Shown.Contains(k.Key)) gone.Add(k.Key);
             for (int i = 0; i < gone.Count; i++) { Skin s = skins[gone[i]]; Object.Destroy(s.c); Object.Destroy(s.n); Object.Destroy(s.m); skins.Remove(gone[i]); }
         }
 

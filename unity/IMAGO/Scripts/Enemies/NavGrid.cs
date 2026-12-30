@@ -52,7 +52,7 @@ namespace Imago
         public static bool Load()
         {
             if (Loaded) return true;
-            var ta = Resources.Load<TextAsset>("Arena/arena_nav");
+            var ta = Site.Load("arena_nav");
             if (ta == null) { Debug.LogWarning("IMAGO: нет Resources/Arena/arena_nav.bytes — враги пойдут напрямик."); return false; }
             byte[] d = ta.bytes;
             if (d.Length < 24 || d[0] != (byte)'I' || d[1] != (byte)'M' || d[2] != (byte)'N' || d[3] != (byte)'V')
@@ -197,7 +197,7 @@ namespace Imago
         static void LoadUnder()
         {
             un = 0; at.Clear(); down.Clear(); doors.Clear();
-            var ta = Resources.Load<TextAsset>("Arena/arena_under");
+            var ta = Site.Load("arena_under");
             if (ta == null) { Debug.LogWarning("IMAGO: нет Resources/Arena/arena_under.bytes — в метро и наверх враги не пойдут."); return; }
             byte[] d = ta.bytes;
             if (d.Length < 8 || d[0] != (byte)'I' || d[1] != (byte)'M' || d[2] != (byte)'U' || d[3] != (byte)'N') return;

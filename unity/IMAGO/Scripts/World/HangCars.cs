@@ -103,8 +103,8 @@ namespace Imago
         public void Build(CityGlass panes)
         {
             I = this;
-            var txt = Resources.Load<TextAsset>("Arena/arena_hang");
-            var bin = Resources.Load<TextAsset>("Arena/arena_cars");
+            var txt = Site.Load("arena_hang");
+            var bin = Site.Load("arena_cars");
             Shader sh = Shader.Find("IMAGO/CarBody");
             if (txt == null || bin == null || sh == null) { Debug.LogError("IMAGO: нет машин стоянки (Resources/Arena/arena_hang, arena_cars или шейдер IMAGO/CarBody)."); return; }
             string[] lines = txt.text.Split('\n');

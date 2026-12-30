@@ -73,6 +73,10 @@ namespace Imago
         /// <summary>Слот 0–5 и вид в каждом слоте.</summary>
         public int slot = 2;
         public readonly int[] kinds = new int[Slots];
+        /// <summary>Оружие убрано, руки пустые (так герой ходит по штабу).</summary>
+        public bool Away;
+        /// <summary>Больше нуля — только что нажал огонь там, где не стреляют.</summary>
+        public float Refused { get; private set; }
 
         enum Bk { Fan, Swarm, Lock, Sun, Nova }
         class Bolt { public Bk kind; public Vector3 p, v; public float t, life, seed, k = 1f, d, R, delay; public Enemy e, weakOn; public EnergyPal c; public bool dead; public int side; }
@@ -163,14 +167,16 @@ namespace Imago
         {
             motor = GetComponent<HeroMotor>(); chain = GetComponent<HeroChain>(); view = GetComponent<HeroView>(); gv = GetComponent<HeroGunView>();
             if (cam == null && Camera.main != null) cam = Camera.main.transform;
-            Snd.Build();
+            Snd.Build(); Away = Site.AtBase;
             for (int i = 0; i < Slots; i++) kinds[i] = Mathf.Clamp(PlayerPrefs.GetInt("imago_gun" + i, 0), 0, Kinds(i) - 1);
             Energy.Attach(this, Draw);
         }
 
         public void Select(int s)
         {
-            if (s < 0 || s >= Slots || s == slot) return;                  // вид выбирают до боя (P), в бою — только слот
+            if (Site.AtBase && s == slot && !Away) { Away = true; Snd.Play("swap", 0.5f, 0.9f); return; }      // в штабе: та же клавиша второй раз — убрать
+            if (s < 0 || s >= Slots || (s == slot && !Away)) return;       // вид выбирают до боя (P), в бою — только слот
+            Away = false;
             EndQuiet();
             prev = slot; slot = s;
             swap = 0f; charge = 0f; locks.Clear(); brace = 0f; burst = 0; firing = false; aiming = false;
@@ -200,6 +206,20 @@ namespace Imago
             wheelAt = Vector2.ClampMagnitude(wheelAt + Inp.MouseDelta(), 7f);
             if (wheelAt.magnitude > 2.4f) WheelPick = ((Mathf.RoundToInt(Mathf.Atan2(wheelAt.x, wheelAt.y) / (Mathf.PI * 2f / Slots)) % Slots) + Slots) % Slots;
             if (!Inp.Held(K.Tab)) { Wheel = false; Select(WheelPick); }
+        }
+
+        /// <summary>Такое уже с собой?</summary>
+        public bool Has(int kind) { return kind >= 0 && kinds[kind / 3] == kind % 3; }
+
+        /// <summary>Взять со стойки: этот вид ложится в свой слот и сразу в руки.</summary>
+        public void Take(int kind)
+        {
+            int s = kind / 3;
+            kinds[s] = kind % 3; PlayerPrefs.SetInt("imago_gun" + s, kinds[s]); PlayerPrefs.Save();
+            EndQuiet();
+            if (slot != s) prev = slot;
+            slot = s; Away = false; swap = 0f; charge = 0f; brace = 0f; burst = 0;
+            Snd.Play(s == 2 ? "swapgat" : "swap", 0.8f);
         }
 
         /// <summary>Новый бой: всё заряжено, ничего не летит.</summary>
@@ -1273,6 +1293,12 @@ namespace Imago
             bool can = keys && swap >= 1f && !Enemy.Paused;
             bool fireHeld = keys && (Inp.MouseHeld(0) || Inp.Held(K.F)), firePress = keys && (Inp.MouseDown(0) || Inp.Down(K.F));
             bool byE = keys && Inp.Held(K.E), byMouse = keys && !byE && Inp.MouseHeld(1), altPress = keys && (Inp.Down(K.E) || Inp.MouseDown(1));
+            Refused -= dt;
+            if (Site.AtBase)                                            // в штабе не стреляют
+            {
+                if (firePress && !Away) { Refused = 1.6f; Sfx1("dry", 0.5f); }
+                can = fireHeld = firePress = byE = byMouse = altPress = false; want = 0f;
+            }
             bool abil = byE || byMouse, rel = !byE && !lastE;              // отпустил правую кнопку — сработала, отпустил E — отмена
             int s = slot, v = kinds[s];
 
@@ -1600,7 +1626,7 @@ namespace Imago
         /// <summary>Рисует поверх кадра; зовёт RetroCamera по порядку.</summary>
         public void Paint()
         {
-            if (Event.current.type != EventType.Repaint || Battle.Paused || Wheel || (Hero != null && Hero.Dead)) return;
+            if (Event.current.type != EventType.Repaint || Battle.Paused || Wheel || Site.AtBase || (Hero != null && Hero.Dead)) return;
             float dt = Mathf.Min(0.1f, Time.unscaledDeltaTime);
             kickK = Mathf.Max(0f, kickK - dt * 6f);
             spread += (kickK * 7f + (slot == 2 ? spinV * 5f : 0f) - spread) * Mathf.Min(1f, dt * 18f);

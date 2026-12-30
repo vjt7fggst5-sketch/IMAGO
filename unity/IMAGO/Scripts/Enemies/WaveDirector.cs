@@ -85,7 +85,7 @@ namespace Imago
         void LoadPoints()
         {
             if (points.Count > 0) return;
-            var ta = Resources.Load<TextAsset>("Arena/arena_spawn");
+            var ta = Site.Load("arena_spawn");
             if (ta == null) { Debug.LogError("IMAGO: нет Resources/Arena/arena_spawn.txt — врагам негде появиться."); return; }
             foreach (string line in ta.text.Split('\n'))
             {

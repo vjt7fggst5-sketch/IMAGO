@@ -12,7 +12,7 @@ namespace Imago
     [DefaultExecutionOrder(-60)]
     public class GameMenu : MonoBehaviour
     {
-        public enum Page { None, Main, Weapons, Settings, Graphics, Controls, Pause, Dead, Won, Renew }
+        public enum Page { None, Main, Weapons, Settings, Graphics, Controls, Pause, Dead, Won, Renew, Load }
         public static GameMenu I;
         /// <summary>Открытый экран; None — идёт бой.</summary>
         public Page page = Page.None;
@@ -72,7 +72,31 @@ namespace Imago
             who = Mathf.Clamp(PlayerPrefs.GetInt("imago_who", 0), 0, 2); best = PlayerPrefs.GetInt("imago_best", 0); fights = PlayerPrefs.GetInt("imago_fights", 0);
             LoadSettings();
             Updater.Begin();
-            OpenMain();
+            if (Site.AtBase) Arrive();
+            else if (Site.Straight) { Site.Straight = false; goTo = Site.Square; beginIn = 3; Battle.Hold(true, 0f); Go(Page.Load, ""); }      // прямо из штаба в бой
+            else OpenMain();
+        }
+
+        // ================================================================ поле боя и штаб
+
+        int goTo, goIn = -1, beginIn = -1;
+        bool goStraight;
+
+        /// <summary>Перейти в другое место: сначала экран загрузки, через пару кадров — сама загрузка.</summary>
+        void Travel(int to, bool straight)
+        {
+            goTo = to; goStraight = straight; goIn = 3;
+            PlayerPrefs.Save();
+            Battle.Hold(true, 0f);
+            Go(Page.Load, "");
+        }
+
+        // пришли в штаб: ходим сразу, без меню
+        void Arrive()
+        {
+            motor.Place(ArenaData.PlayerPos, ArenaData.PlayerYaw);
+            root = Page.Pause; playT = 0f;
+            Resume();
         }
 
         void LoadSettings()
@@ -150,7 +174,7 @@ namespace Imago
 
         void Back()
         {
-            if (page == Page.Renew && Updater.Busy) return;          // пока обновляется — ждём здесь
+            if (page == Page.Load || (page == Page.Renew && Updater.Busy)) return;          // пока обновляется — ждём здесь
             if (page == Page.Weapons || page == Page.Settings || page == Page.Graphics || page == Page.Controls || page == Page.Renew)
             {
                 string f = page == Page.Renew ? "upd" : page == Page.Weapons ? "guns" : page == Page.Settings ? "set" : page == Page.Graphics ? "gfx" : "keys";
@@ -178,6 +202,7 @@ namespace Imago
         {
             float dt = Mathf.Min(0.1f, Time.unscaledDeltaTime);
             t += dt;
+            if (page == Page.Load) { if (goIn >= 0 && --goIn < 0) Site.Go(goTo, goStraight); if (beginIn >= 0 && --beginIn < 0) { root = Page.Pause; Begin(); } return; }
             if (page == Page.None)
             {
                 playT += dt;
@@ -404,10 +429,11 @@ namespace Imago
                     case Page.Renew: Renew(); break;
                     case Page.Pause: Pause(); break;
                     case Page.Dead: End("Иконоборец пал", true); break;
+                    case Page.Load: Loading(sh); break;
                     default: End("Пастырь повержен", false); break;
                 }
                 if (hint != "") Txt(M, 664f, W - M * 2f, 26f, hint, 17f, Cream, left);
-                Txt(M, 688f, W - M * 2f, 20f, page == Page.Main ? "Мышь или стрелки — выбор     Enter — нажать" : "Мышь или стрелки — выбор     Enter — нажать     Esc — назад", 13f, Dim, left);
+                if (page != Page.Load) Txt(M, 688f, W - M * 2f, 20f, page == Page.Main ? "Мышь или стрелки — выбор     Enter — нажать" : "Мышь или стрелки — выбор     Enter — нажать     Esc — назад", 13f, Dim, left);
             }
             var o = spots; spots = next; next = o;
             GUI.color = old;
@@ -417,6 +443,13 @@ namespace Imago
         void Playing()
         {
             if (Gfx.Meter && AirView.I != null && retro != null) Txt(14f, 6f, 420f, 20f, Mathf.RoundToInt(AirView.I.Fps) + " (" + Mathf.RoundToInt(AirView.I.Low) + ")   " + Mathf.RoundToInt(retro.Size.x) + "×" + Mathf.RoundToInt(retro.Size.y), 14f, Cream, left);
+            if (Site.AtBase)
+            {
+                string at = looseT > 0.4f ? "Щёлкни мышью, чтобы продолжить" : guns != null && guns.Refused > 0f ? "В штабе не стреляют" : Stands.I != null ? Stands.I.Hint() : null;
+                if (at != null) Tell(560f, at, 20f, Cream);
+                else if (playT < 9f) Tell(560f, Lang.T("Штаб Голиада") + "     Esc — " + Lang.T("пауза, оттуда в бой"), 17f, new Color(1f, 0.94f, 0.88f, Mathf.Clamp01((9f - playT) * 1.5f)));
+                return;
+            }
             if (looseT > 0.4f) Tell(420f, "Щёлкни мышью, чтобы продолжить", 20f, Cream);
             else if (fights <= 3 && playT < 9f)
             {
@@ -444,11 +477,12 @@ namespace Imago
             Txt(M + 3f, 138f, 340f, 26f, "Площадь Ковчега", 18f, Soft, left);
             float y = 214f;
             Btn(M, y, 320f, 76f, "go", "В бой", Begin, true); y += 92f;
-            Btn(M, y, 320f, 54f, "guns", "Оружие", OpenGuns, false, "Выбрать, с чем идти: пять мест, в каждом три вида"); y += 62f;
-            Btn(M, y, 320f, 54f, "keys", "Управление", () => Go(Page.Controls, "bind0"), false, "Все кнопки, их можно поменять"); y += 62f;
-            Btn(M, y, 320f, 54f, "set", "Настройки", () => Go(Page.Settings, "sens"), false, "Мышь, звук, язык"); y += 62f;
-            Btn(M, y, 320f, 54f, "gfx", "Графика", OpenGfx, false, "Готовые варианты для MacBook и каждая мелочь отдельно"); y += 62f;
-            Btn(M, y, 320f, 54f, "quit", "Выйти", Quit);
+            Btn(M, y, 320f, 50f, "base", "Штаб", () => Travel(Site.Base, false), false, "Пройтись по генеральскому штабу: твоя комната, арсенал, ангары, зал генерала"); y += 56f;
+            Btn(M, y, 320f, 50f, "guns", "Оружие", OpenGuns, false, "Выбрать, с чем идти: пять мест, в каждом три вида"); y += 56f;
+            Btn(M, y, 320f, 50f, "keys", "Управление", () => Go(Page.Controls, "bind0"), false, "Все кнопки, их можно поменять"); y += 56f;
+            Btn(M, y, 320f, 50f, "set", "Настройки", () => Go(Page.Settings, "sens"), false, "Мышь, звук, язык"); y += 56f;
+            Btn(M, y, 320f, 50f, "gfx", "Графика", OpenGfx, false, "Готовые варианты для MacBook и каждая мелочь отдельно"); y += 56f;
+            Btn(M, y, 320f, 50f, "quit", "Выйти", Quit);
 
             if (Updater.State != Updater.St.Off)
             {
@@ -705,11 +739,27 @@ namespace Imago
             Btn(M, y, 320f, 54f, "keys", "Управление", () => Go(Page.Controls, "bind0")); y += 62f;
             Btn(M, y, 320f, 54f, "set", "Настройки", () => Go(Page.Settings, "sens")); y += 62f;
             Btn(M, y, 320f, 54f, "gfx", "Графика", OpenGfx); y += 62f;
+            if (Site.AtBase)
+            {
+                Btn(M, y, 320f, 54f, "fight", "В бой", () => Travel(Site.Square, true), false, "На площадь, с тем оружием, что с тобой"); y += 62f;
+                Btn(M, y, 320f, 54f, "menu", "В главное меню", () => Travel(Site.Square, false));
+                Txt(x, 206f, w, 24f, "С тобой", 17f, Gold, left);
+                Loadout(x, 236f, w, false);
+                return;
+            }
             Btn(M, y, 320f, 54f, "again", "Начать заново", Ask("again", Begin), false, "Бой начнётся с самого начала"); y += 62f;
             Btn(M, y, 320f, 54f, "menu", "В главное меню", Ask("menu", OpenMain), false, "Там можно сменить оружие и сложность. Этот бой закончится");
             Stats(x, 200f, Mathf.Min(w, 560f));
             Txt(x, 306f, w, 24f, "С тобой", 17f, Gold, left);
             Loadout(x, 336f, w, false);
+        }
+
+        // экран загрузки: он и остаётся на экране, пока место строится
+        void Loading(float sh)
+        {
+            Box(0f, 0f, W, sh, Color.black);
+            Txt(M, 560f, W - M * 2f, 60f, goTo == Site.Base ? "Штаб Голиада" : "Площадь Ковчега", 44f, Cream, left);
+            Txt(M, 616f, W - M * 2f, 26f, "Загрузка", 17f, Soft, left);
         }
 
         void End(string title, bool dead)

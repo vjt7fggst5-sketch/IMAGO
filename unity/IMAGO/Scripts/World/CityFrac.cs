@@ -42,7 +42,7 @@ namespace Imago
         {
             I = this;
             shader = Shader.Find("IMAGO/Frac");
-            var ta = Resources.Load<TextAsset>("Arena/arena_frac");
+            var ta = Site.Load("arena_frac");
             if (shader == null || ta == null) { Debug.LogError("IMAGO: нет битого стекла (шейдер IMAGO/Frac или Resources/Arena/arena_frac.bytes)"); return false; }
             Pats = GlassBreak.Parse(ta.bytes);
             Sets = GlassBreak.Make(Pats);

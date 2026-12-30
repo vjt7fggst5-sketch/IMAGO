@@ -190,7 +190,7 @@ namespace Imago
         }
 
         static Mesh ashMesh;
-        static float ashK = 0.65f;
+        static float ashK = 0.65f, open = 1f;
         const int AshN = 2220;
 
         /// <summary>Сколько пепла, искр и пыли летает: 0…1 от полного.</summary>
@@ -198,9 +198,12 @@ namespace Imago
         {
             ashK = Mathf.Clamp01(k);
             if (ashMesh == null) return;
-            ashMesh.SetSubMesh(0, new SubMeshDescriptor(0, Mathf.RoundToInt(AshN * ashK) * 6), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+            ashMesh.SetSubMesh(0, new SubMeshDescriptor(0, Mathf.RoundToInt(AshN * ashK * open) * 6), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
             ashMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4000f);      // облако ездит за камерой — не отсекать
         }
+
+        /// <summary>Над головой крыша — пепел и искры сюда не залетают: 1 — открытое небо, 0 — в помещении.</summary>
+        public static void Sky(float k) { if (Mathf.Abs(k - open) < 0.02f && k > 0f && k < 1f) return; if (k == open) return; open = k; AshAmount(ashK); }
 
         /// <summary>Пепел, искры и пыль: каждая частица — четырёхугольник с зерном, места вокруг камеры считает шейдер IMAGO/Ash. Виды перемешаны: рисуем первые столько-то — и доли не меняются.</summary>
         static void Ash(Transform root)
@@ -228,7 +231,7 @@ namespace Imago
             m.SetUVs(0, corners);
             m.SetUVs(1, seeds);
             m.triangles = tris;
-            ashMesh = m;
+            ashMesh = m; open = 1f;
             AshAmount(ashK);
             var go = new GameObject("Ash");
             go.transform.SetParent(root, false);

@@ -53,6 +53,7 @@ namespace Imago
         public static readonly List<AgnecSpot> Agnecs = new List<AgnecSpot>();
         public static readonly List<TeleDef> Teleports = new List<TeleDef>();
         public static readonly List<ShieldDef> Shields = new List<ShieldDef>();
+        public static readonly List<StandDef> Stands = new List<StandDef>(), Suits = new List<StandDef>();      // штаб: оружие на стойках, костюм в доке
         public static Vector3 PlayerPos = new Vector3(0f, 5.2f, -108f);
         public static float PlayerYaw;
         public static int QuadCount, ChunkCount, ColliderCount;
@@ -63,12 +64,12 @@ namespace Imago
         // рисунок карты и маска свечения: вывески и флаги — на языке игры
         static void Pictures()
         {
-            var a = Resources.Load<TextAsset>("Arena/arena_atlas" + Lang.Tail);
-            if (a == null) a = Resources.Load<TextAsset>("Arena/arena_atlas");
+            var a = Site.Load("arena_atlas" + Lang.Tail);
+            if (a == null) a = Site.Load("arena_atlas");
             if (a == null) Debug.LogError("IMAGO: не найден рисунок карты Assets/IMAGO/Resources/Arena/arena_atlas.bytes.");
             else Atlas = Picture(a.bytes, "IMAGO_ArenaAtlas", false);
-            var e = Resources.Load<TextAsset>("Arena/arena_emis" + Lang.Tail);
-            if (e == null) e = Resources.Load<TextAsset>("Arena/arena_emis");
+            var e = Site.Load("arena_emis" + Lang.Tail);
+            if (e == null) e = Site.Load("arena_emis");
             if (e != null) Emission = Picture(e.bytes, "IMAGO_ArenaEmission", true);
         }
 
@@ -97,9 +98,9 @@ namespace Imago
         /// <summary>Читает данные уровня. Вызывать до Mats.Build (нужен атлас).</summary>
         public static bool LoadData()
         {
-            Lifts.Clear(); Pads.Clear(); Fires.Clear(); Smoke.Clear(); Spawns.Clear(); Agnecs.Clear(); Teleports.Clear(); Shields.Clear();
-            var boxAsset = Resources.Load<TextAsset>("Arena/arena_boxes");
-            var metaAsset = Resources.Load<TextAsset>("Arena/arena_meta");
+            Lifts.Clear(); Pads.Clear(); Fires.Clear(); Smoke.Clear(); Spawns.Clear(); Agnecs.Clear(); Teleports.Clear(); Shields.Clear(); Stands.Clear(); Suits.Clear();
+            var boxAsset = Site.Load("arena_boxes");
+            var metaAsset = Site.Load("arena_meta");
             if (boxAsset == null || metaAsset == null)
             {
                 Debug.LogError("IMAGO: не найдены файлы карты в Assets/IMAGO/Resources/Arena (arena_boxes, arena_meta).");
@@ -154,6 +155,15 @@ namespace Imago
                         ShieldDef sd;
                         sd.a = new Vector3(F(t[1]), F(t[5]), F(t[2])); sd.b = new Vector3(F(t[3]), F(t[5]), F(t[4])); sd.top = F(t[6]);
                         Shields.Add(sd);
+                        break;
+                    }
+                    case "stand":
+                    case "suit":
+                    {
+                        // имя x y z поворот размер наклон вид на_стойке
+                        if (t.Length < 10) break;
+                        var st = new StandDef { name = t[1], pos = new Vector3(F(t[2]), F(t[3]), F(t[4])), yaw = F(t[5]), scale = F(t[6]), roll = F(t[7]), kind = (int)F(t[8]), rack = F(t[9]) > 0.5f };
+                        (t[0] == "suit" ? Suits : Stands).Add(st);
                         break;
                     }
                     case "fire": Fires.Add(new Vector4(F(t[1]), F(t[2]), F(t[3]), t.Length > 4 ? F(t[4]) : 0.8f)); break;
@@ -325,7 +335,7 @@ namespace Imago
         /// <summary>Строит сетку уровня и коллайдеры. Свет уже запечён в цвет вершин.</summary>
         public static bool Build(Transform parent, Material mat)
         {
-            var meshAsset = Resources.Load<TextAsset>("Arena/arena_mesh");
+            var meshAsset = Site.Load("arena_mesh");
             if (meshAsset == null)
             {
                 Debug.LogError("IMAGO: не найден Assets/IMAGO/Resources/Arena/arena_mesh.bytes.");

@@ -105,7 +105,7 @@ namespace Imago
             shown = Mathf.Lerp(shown, score, Mathf.Min(1f, real * 8f));
 
             // музыка: до боя тихо, первые две группы — один трек, дальше — другой, между ними не смолкает, у Пастыря свои — на каждую фазу
-            if (waves == null) waves = FindAnyObjectByType<WaveDirector>();
+            if (waves == null && !Site.AtBase) waves = FindAnyObjectByType<WaveDirector>();
             int heat = waves != null ? waves.Heat : Enemy.All.Count > 0 ? 1 : 0;
             Snd.Music(heat == 0 ? "calm" : heat == 2 ? (phase2 ? "boss2" : "boss") : waves != null && waves.Wave >= 2 ? "fight2" : "fight1");
             Snd.Muffle(dead ? 320f : slow || HeroGuns.Wheel ? 700f : 20000f);

@@ -152,6 +152,29 @@ F7 — бессмертие   F8 — убить всех	F7 — god mode   F8 �
 Лучники	Archers
 Пастырь	Shepherd
 весь город	whole city
+Штаб	Headquarters
+Пройтись по генеральскому штабу: твоя комната, арсенал, ангары, зал генерала	Walk around the general's headquarters: your room, the armory, the hangars, the general's hall
+Штаб Голиада	Holyad headquarters
+пауза, оттуда в бой	pause, the battle starts from there
+В штабе не стреляют	No shooting at headquarters
+теперь с тобой	now with you
+у тебя в руках	in your hands
+взять	take
+На площадь, с тем оружием, что с тобой	To the square, with the weapons you carry
+Загрузка	Loading
+ОРУЖИЕ УБРАНО	WEAPON STOWED
+ШТАБ	HQ
+Твоя комната	Your room
+Двор	Yard
+Машина	Flyer
+Арсенал	Arsenal
+Док костюма	Suit dock
+Ангар 1	Hangar 1
+Ангар 2	Hangar 2
+Зал штаба	Headquarters hall
+Кабинет генерала	General's office
+Столовая	Canteen
+Ворота в город	City gates
 цепь	chain
 рывок	dash
 способность	ability
@@ -542,7 +565,6 @@ IMAGO · Что нового	IMAGO · What's new
 Получено	Taken
 Шарики	Orbs
 Дальность	Range
-Арсенал	Arsenal
 Выбери по одному из каждого ряда. В бою будешь переключаться только между этими шестью.	Pick one from each row. In the fight you switch only between these six.
 Готово	Done
 Раз в неделю статуи выходят из рунных кругов. Перебил всех — придут другие, а за ними Пастырь. Кровь вблизи лечит, синие шарики тоже.	Once a week the statues step out of the rune circles. Kill them all and more will come, and after them the Shepherd. Blood up close heals you, and so do the blue orbs.

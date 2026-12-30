@@ -150,7 +150,7 @@ namespace Imago
             time += dt;
             kz += (0f - kz) * Mathf.Min(1f, dt * 11f); kr += (0f - kr) * Mathf.Min(1f, dt * 9f); kyv += (-ky * 240f - kyv * 20f) * dt; ky += kyv * dt;
             float ch = (s == 1 && v == 2) || s == 4 ? Mathf.Min(1f, guns.Charge) : 0f, sh = ch * ch * 0.0035f;       // заряд дрожит в руках
-            view.hold = Holds[s]; view.twoHands = s == 1 || s >= 3; view.gunsOut = s == 2; view.bracing = s == 2 && guns.Firing; view.ventT = guns.VentT;
+            view.hold = guns.Away ? null : Holds[s]; view.twoHands = !guns.Away && (s == 1 || s >= 3); view.gunsOut = s == 2 && !guns.Away; view.bracing = s == 2 && guns.Firing; view.ventT = guns.VentT;
             view.spin = guns.Spin; view.heat = guns.kinds[2] == 0 ? guns.Heat(0) : 0f; view.ownGuns = items[6 + guns.kinds[2]] != null;
             view.kickZ = kz + ch * 0.018f + Random.Range(-0.5f, 0.5f) * sh; view.kickR = kr + Random.Range(-0.5f, 0.5f) * sh * 160f; view.kickY = ky + Random.Range(-0.5f, 0.5f) * sh * 120f;
             view.drop = Mathf.Pow(1f - Mathf.SmoothStep(0f, 1f, guns.Swap), 1.2f);
@@ -190,7 +190,7 @@ namespace Imago
             {
                 Item it = items[k];
                 if (it == null) continue;
-                bool mini = k >= 6 && k < 9, on = mini ? view.ownGuns && k == gat && (guns.slot == 2 || view.Fold < 0.98f) : k == kind && has;
+                bool mini = k >= 6 && k < 9, on = mini ? view.ownGuns && k == gat && ((guns.slot == 2 && !guns.Away) || view.Fold < 0.98f) : k == kind && has && !guns.Away;
                 for (int i = 0; i < it.tr.Length; i++)
                 {
                     if (it.mr[i].enabled != on) it.mr[i].enabled = on;

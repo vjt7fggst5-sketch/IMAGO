@@ -70,7 +70,7 @@ namespace Imago
 
         void Awake()
         {
-            var ta = Resources.Load<TextAsset>("Arena/arena_seen");
+            var ta = Site.Load("arena_seen");
             if (ta == null) { Debug.LogWarning("IMAGO: нет Resources/Arena/arena_seen.bytes — рисуется и то, что закрыто домами."); return; }
             byte[] b;
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))

@@ -29,6 +29,7 @@ Shader "IMAGO/Clear"
             TEXTURE2D(_ImagoClear);             // 64 × 64: разбито ли, куда попали
             SAMPLER(sampler_ImagoClear);
             float _ImagoSnap;
+            float _ImagoCalm;                      // 1 — штаб: солнца нет, лампы совсем рядом, стекло отражает спокойнее
 
             struct Attributes
             {
@@ -95,9 +96,9 @@ Shader "IMAGO/Clear"
                 float3 gn = normalize(N2 + (X * (i.q.x - 0.5) + Y * (i.q.y - 0.5) * 0.8) * (bul * 2.0 * face) + wob), r3 = reflect(-e, gn);
                 float nv = clamp(dot(gn, e), 0.0, 1.0), F = 0.075 + 0.925 * pow(1.0 - nv, 5.0), lum = max(i.light.r, max(i.light.g, i.light.b)), occ = 0.25 + 0.75 * smoothstep(0.05, 0.35, lum);
                 float3 rf = ImagoMirror(r3, 0.02);
-                rf = rf * rf * 1.5 + rf * 0.12;
+                rf = (rf * rf * 1.5 + rf * 0.12) * (1.0 - 0.62 * _ImagoCalm);
                 float gs = max(dot(r3, _ImagoSun), 0.0);
-                float3 glint = (float3(3.4, 1.9, 0.85) * pow(gs, 900.0) + float3(0.9, 0.42, 0.14) * (pow(gs, 40.0) * 0.45)) * smoothstep(0.30, 0.65, lum);
+                float3 glint = (float3(3.4, 1.9, 0.85) * pow(gs, 900.0) + float3(0.9, 0.42, 0.14) * (pow(gs, 40.0) * 0.45)) * (smoothstep(0.30, 0.65, lum) * (1.0 - _ImagoCalm));
                 float edge = min(min(i.q.x, 1.0 - i.q.x) * S.x, min(i.q.y, 1.0 - i.q.y) * S.y), low = smoothstep(0.55, 0.0, i.q.y);
                 float dirt = clamp(smoothstep(0.22, 0.0, edge) * 0.26 + smoothstep(0.42, 0.85, sm.r) * 0.30 + smoothstep(0.55, 0.9, gr.r) * 0.13 + low * 0.10 * sm.g, 0.0, 0.55);
                 float base = kind > 1.5 ? 0.20 : kind > 0.5 ? 0.17 : 0.09, al = clamp(1.0 - (1.0 - base) * (1.0 - dirt * 0.72) * (1.0 - F * 0.75), 0.0, 0.97);      // сколько закрывает собой

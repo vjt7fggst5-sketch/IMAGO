@@ -52,6 +52,7 @@ namespace Imago
             CityProbes.Load();                                     // отражения города, лампы, бочки
             Tex.BuildAll();
             Mats.Build();
+            Shader.SetGlobalFloat("_ImagoCalm", Site.AtBase ? 1f : 0f);
             if (ok) ok = ArenaData.Build(transform, Mats.World);
 
             Transform camT = SpawnPlayer();
@@ -70,31 +71,44 @@ namespace Imago
                 screens.transform.SetParent(transform, false);
                 screens.Build(broken);
                 gameObject.AddComponent<City>().Build(glass, clear, broken, screens);    // стёкла бьются, экраны и лампы гаснут, бочки взрываются
-                var cars = new GameObject("Hanging Cars").AddComponent<HangCars>();      // машины на стоянке: сбил зажим — падает на врагов
-                cars.transform.SetParent(transform, false);
-                cars.Build(clear);
+                if (Site.AtBase)
+                {
+                    var stands = new GameObject("Stands").AddComponent<Stands>();        // штаб: оружие на стойках, костюм в доке
+                    stands.transform.SetParent(transform, false);
+                    stands.Build(hero.GetComponent<HeroGuns>());
+                }
+                else
+                {
+                    var cars = new GameObject("Hanging Cars").AddComponent<HangCars>();  // машины на стоянке: сбил зажим — падает на врагов
+                    cars.transform.SetParent(transform, false);
+                    cars.Build(clear);
+                }
             }
             SkyBuilder.Build(transform, camT);
             FxBuilder.Build(transform, camT);
             gameObject.AddComponent<Shade>();                      // тени под врагами и героем
             CopiesSend.Make();
             gameObject.AddComponent<Casters>();                    // где вообще может лежать настоящая тень
-            director = gameObject.AddComponent<EnemyDirector>();
-            director.agnecs = spawnAgnecs; director.pawns = spawnPawns; director.hive = spawnHive;
-            director.mages = spawnMages; director.archers = spawnArchers;
-            director.waves = waves; director.maxAlive = maxAlive; director.crowd = crowd;
+            if (!Site.AtBase)
+            {
+                director = gameObject.AddComponent<EnemyDirector>();
+                director.agnecs = spawnAgnecs; director.pawns = spawnPawns; director.hive = spawnHive;
+                director.mages = spawnMages; director.archers = spawnArchers;
+                director.waves = waves; director.maxAlive = maxAlive; director.crowd = crowd;
+            }
             menu.director = director; menu.retro = retro;           // враги выйдут, когда нажмут «В бой»
             GameObject p = hero.gameObject;
             HeroHealth hp = p.GetComponent<HeroHealth>(); HeroGuns guns = p.GetComponent<HeroGuns>(); Battle battle = p.GetComponent<Battle>(); HeroHud hud = p.GetComponent<HeroHud>();
-            retro.over = new System.Action[] { hud.Paint, hp.Paint, director.Paint, PaintWaves, battle.Paint, guns.Paint, Paint, menu.Paint };      // снизу вверх, меню — выше всех
+            retro.over = new System.Action[] { hud.Paint, hp.Paint, PaintWaves, battle.Paint, guns.Paint, Paint, menu.Paint };      // снизу вверх, меню — выше всех
 
-            gameObject.AddComponent<Warm>();                       // всё, что впервые понадобится в бою, — сейчас, а не посреди боя
+            if (!Site.AtBase) gameObject.AddComponent<Warm>();                       // всё, что впервые понадобится в бою, — сейчас, а не посреди боя
+            Site.Settled();
             buildMs = (float)sw.Elapsed.TotalMilliseconds;
             Debug.Log(string.Format("IMAGO: карта загружена за {0:0} мс — граней {1}, кусков {2}, коллайдеров {3}, врагов {4}.",
                                     buildMs, ArenaData.QuadCount, ArenaData.ChunkCount, ArenaData.ColliderCount, Enemy.All.Count));
         }
 
-        void PaintWaves() { if (director.Waves != null) director.Waves.Paint(); }
+        void PaintWaves() { if (director == null) return; director.Paint(); if (director.Waves != null) director.Waves.Paint(); }
 
         void DisableSceneCamerasAndLights()
         {

@@ -313,7 +313,7 @@ namespace Imago
             if (sun != null) return true;
             if (sunTried) return false;
             sunTried = true;
-            var ta = Resources.Load<TextAsset>("Arena/arena_sun");
+            var ta = Site.Load("arena_sun");
             if (ta == null) { Debug.LogError("IMAGO: нет Resources/Arena/arena_sun.bytes — не будет лучей солнца и тени от домов на врагах."); return false; }
             byte[] b = ta.bytes;
             int n = BitConverter.ToInt32(b, 4);

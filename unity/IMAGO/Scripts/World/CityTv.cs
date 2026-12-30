@@ -40,7 +40,7 @@ namespace Imago
         {
             I = this;
             Shader sh = Shader.Find("IMAGO/Tv");
-            var ta = Resources.Load<TextAsset>("Arena/arena_tv");
+            var ta = Site.Load("arena_tv");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет телевизоров (шейдер IMAGO/Tv или Resources/Arena/arena_tv.bytes)"); return; }
             byte[] raw;
             using (var gz = new GZipStream(new MemoryStream(ta.bytes), CompressionMode.Decompress))

@@ -29,7 +29,7 @@ namespace Imago
             stateTex.SetPixels32(state); stateTex.Apply(false);
             Shader.SetGlobalTexture(StateId, stateTex);
             Shader sh = Shader.Find("IMAGO/Clear");
-            var ta = Resources.Load<TextAsset>("Arena/arena_glass");
+            var ta = Site.Load("arena_glass");
             if (sh == null || ta == null) { Debug.LogError("IMAGO: нет прозрачных стёкол (шейдер IMAGO/Clear или Resources/Arena/arena_glass.bytes)"); return; }
             var mat = Look = new Material(sh) { name = "IMAGO_Clear" };
             byte[] raw;
