@@ -1,4 +1,4 @@
-3.16.0
-3e8b10ed490b79c7b2c5a53d8d303df2a99f0698e40437b19268f2c9215b0079
-Headquarters finished: a real wall around the gate, solid fence, barracks stairs and rails, unbreakable windows, robot arms in the suit dock - stand in the middle
-Штаб доведён: ворота со стенами по бокам, сплошная ограда, лестницы казармы, окна больше не бьются, роборуки в доке - встань в середину
+3.17.0
+67c8c8dc61e722a2a8ef6e695a27259f7d69d08230cf8b99673ae9d197c99898
+Your room at headquarters: every thing in it remade - washbasin, punching bag, radiator, bed, wardrobe, desk; the mirror shows you, the TV works
+Твоя комната в штабе: все вещи сделаны заново - умывальник, груша, батарея, кровать, шкаф, стол; в зеркале видно тебя, телевизор работает

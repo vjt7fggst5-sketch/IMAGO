@@ -79,6 +79,9 @@ namespace Imago
                     var dock = new GameObject("Dock").AddComponent<DockArms>();          // роборуки дока и запасные части костюма
                     dock.transform.SetParent(transform, false);
                     dock.Build(hero.transform);
+                    var mirror = new GameObject("Mirror").AddComponent<Mirror>();        // зеркало в твоей комнате: герой видит себя
+                    mirror.transform.SetParent(transform, false);
+                    mirror.Build(hero.transform);
                 }
                 else
                 {

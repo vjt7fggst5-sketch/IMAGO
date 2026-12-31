@@ -65,6 +65,20 @@ namespace Imago
             }
         }
 
+        /// <summary>Какое оружие видно сейчас: i — 0 (в правой руке или левый миниган) или 1 (правый миниган). Для отражения в зеркале.</summary>
+        public bool Seen(int i, out GunModel g, out int kind, out Transform tr)
+        {
+            for (int k = 0; k < items.Length; k++)
+            {
+                Item it = items[k];
+                if (it == null || i >= it.mr.Length || !it.mr[i].enabled) continue;
+                g = it.g; kind = k; tr = it.tr[i];
+                return true;
+            }
+            g = null; kind = 0; tr = null;
+            return false;
+        }
+
         /// <summary>Дуло в мире: 0 — правая рука или левый миниган, 1 — правый миниган.</summary>
         public Vector3 Muzzle(int i)
         {

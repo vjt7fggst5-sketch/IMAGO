@@ -53,6 +53,7 @@ namespace Imago
         public static readonly List<AgnecSpot> Agnecs = new List<AgnecSpot>();
         public static readonly List<TeleDef> Teleports = new List<TeleDef>();
         public static readonly List<ShieldDef> Shields = new List<ShieldDef>();
+        public static readonly List<MirrorDef> Mirrors = new List<MirrorDef>();                                   // штаб: зеркала, за которыми стоит отражённая комната
         public static readonly List<SpareDef> Spares = new List<SpareDef>();                                      // штаб: запасные части костюма на держателях
         public static readonly List<StandDef> Stands = new List<StandDef>(), Suits = new List<StandDef>();      // штаб: оружие на стойках, костюм в доке
         public static Vector3 PlayerPos = new Vector3(0f, 5.2f, -108f);
@@ -114,7 +115,7 @@ namespace Imago
         /// <summary>Читает данные уровня. Вызывать до Mats.Build (нужен атлас).</summary>
         public static bool LoadData()
         {
-            Lifts.Clear(); Pads.Clear(); Fires.Clear(); Smoke.Clear(); Spawns.Clear(); Agnecs.Clear(); Teleports.Clear(); Shields.Clear(); Stands.Clear(); Suits.Clear(); Spares.Clear();
+            Lifts.Clear(); Pads.Clear(); Fires.Clear(); Smoke.Clear(); Spawns.Clear(); Agnecs.Clear(); Teleports.Clear(); Shields.Clear(); Stands.Clear(); Suits.Clear(); Spares.Clear(); Mirrors.Clear();
             var boxAsset = Site.Load("arena_boxes");
             var metaAsset = Site.Load("arena_meta");
             if (boxAsset == null || metaAsset == null)
@@ -182,6 +183,9 @@ namespace Imago
                         (t[0] == "suit" ? Suits : Stands).Add(st);
                         break;
                     }
+                    case "mirror":                             // середина стекла, ширина, высота, комната: от и до
+                        if (t.Length >= 12) Mirrors.Add(new MirrorDef { pos = new Vector3(F(t[1]), F(t[2]), F(t[3])), w = F(t[4]), h = F(t[5]), lo = new Vector3(F(t[6]), F(t[7]), F(t[8])), hi = new Vector3(F(t[9]), F(t[10]), F(t[11])) });
+                        break;
                     case "spare":                              // имя x y z поворот, середина части в осях модели
                         if (t.Length >= 9) Spares.Add(new SpareDef { name = t[1], pos = new Vector3(F(t[2]), F(t[3]), F(t[4])), yaw = F(t[5]), mid = new Vector3(F(t[6]), F(t[7]), F(t[8])) });
                         break;

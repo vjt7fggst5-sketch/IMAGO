@@ -17,6 +17,7 @@ Shader "IMAGO/Hero"
         _ViewModel ("First Person (0/1)", Float) = 0
         _ClipZ ("Chain Length (object Z)", Float) = 0
         _Wave ("Chain Wave", Float) = 0
+        [HideInInspector] _Cull ("Cull", Float) = 2
     }
 
     SubShader
@@ -92,7 +93,7 @@ Shader "IMAGO/Hero"
         {
             Name "ImagoForward"
             Tags { "LightMode"="UniversalForward" }
-            Cull Back
+            Cull [_Cull]
             ZWrite On
 
             HLSLPROGRAM
@@ -168,7 +169,7 @@ Shader "IMAGO/Hero"
             Tags { "LightMode"="DepthOnly" }
             ZWrite On
             ColorMask R
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex dvert

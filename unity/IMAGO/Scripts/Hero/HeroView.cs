@@ -52,6 +52,13 @@ namespace Imago
         /// <summary>Угол поворота стволов (градусы) и нагрев 0..1.</summary>
         public float spin, heat;
         public bool Ready { get { return arms != null; } }
+        /// <summary>Что сейчас стоит и движется под камерой: нужно двойнику в зеркале (Mirror).</summary>
+        public ImagoRig ArmsRig { get { return arms; } }
+        public ImagoRig BodyRig { get { return body; } }
+        public Transform BodyRoot { get { return bodyRoot; } }
+        public int ArmSide(int bone) { return armSide[bone]; }
+        public float GripR { get { return gripR; } }
+        public float GripL { get { return gripL; } }
 
         static readonly string[] BaseNames = { "idle", "runL", "runR", "air", "fall", "dash", "slide", "plunge", "impact", "cling", "brace", "vent" };
         const int Idle = 0, RunL = 1, RunR = 2, Air = 3, Fall = 4, Dash = 5, Slide = 6, Plunge = 7, Impact = 8, Cling = 9, Brace = 10, Vent = 11;
@@ -162,14 +169,19 @@ namespace Imago
             return q;
         }
 
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> loaded = new System.Collections.Generic.Dictionary<string, Texture2D>();
+
         /// <summary>Текстура со сглаживанием: у рук вблизи много мелкой фактуры, без уменьшенных копий она рябит.</summary>
         public static Texture2D LoadTex(string path)
         {
+            Texture2D had;
+            if (loaded.TryGetValue(path, out had) && had != null) return had;          // одна картинка на всех: руки, запасная броня в доке, двойник в зеркале
             var ta = Resources.Load<TextAsset>(path);
             if (ta == null) { Debug.LogError("IMAGO: не найдена текстура Resources/" + path + ".bytes"); return Texture2D.whiteTexture; }
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
             t.LoadImage(ta.bytes, false);
             t.name = path; t.filterMode = FilterMode.Trilinear; t.wrapMode = TextureWrapMode.Clamp; t.anisoLevel = 4;
+            loaded[path] = t;
             return t;
         }
 
